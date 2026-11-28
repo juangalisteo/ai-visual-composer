@@ -6,6 +6,17 @@
   of its menu option. Each one must be a format of ``config/formats.json``
   with an ``orientation``: the chosen video must have it (the video is never
   deformed). The menu follows the ``order`` of ``config/formats.json``.
+- ``work_dir``: folder, relative to the project and inside it, for the work
+  files of one run (the audio for Whisper and its JSON); each run uses its
+  own subfolder and removes it at the end.
+- ``source_language``: the language of the videos, as Whisper names it
+  (``English``). Only TRADUCTOR uses it: the Whisper of GUION and STUDIO keeps
+  the ``language`` of ``config/whisper.json``.
+- ``phrases``: how Whisper's words are joined into phrases
+  (``app/modules/translator/phrases.py``): ``end_marks`` (``.`` ``?`` ``!``),
+  ``closing_marks`` (quotes or brackets allowed after them), ``no_cut_words``
+  (such as ``Mr.``, compared without case) and ``pause_seconds`` (a silence
+  this long between two words also ends the phrase).
 
 Every key is required: the code never invents a value. A missing or invalid
 one is a CONFIG error that names the file and the key.
@@ -14,6 +25,7 @@ one is a CONFIG error that names the file and the key.
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.modules.translator.phrases import PhraseRules
 from app.shared.format_catalog import FORMAT_ORIENTATIONS, FormatCatalog
 from app.shared.settings_file import (
     display_path,
@@ -76,6 +88,69 @@ class TranslatorSettings:
             example="input/traductor",
             project_root=self._project_root,
         )
+
+    def work_dir(self) -> Path:
+        return require_project_folder(
+            self._load(),
+            ("work_dir",),
+            self.path,
+            operation=_OPERATION,
+            example="tmp/translator",
+            project_root=self._project_root,
+        )
+
+    def source_language(self) -> str:
+        keys = ("source_language",)
+        value = self._require(keys, '"English"')
+        if not isinstance(value, str) or not value.strip():
+            raise self._error(
+                keys,
+                "debe ser un texto no vacío.",
+                "Escriba el idioma del vídeo como lo nombra Whisper, por ejemplo «English».",
+            )
+        return value.strip()
+
+    def phrase_rules(self) -> PhraseRules:
+        pause_keys = ("phrases", "pause_seconds")
+        pause = self._require(pause_keys, "0.8")
+        if (
+            isinstance(pause, bool)
+            or not isinstance(pause, (int, float))
+            or not 0 < pause < float("inf")
+        ):
+            raise self._error(
+                pause_keys,
+                f"debe ser un número de segundos mayor que 0; se recibió {pause!r}.",
+                "Escriba la pausa que corta una frase, por ejemplo 0.8.",
+            )
+        return PhraseRules(
+            end_marks=self._texts(("phrases", "end_marks"), '[".", "?", "!"]'),
+            closing_marks=self._texts(
+                ("phrases", "closing_marks"), '["\\"", ")"]', allow_empty=True
+            ),
+            no_cut_words=frozenset(
+                word.lower()
+                for word in self._texts(
+                    ("phrases", "no_cut_words"), '["Mr.", "Dr."]', allow_empty=True
+                )
+            ),
+            pause_seconds=float(pause),
+        )
+
+    def _texts(self, keys, example, *, allow_empty=False):
+        value = self._require(keys, example)
+        if (
+            not isinstance(value, list)
+            or (not value and not allow_empty)
+            or not all(isinstance(item, str) and item.strip() for item in value)
+        ):
+            raise self._error(
+                keys,
+                "debe ser una lista de textos no vacíos"
+                + ("." if allow_empty else ", con al menos uno."),
+                f"Escriba, por ejemplo, {example}.",
+            )
+        return tuple(item.strip() for item in value)
 
     def formats(self, format_catalog=None) -> tuple[TranslatorFormat, ...]:
         """The declared formats, in the order of ``config/formats.json``."""

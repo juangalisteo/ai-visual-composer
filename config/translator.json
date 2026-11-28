@@ -1,5 +1,7 @@
 {
     "input_dir": "input/traductor",
+    "work_dir": "tmp/translator",
+    "source_language": "English",
     "formats": {
         "vertical": {
             "display_name": "Vertical"
@@ -7,5 +9,11 @@
         "horizontal": {
             "display_name": "Horizontal"
         }
+    },
+    "phrases": {
+        "end_marks": [".", "?", "!"],
+        "closing_marks": ["\"", "'", "”", "’", ")"],
+        "no_cut_words": ["Mr.", "Mrs.", "Ms.", "Dr.", "St.", "Jr.", "Sr.", "vs."],
+        "pause_seconds": 0.8
     }
 }
