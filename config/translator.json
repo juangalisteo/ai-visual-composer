@@ -1,0 +1,11 @@
+{
+    "input_dir": "input/traductor",
+    "formats": {
+        "vertical": {
+            "display_name": "Vertical"
+        },
+        "horizontal": {
+            "display_name": "Horizontal"
+        }
+    }
+}

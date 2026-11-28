@@ -27,6 +27,7 @@ class Navigation:
             {"name": "Imagen", "pipeline": "image"},
             {"name": "Video", "pipeline": "video"},
             {"name": "Studio", "pipeline": "studio"},
+            {"name": "Traductor", "pipeline": "translator"},
         ]
         self._write("\nAI VISUAL COMPOSER\n", writer)
         for index, pipeline in enumerate(pipelines, start=1):
