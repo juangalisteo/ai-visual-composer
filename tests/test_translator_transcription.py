@@ -235,12 +235,22 @@ def test_the_translator_whisper_speaks_the_source_language_with_the_whisper_mode
 
 def test_the_coordinator_turns_the_transcription_into_phrases(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    settings = _settings(tmp_path, _phrases_document())
+    document = _phrases_document()
+    document["output"] = {
+        "source_subtitles_suffix": "_en.srt",
+        "translated_subtitles_suffix": "_es.srt",
+        "bilingual_text_suffix": "_b.txt",
+        "source_label": "EN",
+        "translated_label": "ES",
+    }
+    settings = _settings(tmp_path, document)
     words = _words(("Hello.", 0.0, 0.5), ("Bye", 0.6, 0.9))
     transcriber = SimpleNamespace(transcribe=lambda path: (words, 3.25))
     translator = SimpleNamespace(prepare=lambda: None, translate=lambda phrases: ((), 0.0))
     video = TranslatorVideo(tmp_path / "v.mp4", 1.0, 2, 4, 0)
-    project = SimpleNamespace(base_path=tmp_path / "output" / "test_project")
+    project = SimpleNamespace(
+        base_path=tmp_path / "output" / "test_project", project_name="test_project"
+    )
     result = TranslatorExecutionCoordinator(settings, transcriber, translator).run(
         route=SimpleNamespace(video=video), project=project
     )

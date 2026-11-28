@@ -44,7 +44,7 @@ Otros documentos:
 
 ## 2. Componentes y rutas
 
-El menú principal ofrece los cuatro componentes del producto:
+El menú principal ofrece los cinco componentes del producto:
 
 ```text
 AI VISUAL COMPOSER
@@ -53,6 +53,7 @@ AI VISUAL COMPOSER
 2. Imagen
 3. Video
 4. Studio
+5. Traductor
 ```
 
 | Componente | De qué parte | Qué produce |
@@ -61,11 +62,14 @@ AI VISUAL COMPOSER
 | **IMAGEN** | Un tema o una idea (`input/tema.txt`); la IA escribe el guion | Un vídeo hecho con imágenes generadas |
 | **VIDEO** | Un tema o una idea (`input/tema.txt`); la IA escribe el guion | Un vídeo hecho con clips generados a partir de esas imágenes (imagen a vídeo, I2V) |
 | **STUDIO** | Material propio ya grabado (vídeo, audio, SRT) en `input/studio/` | El vídeo terminado (subtítulos, audio nuevo, montaje, intro/outro) o un SRT |
+| **TRADUCTOR** | Un vídeo ajeno en inglés (`input/traductor/`) | Lo que se dice, frase a frase, en inglés y en español: dos SRT y un texto bilingüe |
 
 GUION, IMAGEN y VIDEO comparten la **ruta estándar** ([apartado 5](#5-ruta-estándar-guion-imagen-y-video)).
 Dentro de GUION, el destino «Diseño» abre **DISEÑO**
-([apartado 7](#7-diseño)), que no es un quinto componente. STUDIO tiene su
-propia ruta ([apartado 8](#8-studio)) y no usa la IA generativa.
+([apartado 7](#7-diseño)), que no es otro componente. STUDIO tiene su
+propia ruta ([apartado 8](#8-studio)) y no usa la IA generativa. TRADUCTOR
+también tiene la suya ([apartado 21](#21-traductor)): Whisper y Ollama, sin
+perfiles.
 
 **DISEÑO no es la familia `design`.** La palabra aparece en dos sitios que no
 tienen relación:
@@ -92,7 +96,7 @@ registro                     abre output/<proyecto>/registro.txt (app/shared/run
    ↓
 run_application(request)     app/core/start.py: elige el coordinador por el tipo de ruta
    ↓
-StandardExecutionCoordinator | StudioExecutionCoordinator | DesignExecutionCoordinator
+StandardExecutionCoordinator | StudioExecutionCoordinator | DesignExecutionCoordinator | TranslatorExecutionCoordinator
    ↓
 builders y servicios         guion, voz, subtítulos, storyboard, imágenes, clips, FFmpeg
    ↓
@@ -109,9 +113,9 @@ devuelve una `ApplicationExecutionRequest` (`app/core/execution_request.py`):
 |---|---|
 | `project_name` | Nombre del proyecto (menú PROYECTO) |
 | `overwrite_project` | Si `output/<proyecto>/` ya existía y se eligió «1. Sobrescribir»: se borra esa carpeta (y nada más) antes de empezar |
-| `operational_profile_key` | `OperationalProfileKey` del perfil elegido |
+| `operational_profile_key` | `OperationalProfileKey` del perfil elegido (`None` en TRADUCTOR, que no usa perfiles) |
 | `subtitle_profile_key` | `SubtitleProfileKey` elegida, o `None` si la ejecución no lleva subtítulos |
-| `route` | `StandardExecutionRequest`, `StudioExecutionRequest` o `DesignExecutionRequest` |
+| `route` | `StandardExecutionRequest`, `StudioExecutionRequest`, `DesignExecutionRequest` o `TranslatorExecutionRequest` |
 
 Cada tipo de ruta comprueba sus datos al construirse; por ejemplo,
 `StandardExecutionRequest` solo acepta los modos del menú MODO.
@@ -125,6 +129,7 @@ y el `ProjectManager` del proyecto, y entrega la ruta a su coordinador:
 | `StandardExecutionRequest` | `StandardExecutionCoordinator` (`app/modules/standard/execution_coordinator.py`) |
 | `StudioExecutionRequest` | `StudioExecutionCoordinator` (`app/modules/studio/execution_coordinator.py`) |
 | `DesignExecutionRequest` | `DesignExecutionCoordinator` (`app/modules/design/execution_coordinator.py`) |
+| `TranslatorExecutionRequest` | `TranslatorExecutionCoordinator` (`app/modules/translator/execution_coordinator.py`) |
 
 **Los resúmenes.** Al terminar, la terminal muestra un resumen con los tiempos
 de cada etapa:
@@ -140,6 +145,8 @@ de cada etapa:
 - En STUDIO, cada modo devuelve un resultado y `main.py` lo imprime con
   `print_studio_summary()` (`app/cli/studio_summary.py`), que elige el resumen
   por el modo de entrada (`StudioInputMode`).
+- En TRADUCTOR, `main.py` lo imprime con `print_translator_summary()`
+  (`app/cli/translator_summary.py`), con el mismo bloque que STUDIO.
 
 **Los errores.** `main.py` es la única frontera: un `OperationalError` se
 presenta con `ErrorPresenter` (`app/cli/error_presenter.py`); los errores de
@@ -352,12 +359,14 @@ se pintó), no `<proyecto>.srt`, y se pinta con SRT + VIDEO.
 | `input/guion_imagen.txt` | DISEÑO → Imagen | La descripción visual de una imagen |
 | `input/guion_video.txt` | DISEÑO → Video | La descripción visual de un clip |
 | `input/studio/<modo>/` | STUDIO | Vídeos, audios y SRT de cada modo ([START.md, apartado 7](START.md#7-studio)) |
+| `input/traductor/` | TRADUCTOR | El vídeo MP4 en inglés ([START.md, apartado 8](START.md#8-traductor)) |
 
 - Los cuatro `.txt` están en el repositorio vacíos: el usuario escribe en ellos.
   Cómo evitar que sus cambios salgan en Git está en [INSTALL.md](INSTALL.md).
 - STUDIO descubre sus archivos por extensión, no por nombre; cómo los elige:
   [START.md, apartado 7](START.md#qué-archivo-va-en-cada-carpeta). El
-  contenido de `input/studio/` no se versiona.
+  contenido de `input/studio/` no se versiona; de `input/traductor/`, solo su
+  README.
 
 ---
 
@@ -380,6 +389,7 @@ se para y lo avisa. Ningún menú vacía `output/` entero.
 | `images/images_manifest.json` e `images/` | Imágenes generadas y su manifiesto (con su carpeta `evidence/`) |
 | `video_clips/video_clips_manifest.json` | Clips I2V (VIDEO y Diseño → Video) |
 | `video/<proyecto>.mp4` | Vídeo final |
+| `<proyecto>_en.srt`, `<proyecto>_es.srt`, `<proyecto>_bilingue.txt` | TRADUCTOR: las frases en inglés, su traducción con los mismos tiempos y las dos juntas ([apartado 21](#21-traductor)) |
 
 La ruta estándar crea siempre las seis carpetas (`scripts/`, `audio/`,
 `subtitles/`, `storyboard/`, `images/` y `video/`); cada etapa llena la suya.
@@ -843,6 +853,7 @@ Todo lo que cambia entre ejecuciones está en `config/` y `prompts/`:
 | `config/whisper.json` | Whisper: modelo, dispositivo, idioma, tolerancia del redondeo de los tiempos por palabra y carpetas de las cachés de Triton y de CUDA (ver abajo) |
 | `config/voice.json` | Común a todas las voces: `workspace_dir`, la carpeta donde `VoiceBuilder` crea la carpeta de trabajo de cada síntesis (`tmp/voice`, dentro del proyecto e ignorada por Git; nunca el `%TEMP%` del sistema). Obligatoria: si falta o sale de la carpeta del proyecto, error CONFIG que nombra el archivo ([VOICEOVER.md §2](VOICEOVER.md#2-documento-de-voz)) |
 | `config/video.json` | Mezcla de los overlays y efectos visuales: `layer_blend.pixel_format` (`gbrp`) y `layer_blend.scale_flags` ([apartado 18](#18-composición-del-vídeo-final)). Obligatoria: si falta, error CONFIG que nombra el archivo |
+| `config/translator.json` | TRADUCTOR: carpetas, idioma de Whisper, formatos, frases, traducción y nombres de los archivos ([apartado 21](#21-traductor)). Todas las claves son obligatorias: si falta una o no vale, error CONFIG que nombra el archivo y la clave |
 | `config/studio.json` | STUDIO, común a los dos formatos: `video_audio_srt.audio_tail_margin_seconds` (0,1 s), diferencia por debajo de la cual el audio de VIDEO + AUDIO \| SRT cuenta como igual al vídeo ([apartado 8](#8-studio)). Obligatoria: si falta, error CONFIG que nombra el archivo |
 | `config/comfyui.json` | ComfyUI: sus carpetas `input/` y `output/` y si se borra lo que deja el programa una vez copiado al proyecto (ver abajo) |
 | `config/voice_configs/*.json` | Una voz por documento ([apartado 13](#13-voz-y-música)) |
@@ -903,9 +914,10 @@ por defecto:
 | Clave | Para qué sirve |
 |---|---|
 | `model` | Modelo de Ollama del storyboard, de DISEÑO y del guion si `script` no declara otro. Tiene que estar instalado (`ollama list`) |
-| `keep_alive` | Cuánto tiempo deja Ollama el modelo cargado después de responder: segundos o una duración como `"5m"`. Con `0` lo descarga en cuanto responde y deja la GPU libre para Whisper y ComfyUI; a cambio, cada llamada lo vuelve a cargar (unos 10 s con `qwen3:14b`) |
+| `keep_alive` | Cuánto tiempo deja Ollama el modelo cargado después de responder: segundos o una duración como `"5m"`. Con `0` lo descarga en cuanto responde y deja la GPU libre para Whisper y ComfyUI; a cambio, cada llamada lo vuelve a cargar (unos 10 s con `qwen3:14b`). Una sección de tarea puede declarar el suyo |
 | `script` | Guion por tema: `model`, `think` (`true`, `false` o `null`; con `null` no se envía y decide el modelo: `qwen3` razona antes de escribir) y `duration_margin`, el margen aceptado para su duración: `below` (cuánto más corta puede salir la voz: `0.10`, un 10 %) y `above` (cuánto más larga; `null`, sin tope). **Obligatorio** con guion por tema (lo lee `script_duration_margin`, `app/core/script_length.py`): si falta o no vale, error CONFIG que nombra `config/ai.json` y la clave, antes de llamar a Ollama ([apartado 12](#12-guion)) |
 | `storyboard` | Storyboard e interpretación de DISEÑO: `model`, `think` (sin declarar, `false`) y `options`, las opciones de Ollama tal cual. `num_ctx` es el contexto en tokens: con 8192 caben unas 25 escenas |
+| `translator` | TRADUCTOR: `model` (`qwen3:14b`), `think` (`false`) y su propio `keep_alive` (`"5m"`): traduce frase a frase, muchas llamadas seguidas, y con `0` recargaría el modelo en cada una. Al acabar, el traductor pide a Ollama que lo libere (`OllamaProvider.unload`) ([apartado 21](#21-traductor)) |
 
 **Whisper** (`config/whisper.json`, lo lee
 `app/modules/subtitles/io/whisper_settings.py`). Todas las claves son
@@ -916,7 +928,7 @@ configuración (CONFIG) que nombra el archivo y la clave:
 |---|---|
 | `model` | Modelo de Whisper (`medium` en el proyecto). Whisper lo descarga la primera vez que se usa |
 | `device` | Dónde se ejecuta: `cuda` (la GPU) o `cpu` |
-| `language` | Idioma que transcribe (`Spanish`): el de la voz o el del vídeo de STUDIO |
+| `language` | Idioma que transcribe (`Spanish`): el de la voz o el del vídeo de STUDIO. TRADUCTOR usa el suyo (`source_language` de `config/translator.json`) |
 | `word_overlap_tolerance_seconds` | Solape máximo entre dos palabras seguidas que se toma como redondeo de Whisper (`0.001` = 1 ms; con `0`, cualquier solape descarta la transcripción). Ver [apartado 14](#14-subtítulos) |
 | `triton_cache_dir` | Carpeta, relativa y dentro del proyecto, donde Whisper guarda los kernels que Triton compila para los tiempos por palabra (`models/whisper/_cache/triton`, que Git ignora). Se le pasa al proceso de Whisper como `TRITON_CACHE_DIR`; sin ella, Triton los dejaría en la carpeta de usuario (`~/.triton/cache`). Triton la crea la primera vez. Una ruta absoluta o que salga del proyecto es un error CONFIG |
 | `cuda_cache_dir` | Carpeta, relativa y dentro del proyecto, donde CUDA guarda los kernels que compila para la GPU mientras trabaja Whisper (`models/whisper/_cache/cuda`, que Git ignora). Se le pasa al proceso de Whisper como `CUDA_CACHE_PATH`, que CUDA lee al arrancar en ese proceso; sin ella, CUDA los dejaría en `%APPDATA%\NVIDIA\ComputeCache`. CUDA no la crea: la crea `SubtitleBuilder` antes de lanzar Whisper (si no puede, error FILESYSTEM). Una ruta absoluta o que salga del proyecto es un error CONFIG |
@@ -959,7 +971,7 @@ Todos se ejecutan en el propio equipo. Su instalación y sus modelos están en
 
 | Programa | Para qué | Cómo se usa |
 |---|---|---|
-| **Ollama** | Guion (IMAGEN y VIDEO), descripción visual del storyboard e interpretación de DISEÑO | HTTP local (`OllamaProvider`, `app/providers/`); el modelo y sus ajustes están en `config/ai.json` ([apartado 19](#19-perfiles-y-configuración)). Sin tiempo límite |
+| **Ollama** | Guion (IMAGEN y VIDEO), descripción visual del storyboard, interpretación de DISEÑO y traducción de TRADUCTOR | HTTP local (`OllamaProvider`, `app/providers/`); el modelo y sus ajustes están en `config/ai.json` ([apartado 19](#19-perfiles-y-configuración)). Sin tiempo límite |
 | **ComfyUI + Flux** | Imágenes | HTTP local (`http://127.0.0.1:8188`) con el workflow de Flux |
 | **ComfyUI + Wan** | Clips I2V | El mismo servidor, con el workflow de Wan. Sin tiempo límite |
 | **Piper** | Voz | Librería de Python, en el mismo proceso, con el modelo ONNX de cada voz |
@@ -972,7 +984,83 @@ cortaban generaciones válidas ([AGENTS.md](../AGENTS.md) §8).
 
 ---
 
-## 21. Qué está en el repositorio
+## 21. TRADUCTOR
+
+Para **entender en español vídeos ajenos en inglés** (solo inglés → español).
+Uso: [START.md, apartado 8](START.md#8-traductor). No usa perfiles ni
+`ProfileComponent`: su petición lleva el formato elegido y el vídeo ya
+comprobado. Código en `app/modules/translator/`, menús en
+`app/controllers/interaction/translator_selection.py`.
+
+```text
+menú: Traductor → PROYECTO → FORMATO → VIDEO
+   ↓  TranslatorVideoInput     .mp4 de input/traductor/; orientación (con la rotación) y audio
+TranslatorExecutionRequest(profile_format, video)
+   ↓  TranslatorExecutionCoordinator
+ajustes y prompts               leídos antes de Whisper (un CONFIG para aquí)
+   ↓  TranslatorTranscriber     Whisper de STUDIO con source_language («English»)
+palabras con tiempo
+   ↓  build_phrases             cortes en . ? ! y en pausas largas
+frases → <proyecto>_en.srt
+   ↓  PhraseTranslator          Ollama, una llamada por frase, con contexto
+traducciones comprobadas 1 a 1 → <proyecto>_es.srt y <proyecto>_bilingue.txt
+   ↓
+resumen (print_translator_summary)
+```
+
+- **Formato.** `config/translator.json` → `formats` dice qué formatos ofrece y
+  su nombre en el menú («Vertical», «Horizontal»); la orientación (`portrait`,
+  `landscape`) es la de `config/formats.json`. El vídeo tiene que tenerla, con
+  el ancho y el alto girados si el vídeo lleva rotación de 90° o 270°
+  (`MediaProbe.get_video_rotation`); si no, o si no tiene audio, error claro y
+  para antes de abrir el registro. Nunca se deforma.
+- **Whisper.** El de STUDIO (`ExternalMediaSubtitlePreparationService`:
+  audio con FFmpeg y `SubtitleBuilder`, con sus cachés de Triton y CUDA dentro
+  del proyecto) con una `WhisperTranscriptionConfig` cuyo idioma es
+  `source_language`; modelo y dispositivo, los de `config/whisper.json`, cuyo
+  `language` no cambia. Los archivos de trabajo van a una subcarpeta de
+  `work_dir` (`tmp/translator`) que se borra al terminar.
+- **Frases** (`phrases.py`). Una frase acaba tras una palabra que termina en
+  `end_marks` (quizá seguida de `closing_marks`, como unas comillas), salvo las
+  `no_cut_words` («Mr.», «Dr.»…), o antes de un silencio de `pause_seconds`.
+  Empieza donde empieza su primera palabra y acaba donde acaba la última. Es la
+  unidad que se traduce.
+- **Traducción** (`translation.py`). Cada llamada lleva la frase y, como
+  contexto, las `context_phrases` de antes (con su español ya aceptado) y de
+  después (en inglés); los textos están en `prompts/translator/`. Ollama
+  responde un JSON con una clave, `translation` (formato JSON de Ollama). La
+  respuesta no vale si no es ese JSON, si está vacía, si tiene más frases que
+  el original (un signo de fin seguido de más texto) o si es mucho más larga
+  (`max_ratio` × largo del inglés + `slack_characters`) o más corta
+  (`min_ratio` × largo del inglés): entonces se pide otra vez **esa** frase
+  diciendo por qué (`phrase_retry.txt`), hasta `max_attempts` respuestas; si
+  no sale, error claro (el SRT en inglés ya está escrito). Ninguna frase se
+  pierde, se junta o se corre en silencio. Sin tiempo límite.
+- **Salida** (`output.py`). Los dos SRT tienen los mismos bloques y tiempos
+  (los de las frases en inglés); el texto bilingüe pone cada frase con sus
+  tiempos y, debajo, en inglés y en español. UTF-8, con finales de línea LF.
+  Cada respuesta de Ollama, con su intento y su tiempo, queda en `registro.txt`.
+
+**`config/translator.json`** (lo lee `app/modules/translator/settings.py`).
+Todas las claves son obligatorias; si falta una o no vale, error CONFIG que
+nombra el archivo y la clave:
+
+| Clave | Para qué sirve |
+|---|---|
+| `input_dir` | Carpeta de los vídeos (`input/traductor`), relativa y dentro del proyecto |
+| `work_dir` | Carpeta de trabajo (`tmp/translator`), relativa y dentro del proyecto |
+| `source_language` | Idioma de los vídeos como lo nombra Whisper (`English`) |
+| `formats` | Formatos del menú, cada uno con su `display_name`; tienen que estar en `config/formats.json` con `orientation` |
+| `phrases` | `end_marks` (`.` `?` `!`), `closing_marks` (comillas y paréntesis), `no_cut_words` («Mr.»…, sin distinguir mayúsculas) y `pause_seconds` (`0.8`) |
+| `translation` | `context_phrases` (`2`), `max_attempts` (`3`) y `length_check`: `min_ratio` (`0.3`), `max_ratio` (`2.5`) y `slack_characters` (`20`) |
+| `output` | Final del nombre de cada archivo (`_en.srt`, `_es.srt`, `_bilingue.txt`) y nombres de los idiomas en el texto bilingüe («Inglés», «Español») |
+
+El modelo de Ollama está en la sección `translator` de `config/ai.json`
+([apartado 19](#19-perfiles-y-configuración)).
+
+---
+
+## 22. Qué está en el repositorio
 
 **En Git:**
 
@@ -981,8 +1069,8 @@ cortaban generaciones válidas ([AGENTS.md](../AGENTS.md) §8).
 - La configuración: `config/` y `prompts/`.
 - `tests/`.
 - `assets/`: las fuentes Anton y Oswald y `assets/README.md`.
-- Los `.txt` de `input/` (vacíos) y las carpetas de `input/studio/` (con su
-  `.gitkeep`).
+- Los `.txt` de `input/` (vacíos), las carpetas de `input/studio/` (con su
+  `.gitkeep`) y el README de `input/traductor/`.
 - La documentación (`docs/`, README, CHANGELOG, LICENSE), `requirements.txt`,
   `.env.example` y las reglas para agentes de IA (`AGENTS.md`).
 
@@ -990,7 +1078,8 @@ cortaban generaciones válidas ([AGENTS.md](../AGENTS.md) §8).
 
 - `output/` (proyectos generados) y `logs/`.
 - `models/` y `ComfyUI/`: programas y modelos de IA.
-- El contenido de `input/studio/` y de `assets/videos/intro_outro/`.
+- El contenido de `input/studio/`, los vídeos de `input/traductor/` y
+  `assets/videos/intro_outro/`.
 - La música, los overlays, los efectos visuales y las fuentes Gotham Narrow
   Bold y Uni Sans Heavy ([assets/README.md](../assets/README.md)).
 - Secretos (`.env`), entornos virtuales, cachés y archivos temporales.
@@ -1001,7 +1090,7 @@ equipo.
 
 ---
 
-## 22. Documentación
+## 23. Documentación
 
 Cada documento tiene una responsabilidad; los demás lo enlazan en vez de
 repetirlo.
@@ -1020,7 +1109,7 @@ repetirlo.
 
 ---
 
-## 23. Estado de versión
+## 24. Estado de versión
 
 - **Última versión cerrada:** `v2.0.0` (tag de Git).
 - **En desarrollo:** la V3, abierta hasta la validación final del propietario.
@@ -1029,7 +1118,7 @@ repetirlo.
 
 ---
 
-## 24. Resumen
+## 25. Resumen
 
 ```text
 AI VISUAL COMPOSER
@@ -1039,9 +1128,12 @@ AI VISUAL COMPOSER
 │     └── GUION → Diseño        DISEÑO (DesignExecutionCoordinator)
 │           una descripción visual → una imagen o un clip
 │
-└── STUDIO                      material propio (StudioExecutionCoordinator)
-      SOLO VIDEO · SRT + VIDEO · INTRO / OUTRO · MONTAJE VÍDEOS
-      VIDEO + AUDIO | SRT · EXPORTAR SRT
+├── STUDIO                      material propio (StudioExecutionCoordinator)
+│     SOLO VIDEO · SRT + VIDEO · INTRO / OUTRO · MONTAJE VÍDEOS
+│     VIDEO + AUDIO | SRT · EXPORTAR SRT
+│
+└── TRADUCTOR                   vídeo ajeno en inglés (TranslatorExecutionCoordinator)
+      Whisper en inglés → frases → Ollama frase a frase → SRT en inglés y en español
 
 menús → ApplicationExecutionRequest → run_application() → coordinador
 formatos: vertical (9:16) y horizontal (16:9), declarados en config/formats.json

@@ -24,5 +24,12 @@
             "max_ratio": 2.5,
             "slack_characters": 20
         }
+    },
+    "output": {
+        "source_subtitles_suffix": "_en.srt",
+        "translated_subtitles_suffix": "_es.srt",
+        "bilingual_text_suffix": "_bilingue.txt",
+        "source_label": "Inglés",
+        "translated_label": "Español"
     }
 }

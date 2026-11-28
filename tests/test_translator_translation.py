@@ -8,6 +8,7 @@ import pytest
 import requests
 
 from app.modules.translator.execution_coordinator import TranslatorExecutionCoordinator
+from app.modules.translator.output import TranslatorOutputNames
 from app.modules.translator.phrases import Phrase, PhraseRules
 from app.modules.translator.settings import TranslationRules, TranslatorSettings
 from app.modules.translator.translation import (
@@ -354,6 +355,7 @@ def test_the_coordinator_reads_the_prompts_before_whisper_and_translates_every_p
     settings = SimpleNamespace(
         phrase_rules=lambda: PHRASE_RULES,
         translation_rules=lambda: RULES,
+        output_names=lambda: TranslatorOutputNames("_en.srt", "_es.srt", "_b.txt", "EN", "ES"),
     )
 
     class Translator:
@@ -362,7 +364,7 @@ def test_the_coordinator_reads_the_prompts_before_whisper_and_translates_every_p
 
         def translate(self, phrases):
             order.append(("translate", phrases))
-            return ("translated",), 4.5
+            return (TranslatedPhrase(1, 0.0, 0.4, "Hi.", "Hola.", 1),), 4.5
 
     def transcribe(path):
         order.append("whisper")
@@ -374,8 +376,8 @@ def test_the_coordinator_reads_the_prompts_before_whisper_and_translates_every_p
         settings, SimpleNamespace(transcribe=transcribe), Translator()
     ).run(
         route=SimpleNamespace(video=TranslatorVideo(tmp_path / "v.mp4", 1.0, 2, 4, 0)),
-        project=SimpleNamespace(base_path=tmp_path / "out"),
+        project=SimpleNamespace(base_path=tmp_path / "out", project_name="p"),
     )
     assert order == ["prepare", "whisper", ("translate", (Phrase(1, 0.0, 0.4, "Hi."),))]
-    assert result.translated == ("translated",)
+    assert result.translated == (TranslatedPhrase(1, 0.0, 0.4, "Hi.", "Hola.", 1),)
     assert (result.transcription_seconds, result.translation_seconds) == (2.0, 4.5)

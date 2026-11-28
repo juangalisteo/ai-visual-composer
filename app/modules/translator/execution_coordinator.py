@@ -1,7 +1,17 @@
-"""One TRADUCTOR run, from the checked video to its files in output/."""
+"""One TRADUCTOR run, from the checked video to its files in output/.
+
+Order: settings and prompts (before anything slow) → Whisper → phrases →
+English SRT → Ollama, phrase by phrase → Spanish SRT and bilingual text.
+"""
 
 from dataclasses import dataclass
 
+from app.modules.translator.output import (
+    TranslatorOutputPaths,
+    output_paths,
+    write_source_subtitles,
+    write_translation,
+)
 from app.modules.translator.phrases import Phrase, build_phrases
 from app.modules.translator.settings import TranslatorSettings
 from app.modules.translator.transcription import TranslatorTranscriber
@@ -18,6 +28,7 @@ class TranslatorResult:
     translated: tuple[TranslatedPhrase, ...]
     transcription_seconds: float
     translation_seconds: float
+    paths: TranslatorOutputPaths
 
 
 class TranslatorExecutionCoordinator:
@@ -30,6 +41,7 @@ class TranslatorExecutionCoordinator:
     def run(self, *, route, project):
         settings = self._settings or TranslatorSettings()
         rules = settings.phrase_rules()
+        names = settings.output_names()
         # Settings and prompts are read before Whisper: a CONFIG error stops
         # the run before the slow steps.
         translator = self._translator or PhraseTranslator(
@@ -39,10 +51,13 @@ class TranslatorExecutionCoordinator:
         )
         translator.prepare()
         transcriber = self._transcriber or TranslatorTranscriber(settings)
+        paths = output_paths(project, names)
         project.base_path.mkdir(parents=True, exist_ok=True)
         words, transcription_seconds = transcriber.transcribe(route.video.path)
         phrases = build_phrases(words, rules)
+        write_source_subtitles(paths.source_subtitles, phrases)
         translated, translation_seconds = translator.translate(phrases)
+        write_translation(paths, translated, names)
         return TranslatorResult(
             video=route.video,
             word_count=len(words),
@@ -50,4 +65,5 @@ class TranslatorExecutionCoordinator:
             translated=translated,
             transcription_seconds=transcription_seconds,
             translation_seconds=translation_seconds,
+            paths=paths,
         )

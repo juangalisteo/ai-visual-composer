@@ -25,6 +25,10 @@
   ``slack_characters`` (the margin lets a short phrase grow, «OK.» → «De
   acuerdo.»), or shorter than ``min_ratio`` times it, is not taken as the
   translation of that one phrase.
+- ``output``: the end of the name of each file in ``output/<proyecto>/``
+  (``source_subtitles_suffix``, ``translated_subtitles_suffix`` and
+  ``bilingual_text_suffix``, after the project name) and the labels of the
+  two languages in the bilingual text (``app/modules/translator/output.py``).
 
 Every key is required: the code never invents a value. A missing or invalid
 one is a CONFIG error that names the file and the key.
@@ -33,6 +37,7 @@ one is a CONFIG error that names the file and the key.
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.modules.translator.output import TranslatorOutputNames
 from app.modules.translator.phrases import PhraseRules
 from app.shared.format_catalog import FORMAT_ORIENTATIONS, FormatCatalog
 from app.shared.settings_file import (
@@ -172,6 +177,38 @@ class TranslatorSettings:
                 ("translation", "length_check", "slack_characters"), "20", minimum=0
             ),
         )
+
+    def output_names(self) -> TranslatorOutputNames:
+        suffixes = {}
+        for key, example in (
+            ("source_subtitles_suffix", "_en.srt"),
+            ("translated_subtitles_suffix", "_es.srt"),
+            ("bilingual_text_suffix", "_bilingue.txt"),
+        ):
+            value = self._text(("output", key), example)
+            if "/" in value or "\\" in value or value in suffixes.values():
+                raise self._error(
+                    ("output", key),
+                    "debe ser un final de nombre de archivo, sin carpetas y "
+                    "distinto de los otros.",
+                    f"Escriba, por ejemplo, «{example}».",
+                )
+            suffixes[key] = value
+        return TranslatorOutputNames(
+            **suffixes,
+            source_label=self._text(("output", "source_label"), "Inglés"),
+            translated_label=self._text(("output", "translated_label"), "Español"),
+        )
+
+    def _text(self, keys, example):
+        value = self._require(keys, f"«{example}»")
+        if not isinstance(value, str) or not value.strip():
+            raise self._error(
+                keys,
+                "debe ser un texto no vacío.",
+                f"Escriba, por ejemplo, «{example}».",
+            )
+        return value.strip()
 
     def _number(self, keys, example):
         value = self._require(keys, example)

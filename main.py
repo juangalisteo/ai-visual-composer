@@ -3,8 +3,12 @@ import traceback
 
 from app.cli.error_presenter import ErrorPresenter
 from app.cli.studio_summary import print_studio_summary
+from app.cli.translator_summary import print_translator_summary
 from app.controllers.run_controller import RunController
-from app.core.execution_request import StudioExecutionRequest
+from app.core.execution_request import (
+    StudioExecutionRequest,
+    TranslatorExecutionRequest,
+)
 from app.core.start import run_application
 from app.managers.font_manager import FontManager
 from app.managers.output_manager import OutputManager
@@ -101,6 +105,12 @@ def _run_main():
 
     if studio_route is not None:
         print_studio_summary(
+            request,
+            result,
+            time.perf_counter() - studio_start,
+        )
+    elif isinstance(request.route, TranslatorExecutionRequest):
+        print_translator_summary(
             request,
             result,
             time.perf_counter() - studio_start,
