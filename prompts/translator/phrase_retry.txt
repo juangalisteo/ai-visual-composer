@@ -1,0 +1,3 @@
+CORRECCIÓN:
+- Tu respuesta anterior no vale: {reason}
+- Traduce otra vez solo la FRASE A TRADUCIR, entera y sin nada de las frases de contexto.

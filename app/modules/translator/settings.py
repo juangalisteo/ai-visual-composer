@@ -17,6 +17,14 @@
   ``closing_marks`` (quotes or brackets allowed after them), ``no_cut_words``
   (such as ``Mr.``, compared without case) and ``pause_seconds`` (a silence
   this long between two words also ends the phrase).
+- ``translation``: how each phrase is translated with Ollama
+  (``app/modules/translator/translation.py``): ``context_phrases`` (phrases
+  given as context before and after it), ``max_attempts`` (answers asked for
+  one phrase before stopping with an error) and ``length_check``: an answer
+  longer than ``max_ratio`` times the English phrase plus
+  ``slack_characters`` (the margin lets a short phrase grow, «OK.» → «De
+  acuerdo.»), or shorter than ``min_ratio`` times it, is not taken as the
+  translation of that one phrase.
 
 Every key is required: the code never invents a value. A missing or invalid
 one is a CONFIG error that names the file and the key.
@@ -38,6 +46,15 @@ from app.shared.settings_file import (
 
 TRANSLATOR_SETTINGS_PATH = Path("config/translator.json")
 _OPERATION = "Cargar configuración del TRADUCTOR"
+
+
+@dataclass(frozen=True)
+class TranslationRules:
+    context_phrases: int
+    max_attempts: int
+    min_ratio: float
+    max_ratio: float
+    slack_characters: int
 
 
 @dataclass(frozen=True)
@@ -136,6 +153,49 @@ class TranslatorSettings:
             ),
             pause_seconds=float(pause),
         )
+
+    def translation_rules(self) -> TranslationRules:
+        min_ratio = self._number(("translation", "length_check", "min_ratio"), "0.3")
+        max_ratio = self._number(("translation", "length_check", "max_ratio"), "2.5")
+        if max_ratio <= min_ratio:
+            raise self._error(
+                ("translation", "length_check", "max_ratio"),
+                "debe ser mayor que «translation.length_check.min_ratio».",
+                "Escriba, por ejemplo, 0.3 en min_ratio y 2.5 en max_ratio.",
+            )
+        return TranslationRules(
+            context_phrases=self._integer(("translation", "context_phrases"), "2", minimum=0),
+            max_attempts=self._integer(("translation", "max_attempts"), "3", minimum=1),
+            min_ratio=min_ratio,
+            max_ratio=max_ratio,
+            slack_characters=self._integer(
+                ("translation", "length_check", "slack_characters"), "20", minimum=0
+            ),
+        )
+
+    def _number(self, keys, example):
+        value = self._require(keys, example)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not 0 <= value < float("inf")
+        ):
+            raise self._error(
+                keys,
+                f"debe ser un número mayor o igual que 0; se recibió {value!r}.",
+                f"Escriba un número, por ejemplo {example}.",
+            )
+        return float(value)
+
+    def _integer(self, keys, example, *, minimum):
+        value = self._require(keys, example)
+        if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+            raise self._error(
+                keys,
+                f"debe ser un número entero mayor o igual que {minimum}; se recibió {value!r}.",
+                f"Escriba un número entero, por ejemplo {example}.",
+            )
+        return value
 
     def _texts(self, keys, example, *, allow_empty=False):
         value = self._require(keys, example)

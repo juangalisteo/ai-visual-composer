@@ -238,9 +238,10 @@ def test_the_coordinator_turns_the_transcription_into_phrases(tmp_path, monkeypa
     settings = _settings(tmp_path, _phrases_document())
     words = _words(("Hello.", 0.0, 0.5), ("Bye", 0.6, 0.9))
     transcriber = SimpleNamespace(transcribe=lambda path: (words, 3.25))
+    translator = SimpleNamespace(prepare=lambda: None, translate=lambda phrases: ((), 0.0))
     video = TranslatorVideo(tmp_path / "v.mp4", 1.0, 2, 4, 0)
     project = SimpleNamespace(base_path=tmp_path / "output" / "test_project")
-    result = TranslatorExecutionCoordinator(settings, transcriber).run(
+    result = TranslatorExecutionCoordinator(settings, transcriber, translator).run(
         route=SimpleNamespace(video=video), project=project
     )
     assert result.video == video

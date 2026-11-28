@@ -15,5 +15,14 @@
         "closing_marks": ["\"", "'", "”", "’", ")"],
         "no_cut_words": ["Mr.", "Mrs.", "Ms.", "Dr.", "St.", "Jr.", "Sr.", "vs."],
         "pause_seconds": 0.8
+    },
+    "translation": {
+        "context_phrases": 2,
+        "max_attempts": 3,
+        "length_check": {
+            "min_ratio": 0.3,
+            "max_ratio": 2.5,
+            "slack_characters": 20
+        }
     }
 }

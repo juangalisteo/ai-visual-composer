@@ -8,9 +8,11 @@ applies its own default; the code never invents a value.
   unloads it as soon as it answers, which frees the GPU for Whisper and
   ComfyUI.
 - One section per task (the caller names its own, e.g. ``script`` or
-  ``storyboard``) may override ``model`` and declare ``think`` (true/false)
-  and ``options``: Ollama options passed as they are, such as ``num_ctx``
-  (context size in tokens).
+  ``storyboard``) may override ``model`` and ``keep_alive`` and declare
+  ``think`` (true/false) and ``options``: Ollama options passed as they are,
+  such as ``num_ctx`` (context size in tokens). A task of many short calls in
+  a row (the translator, phrase by phrase) keeps the model loaded with its own
+  ``keep_alive`` and frees it itself at the end (``OllamaProvider.unload``).
 """
 
 from dataclasses import dataclass
@@ -66,33 +68,37 @@ def ollama_call_settings(ai_config, task=None) -> OllamaCallSettings:
             key=model_key,
         )
 
+    keep_alive_key = f"{task}.keep_alive" if "keep_alive" in section else "keep_alive"
     return OllamaCallSettings(
         model=model.strip(),
-        keep_alive=_keep_alive(ai_config.get("keep_alive")),
+        keep_alive=_keep_alive(
+            section.get("keep_alive", ai_config.get("keep_alive")),
+            key=keep_alive_key,
+        ),
         think=_think(section.get("think"), key=f"{task}.think"),
         options=_options(section.get("options"), key=f"{task}.options"),
     )
 
 
-def _keep_alive(value):
+def _keep_alive(value, *, key="keep_alive"):
     if value is None:
         return None
     if isinstance(value, bool):
-        raise _keep_alive_error()
+        raise _keep_alive_error(key)
     if isinstance(value, (int, float)):
         if not math.isfinite(value):
-            raise _keep_alive_error()
+            raise _keep_alive_error(key)
         return value
     if isinstance(value, str) and value.strip():
         return value.strip()
-    raise _keep_alive_error()
+    raise _keep_alive_error(key)
 
 
-def _keep_alive_error():
+def _keep_alive_error(key):
     return _config_error(
-        "«keep_alive» debe ser un número de segundos (0 libera la GPU al "
+        f"«{key}» debe ser un número de segundos (0 libera la GPU al "
         "responder) o una duración como «5m».",
-        key="keep_alive",
+        key=key,
     )
 
 

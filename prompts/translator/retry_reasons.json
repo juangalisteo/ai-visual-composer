@@ -1,0 +1,7 @@
+{
+    "not_json": "no es el JSON pedido.",
+    "empty": "la traducción está vacía.",
+    "more_sentences": "tiene más frases que el original; parece que traduce también parte del contexto.",
+    "too_long": "es mucho más larga que el original; parece que traduce también parte del contexto.",
+    "too_short": "es mucho más corta que el original; parece que le falta una parte."
+}
