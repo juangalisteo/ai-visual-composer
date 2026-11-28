@@ -28,11 +28,15 @@ from app.controllers.interaction.studio.video_audio_srt_selection import (
     StudioVideoAudioSrtSelection,
 )
 from app.controllers.interaction.terminal import Terminal
+from app.controllers.interaction.translator_selection import (
+    TranslatorSelection,
+)
 from app.core.execution_request import (
     ApplicationExecutionRequest,
     DesignExecutionRequest,
     StandardExecutionRequest,
     StudioExecutionRequest,
+    TranslatorExecutionRequest,
 )
 from app.shared.error_context import (
     ErrorContext,
@@ -93,6 +97,7 @@ class RunController:
         profile_selection=None,
         subtitle_selection=None,
         format_catalog=None,
+        translator_selection=None,
     ):
         self.profile_resolver = (
             profile_resolver
@@ -194,6 +199,11 @@ class RunController:
             self._exit_application,
         )
         self.format_catalog = format_catalog or FormatCatalog()
+        self.translator_selection = translator_selection or TranslatorSelection(
+            self.terminal,
+            self._exit_application,
+            self.resource_selection,
+        )
 
     def run(self):
         visual_pipeline = self.select_visual_pipeline()
@@ -210,6 +220,9 @@ class RunController:
 
         if visual_pipeline == "studio":
             return self._run_studio()
+
+        if visual_pipeline == "translator":
+            return self._run_translator()
 
         if script_source == "manual_design":
             pipeline_mode = f"design_{design_target}"
@@ -691,6 +704,29 @@ class RunController:
                 music_path=music_path,
                 subtitle_original=subtitle_original,
                 intro_outro_plan=intro_outro_selection,
+            ),
+        )
+
+    def _run_translator(self):
+        """TRADUCTOR: project, format and the video of input/traductor/."""
+        project_name, overwrite_project = self.ask_project()
+        translator_format = self.translator_selection.select_format(
+            writer=self._print,
+            selector=self._select_from_list,
+        )
+        video = self.translator_selection.select_video(
+            translator_format,
+            writer=self._print,
+            selector=self._select_from_list,
+        )
+        return ApplicationExecutionRequest(
+            project_name=project_name,
+            overwrite_project=overwrite_project,
+            operational_profile_key=None,
+            subtitle_profile_key=None,
+            route=TranslatorExecutionRequest(
+                profile_format=translator_format.format_id,
+                video=video,
             ),
         )
 

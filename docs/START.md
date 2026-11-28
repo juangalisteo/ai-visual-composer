@@ -102,6 +102,7 @@ AI VISUAL COMPOSER
 2. Imagen
 3. Video
 4. Studio
+5. Traductor
 ```
 
 | Opción | Para qué sirve | Apartado |
@@ -110,6 +111,7 @@ AI VISUAL COMPOSER
 | Imagen | Escribir un tema; la IA escribe el guion y el vídeo se hace con imágenes generadas | [5](#5-guion-imagen-y-video) |
 | Video | Como Imagen, pero cada imagen se convierte en un clip de vídeo | [5](#5-guion-imagen-y-video) |
 | Studio | Terminar vídeos, audios y SRT que ya tienes | [7](#7-studio) |
+| Traductor | Entender en español un vídeo que habla en inglés | [8](#8-traductor) |
 
 Tres preguntas salen en casi todas las rutas:
 
@@ -356,7 +358,58 @@ tiempos exactos, usa TRANSCRIBIR o SOLO VIDEO.
 
 ---
 
-## 8. Dónde sale el resultado
+## 8. TRADUCTOR
+
+Para entender en español un vídeo ajeno que habla en inglés. Escucha el
+inglés con Whisper, lo corta en frases y traduce cada frase al español con
+Ollama, en tu equipo (sin servicios de Internet). Por ahora deja el texto y los
+subtítulos; la voz en español llegará después.
+
+1. Pon el vídeo **MP4 en inglés**, con sonido, en `input/traductor/`. Solo
+   cuentan los `.mp4` de esa carpeta, no los de sus subcarpetas
+   ([su README](../input/traductor/README_TRADUCTOR.md)).
+2. Abre el programa y elige `5. Traductor`.
+3. **PROYECTO**: el nombre de la carpeta de salida (si ya existe, la misma
+   pregunta de siempre: [apartado 4](#4-menú-principal-y-preguntas-comunes)).
+4. **FORMATO**: «1. Vertical» o «2. Horizontal», el del vídeo. Si el vídeo es
+   del otro formato (se mira el ancho y el alto como lo enseña un reproductor,
+   con el giro de los vídeos de móvil), el programa para con un aviso que lo
+   dice: el vídeo nunca se deforma. Sin sonido, también para con un aviso.
+5. **VIDEO**: si hay un solo vídeo, se coge sin preguntar; si hay varios, se
+   elige por su nombre.
+
+Luego trabaja solo, sin pausas para revisar:
+
+- **Transcripción** con Whisper en inglés (el de GUION y STUDIO sigue en
+  español). Las palabras se juntan en frases: una frase acaba en `.` `?` `!`
+  (no en «Mr.», «Dr.»…) o donde el que habla hace una pausa larga.
+- **Traducción**, frase a frase: cada frase se traduce sabiendo las de
+  alrededor, pero Ollama devuelve solo la suya. El programa comprueba que cada
+  respuesta sea la traducción de esa frase y nada más; si no, la pide otra vez
+  (la pantalla lo dice). Si tras varios intentos no sale, para con un aviso y
+  ya ha dejado el SRT en inglés. Ollama no tiene tiempo límite.
+
+Sale en `output/<proyecto>/`:
+
+| Archivo | Qué es |
+|---|---|
+| `<proyecto>_en.srt` | Lo que se dice en inglés, una frase en cada bloque, con sus tiempos |
+| `<proyecto>_es.srt` | Las mismas frases en español, con los mismos tiempos |
+| `<proyecto>_bilingue.txt` | Cada frase con su tiempo, en inglés y debajo en español, para leerlo de corrido |
+| `registro.txt` | El registro de la ejecución (como en todas las rutas) |
+
+Al final sale el resumen con el formato, el vídeo, cuántas frases y palabras
+hay, cuántas frases hubo que pedir otra vez a Ollama, los archivos y lo que
+tardó cada paso.
+
+Los valores (carpetas, idioma de Whisper, cómo se cortan las frases, cuántas
+veces se pide una frase, nombres de los archivos) están en
+`config/translator.json`, y el modelo de Ollama en la sección `translator` de
+`config/ai.json`: [ARCHITECTURE.md, apartado 21](ARCHITECTURE.md#21-traductor).
+
+---
+
+## 9. Dónde sale el resultado
 
 Todo se escribe en `output/<proyecto>/`. Lo principal de cada ruta:
 
@@ -368,6 +421,7 @@ Todo se escribe en `output/<proyecto>/`. Lo principal de cada ruta:
 | «Audio + subtítulos + storyboard» | Lo anterior y `storyboard/storyboard.json` |
 | DISEÑO | Una imagen en `images/` o un clip en `video_clips/` |
 | STUDIO | `video/<proyecto>.mp4` y, si hay subtítulos, los SRT de `subtitles/` ([apartado 7](#dónde-sale-el-resultado)) |
+| TRADUCTOR | `<proyecto>_en.srt`, `<proyecto>_es.srt` y `<proyecto>_bilingue.txt` ([apartado 8](#8-traductor)) |
 
 Cada ejecución deja además `registro.txt`: lo que salió en la terminal, con la
 hora, y los detalles técnicos que no salen en pantalla (cómo se montó el vídeo,
@@ -380,7 +434,7 @@ de Git: se puede borrar cuando quieras.
 
 ---
 
-## 9. Problemas frecuentes
+## 10. Problemas frecuentes
 
 Cuando algo falla, la terminal muestra siempre el mismo bloque: `ERROR`, qué
 pasa, la operación y qué hacer. Por ejemplo, en MONTAJE VÍDEOS sin vídeos:
@@ -409,6 +463,10 @@ La tabla recoge los mensajes más frecuentes:
 | «No se pudo sacar el audio de input\studio\exportar_srt\transcribir\… para transcribirlo.» | El `.mp4` no es un vídeo válido o no tiene sonido: usa otro |
 | «Solo se encontró un archivo MP4 en input\studio\montaje_videos.» | Pon en esa carpeta dos o más vídeos `.mp4` y vuelve a lanzar |
 | «Selecciona al menos dos clips para MONTAJE VÍDEOS.» | Escribe dos o más números de clip separados por espacios |
+| «No existe la carpeta de entrada del TRADUCTOR: input/traductor» o «No hay ningún vídeo MP4 en input/traductor.» | Pon el vídeo `.mp4` en inglés en `input/traductor/` ([apartado 8](#8-traductor)) |
+| «El vídeo «X» es horizontal (… × …) y elegiste el formato Vertical.» (o al revés) | Vuelve a lanzar y elige el formato del vídeo: el TRADUCTOR no deforma el vídeo |
+| «El vídeo «X» no tiene audio: el TRADUCTOR necesita la voz en inglés.» | Usa un vídeo con sonido |
+| «Ollama no dio una traducción válida de la frase N tras 3 intentos …» | Vuelve a lanzar. Si se repite, mira esa frase en `<proyecto>_en.srt` y `registro.txt` (las respuestas de Ollama) |
 | «ERROR INTERNO / Se produjo un error interno inesperado. / Operación: Ejecución principal / Diagnóstico técnico: logs/error_interno_….txt» | Es un fallo del programa, no de tus archivos. El detalle queda en ese archivo de `logs/`: avisa, adjunta el archivo (puede incluir rutas de tu equipo) y di qué ruta y qué opciones elegiste. Si no sale la línea «Diagnóstico técnico», el archivo no se pudo guardar: copia las líneas de la terminal |
 | Una generación tarda mucho | Es normal: Ollama y Wan no tienen tiempo límite. Espera o córtala con Ctrl+C |
 | Falta una dependencia o un programa externo | [INSTALL.md](INSTALL.md) |

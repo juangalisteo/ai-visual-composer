@@ -140,6 +140,59 @@ class MediaProbe:
             )
 
     @staticmethod
+    def get_video_rotation(media_path):
+        """Degrees (0, 90, 180 or 270) a player turns the first video stream.
+
+        Read from the display matrix (``side_data``) or the old ``rotate``
+        tag; 0 without either. A phone video stored 1280 × 720 with 90 is
+        shown 720 × 1280.
+        """
+        media_path = Path(media_path)
+        command = [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream_side_data=rotation:stream_tags=rotate",
+            "-of",
+            "json",
+            str(media_path),
+        ]
+        try:
+            if not media_path.is_file():
+                raise FileNotFoundError(
+                    f"No existe el archivo multimedia: {media_path}"
+                )
+            result = subprocess.run(
+                command, capture_output=True, text=True, check=True,
+            )
+            streams = json.loads(result.stdout).get("streams") or [{}]
+            stream = streams[0]
+            values = [
+                side_data.get("rotation")
+                for side_data in stream.get("side_data_list") or ()
+                if isinstance(side_data, dict) and "rotation" in side_data
+            ]
+            values.append((stream.get("tags") or {}).get("rotate"))
+            for value in values:
+                if value is not None:
+                    return int(round(float(value))) % 360
+            return 0
+        except (
+            FileNotFoundError,
+            subprocess.CalledProcessError,
+            json.JSONDecodeError,
+            AttributeError,
+            TypeError,
+            ValueError,
+        ) as error:
+            MediaProbe._failure(
+                error, media_path, "Leer la rotación del vídeo con FFprobe", command
+            )
+
+    @staticmethod
     def _optional_text(value):
         text = str(value or "").strip()
         return text if text and text.upper() != "N/A" else None

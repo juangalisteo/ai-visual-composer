@@ -130,6 +130,35 @@ class OllamaProvider:
                 },
             ) from error
 
+    def unload(self):
+        """Ask Ollama to free the model now (a request with keep_alive 0).
+
+        A call without prompt only loads or unloads the model. Like every
+        call to Ollama, it has no time limit (AGENTS.md §8).
+        """
+        try:
+            response = requests.post(
+                self.url,
+                json={"model": self.model, "keep_alive": 0},
+            )
+            response.raise_for_status()
+        except requests.RequestException as error:
+            raise create_operational_error(
+                family="EXTERNAL_SERVICE",
+                user_message="No se pudo pedir a Ollama que libere el modelo.",
+                recommended_action=(
+                    "Comprueba que Ollama esté en ejecución; el modelo se "
+                    "libera solo cuando pase su keep_alive."
+                ),
+                operation="Liberar el modelo de Ollama",
+                resource=self.url,
+                technical_metadata={
+                    "service": "ollama",
+                    "model": str(self.model),
+                    "provider_error": type(error).__name__,
+                },
+            ) from error
+
     def _generate_result(
         self,
         *,

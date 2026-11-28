@@ -1,0 +1,35 @@
+{
+    "input_dir": "input/traductor",
+    "work_dir": "tmp/translator",
+    "source_language": "English",
+    "formats": {
+        "vertical": {
+            "display_name": "Vertical"
+        },
+        "horizontal": {
+            "display_name": "Horizontal"
+        }
+    },
+    "phrases": {
+        "end_marks": [".", "?", "!"],
+        "closing_marks": ["\"", "'", "”", "’", ")"],
+        "no_cut_words": ["Mr.", "Mrs.", "Ms.", "Dr.", "St.", "Jr.", "Sr.", "vs."],
+        "pause_seconds": 0.8
+    },
+    "translation": {
+        "context_phrases": 2,
+        "max_attempts": 3,
+        "length_check": {
+            "min_ratio": 0.3,
+            "max_ratio": 2.5,
+            "slack_characters": 20
+        }
+    },
+    "output": {
+        "source_subtitles_suffix": "_en.srt",
+        "translated_subtitles_suffix": "_es.srt",
+        "bilingual_text_suffix": "_bilingue.txt",
+        "source_label": "Inglés",
+        "translated_label": "Español"
+    }
+}

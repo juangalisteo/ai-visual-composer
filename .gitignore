@@ -109,6 +109,10 @@ input/studio/video_audio_srt/*
 !input/studio/video_audio_srt/.gitkeep
 !input/studio/video_audio_srt/README_VIDEO_AUDIO_SRT.md
 
+# TRADUCTOR input folder: only its README; the videos never enter Git
+input/traductor/*
+!input/traductor/README_TRADUCTOR.md
+
 # ============================================================
 # Local assets, runtimes and models
 # ============================================================

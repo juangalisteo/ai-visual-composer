@@ -6,6 +6,7 @@ from app.core.execution_request import (
     DesignExecutionRequest,
     StandardExecutionRequest,
     StudioExecutionRequest,
+    TranslatorExecutionRequest,
 )
 from app.managers.project_manager import ProjectManager
 
@@ -14,12 +15,16 @@ from app.modules.standard import StandardExecutionCoordinator
 from app.modules.studio.execution_coordinator import (
     StudioExecutionCoordinator,
 )
+from app.modules.translator.execution_coordinator import (
+    TranslatorExecutionCoordinator,
+)
 
 from app.shared.config_manager import ConfigManager
 
 
 _PIPELINE_TELEMETRY = PipelineTelemetry()
 _STUDIO_EXECUTION_COORDINATOR = StudioExecutionCoordinator()
+_TRANSLATOR_EXECUTION_COORDINATOR = TranslatorExecutionCoordinator()
 _DESIGN_EXECUTION_COORDINATOR = DesignExecutionCoordinator(
     pipeline_telemetry=_PIPELINE_TELEMETRY,
 )
@@ -49,6 +54,11 @@ def run_application(request):
         )
 
     project = ProjectManager(project_name=request.project_name)
+    if isinstance(route, TranslatorExecutionRequest):
+        return _TRANSLATOR_EXECUTION_COORDINATOR.run(
+            route=route,
+            project=project,
+        )
     if isinstance(route, DesignExecutionRequest):
         design_config = _config_manager_for_operational_key(
             request.operational_profile_key

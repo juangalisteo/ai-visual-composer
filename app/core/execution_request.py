@@ -20,6 +20,7 @@ from app.modules.studio import (
     StudioVideoAudioSrtPlan,
     coerce_studio_input_mode,
 )
+from app.modules.translator.video_input import TranslatorVideo
 from app.modules.video.intro_outro import IntroOutroPlan
 from app.shared.profile_identity import (
     OperationalProfileKey,
@@ -150,10 +151,29 @@ class DesignExecutionRequest:
         object.__setattr__(self, "mode", mode)
 
 
+@dataclass(frozen=True)
+class TranslatorExecutionRequest:
+    """One TRADUCTOR run: the chosen format and the already-checked video."""
+
+    profile_format: str
+    video: TranslatorVideo
+
+    def __post_init__(self):
+        object.__setattr__(
+            self,
+            "profile_format",
+            _require_non_empty_text(self.profile_format, "profile_format"),
+        )
+        if not isinstance(self.video, TranslatorVideo):
+            raise TypeError("video debe ser TranslatorVideo.")
+        _require_optional_path(self.video.path, "video.path")
+
+
 ExecutionRoute: TypeAlias = (
     StandardExecutionRequest
     | StudioExecutionRequest
     | DesignExecutionRequest
+    | TranslatorExecutionRequest
 )
 
 
@@ -195,6 +215,7 @@ class ApplicationExecutionRequest:
                 StandardExecutionRequest,
                 StudioExecutionRequest,
                 DesignExecutionRequest,
+                TranslatorExecutionRequest,
             ),
         ):
             raise TypeError("route debe ser un payload de ejecución tipado.")
@@ -257,6 +278,12 @@ def _validate_route_identity(
             raise ValueError(
                 "El plan de montaje y la identidad operacional no coinciden."
             )
+        return
+    if (
+        isinstance(route, TranslatorExecutionRequest)
+        and operational_profile_key is not None
+    ):
+        raise ValueError("La ruta TRADUCTOR no lleva identidad operacional.")
 
 
 def _studio_route_requires_identity(route: StudioExecutionRequest) -> bool:

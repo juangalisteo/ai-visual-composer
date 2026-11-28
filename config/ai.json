@@ -13,5 +13,10 @@
         "options": {
             "num_ctx": 8192
         }
+    },
+    "translator": {
+        "model": "qwen3:14b",
+        "think": false,
+        "keep_alive": "5m"
     }
 }

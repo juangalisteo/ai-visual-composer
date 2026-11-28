@@ -1,0 +1,41 @@
+"""Terminal summary of a TRADUCTOR run, with the block STUDIO uses.
+
+``Formato`` (by its menu name), the video with its size and duration, the
+phrases and words, the answers Ollama had to repeat, the output files,
+``Estado final`` and the block of times (Whisper, Ollama and the total).
+"""
+
+from app.managers.pipeline_summary import PipelineSummary
+from app.modules.translator.settings import TranslatorSettings
+from app.shared.screen_number import screen_decimal
+
+
+def print_translator_summary(request, result, elapsed_seconds, settings=None):
+    route = request.route
+    summary = PipelineSummary(request.project_name, include_visual_metrics=False)
+    summary.add_detail("Formato", _format_name(route.profile_format, settings))
+    video = result.video
+    summary.add_detail("Video fuente", video.path)
+    summary.add_detail("Tamaño", f"{video.width} × {video.height}")
+    summary.add_detail("Duración vídeo", f"{screen_decimal(video.duration, 2)} s")
+    summary.add_detail("Frases", len(result.phrases))
+    summary.add_detail("Palabras (inglés)", result.word_count)
+    summary.add_detail(
+        "Frases repetidas a Ollama",
+        sum(1 for item in result.translated if item.attempts > 1),
+    )
+    summary.add_detail("SRT inglés", result.paths.source_subtitles)
+    summary.add_detail("SRT español", result.paths.translated_subtitles)
+    summary.add_detail("Texto bilingüe", result.paths.bilingual_text)
+    summary.add_detail("Estado final", "TRADUCTOR COMPLETADO")
+    summary.add_stage("Transcripción (Whisper)", result.transcription_seconds)
+    summary.add_stage("Traducción (Ollama)", result.translation_seconds)
+    summary.set_total_time(elapsed_seconds)
+    summary.print()
+
+
+def _format_name(profile_format, settings):
+    for translator_format in (settings or TranslatorSettings()).formats():
+        if translator_format.format_id == profile_format:
+            return translator_format.display_name
+    return profile_format

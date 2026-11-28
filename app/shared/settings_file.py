@@ -6,6 +6,7 @@ path it was given (relative to the project folder in the program).
 """
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -103,6 +104,36 @@ def require_seconds(document, keys, path, *, operation, example):
             key=name,
         )
     return float(value)
+
+
+def require_project_folder(
+    document, keys, path, *, operation, example, project_root=None
+):
+    """Absolute folder declared relative to the project and inside it.
+
+    ``project_root`` is the project folder (the working folder by default).
+    An absolute path, the project folder itself or one outside it is a
+    CONFIG error: the program never works outside its own folder.
+    """
+    value = require_setting(
+        document, keys, path, operation=operation, example=example
+    )
+    root = Path(os.path.abspath(project_root or Path.cwd()))
+    declared = Path(value.strip()) if isinstance(value, str) else None
+    candidate = None
+    if declared is not None and value.strip() and not declared.anchor:
+        candidate = Path(os.path.normpath(root / declared))
+    if candidate is None or candidate == root or not candidate.is_relative_to(root):
+        name = ".".join(keys)
+        raise settings_error(
+            path,
+            f"En «{display_path(path)}», «{name}» debe ser una carpeta relativa, "
+            "dentro de la carpeta del proyecto.",
+            f"Escriba en «{name}» una carpeta del proyecto, por ejemplo {example}.",
+            operation=operation,
+            key=name,
+        )
+    return candidate
 
 
 def display_path(path):
