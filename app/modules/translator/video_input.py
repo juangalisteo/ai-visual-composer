@@ -55,7 +55,7 @@ class TranslatorVideoInput:
         videos = tuple(
             sorted(
                 (
-                    path
+                    self._relative(path)
                     for path in self.input_dir.iterdir()
                     if path.is_file() and path.suffix.lower() == VIDEO_EXTENSION
                 ),
@@ -130,9 +130,14 @@ class TranslatorVideoInput:
         )
 
     @staticmethod
-    def _shown(path):
-        """The folder as written from the project, if it is inside it."""
+    def _relative(path):
+        """``path`` from the program folder if it is inside it (as STUDIO shows it)."""
         try:
-            return path.resolve().relative_to(Path.cwd().resolve()).as_posix()
+            return path.resolve().relative_to(Path.cwd().resolve())
         except ValueError:
-            return path.as_posix()
+            return path
+
+    @classmethod
+    def _shown(cls, path):
+        """The folder as written from the project, if it is inside it."""
+        return cls._relative(path).as_posix()

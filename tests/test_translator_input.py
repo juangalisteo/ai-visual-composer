@@ -377,7 +377,7 @@ def test_translator_asks_project_format_and_takes_the_only_video(tmp_path, monke
         subtitle_profile_key=None,
         route=TranslatorExecutionRequest(
             profile_format="test_tall",
-            video=TranslatorVideo(folder / "A.mp4", 12.5, 720, 1280, 0),
+            video=TranslatorVideo(Path("input/test_folder/A.mp4"), 12.5, 720, 1280, 0),
         ),
     )
     assert answers.messages[answers.messages.index("\nAI VISUAL COMPOSER\n"):] == [
@@ -406,7 +406,7 @@ def test_several_videos_are_chosen_by_name_and_an_existing_project_is_asked(tmp_
     request = controller.run()
     assert request.overwrite_project is True
     assert request.route.profile_format == "test_wide"
-    assert request.route.video.path == folder / "b.mp4"
+    assert request.route.video.path == Path("input/test_folder/b.mp4")
     menu = answers.messages[answers.messages.index("\nVIDEO\n"):]
     assert menu == ["\nVIDEO\n", "1. a.mp4", "2. b.mp4"]
 
@@ -464,3 +464,11 @@ def test_run_application_sends_the_translator_route_to_its_coordinator(tmp_path,
     assert start.run_application(request) == "result"
     assert calls[0]["route"] is route
     assert calls[0]["project"].project_name == "test_project"
+
+
+def test_videos_inside_the_program_folder_are_given_from_it(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    folder = tmp_path / "input" / "test_folder"
+    folder.mkdir(parents=True)
+    (folder / "v.mp4").write_bytes(b"x")
+    assert TranslatorVideoInput(folder).discover() == (Path("input/test_folder/v.mp4"),)
