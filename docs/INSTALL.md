@@ -52,6 +52,7 @@ Ollama
 ComfyUI
 Piper ONNX
 Chatterbox Multilingual (opcional, con su propio entorno de Python)
+Kokoro (opcional, con su propio entorno de Python)
 OpenAI Whisper
 Modelos Flux
 Modelos Wan I2V
@@ -531,8 +532,9 @@ whisper --help
 Si Whisper está bien instalado, el comando muestra sus opciones disponibles.
 
 El modelo, el dispositivo y el idioma que usa AI Visual Composer están en
-`config/whisper.json` (en el proyecto, `medium`, `cuda` y `Spanish`). Whisper
-descarga el modelo la primera vez que se usa. Qué significa cada clave:
+`config/whisper.json` (en el proyecto, `medium`, `cuda` y `Spanish`; el
+TRADUCTOR transcribe en inglés, con `source_language` de
+`config/translator.json`). Whisper descarga el modelo la primera vez que se usa. Qué significa cada clave:
 [ARCHITECTURE.md §19](ARCHITECTURE.md#19-perfiles-y-configuración).
 
 Whisper depende de FFmpeg, así que FFmpeg también debe estar disponible en el

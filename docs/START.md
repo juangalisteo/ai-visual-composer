@@ -32,6 +32,7 @@ tienen que estar en marcha antes de lanzar las rutas que los usan:
 | IMAGEN o VIDEO: «Proyecto completo» | Sí | Sí |
 | DISEÑO | Sí | Sí |
 | STUDIO | No | No |
+| TRADUCTOR | Sí (traduce) | No |
 
 ---
 
@@ -186,7 +187,9 @@ Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#
 - **SUBTÍTULOS → FAMILIA → PERFIL:** el estilo de los subtítulos. Las familias y
   los perfiles de cada componente y formato están en
   [SUBTITLES.md](SUBTITLES.md#3-perfiles-por-componente-y-formato).
-- **VOZ:** «1. Carlfm» o «2. Davefx» ([VOICEOVER.md](VOICEOVER.md#1-voces)).
+- **VOZ:** «1. Chatterbox (natural, GPU)», «2. Piper Carlfm (rápida, CPU)»,
+  «3. Piper Davefx (rápida, CPU)», «4. Kokoro Alex (rápida, GPU)» o «5. Kokoro
+  Dora (rápida, GPU)» ([VOICEOVER.md](VOICEOVER.md#1-voces)).
 - **MÚSICA:** «1. Aleatoria» (una pista al azar de `assets/music/`, por debajo
   de la voz) o «2. Sin música».
 - **OVERLAYS:** «1. Sí» superpone vídeos de `assets/videos/overlays/` sobre el
@@ -382,7 +385,9 @@ con subtítulos en español si los pides, además del texto.
    formato tiene el suyo.
 7. **VOZ**: el mismo menú que en GUION, con las mismas voces y en el mismo
    orden. Si la voz elegida falla, el programa para con un aviso: nunca cambia
-   de voz por su cuenta.
+   de voz por su cuenta. **Con Chatterbox el doblaje es lento:** carga el
+   modelo en cada frase (30–40 s por frase; unos 15 min de voz para un vídeo
+   de 2 min). Para traducir, Kokoro o Piper son mucho más rápidos.
 
 Luego trabaja solo, sin pausas para revisar:
 
@@ -443,7 +448,7 @@ Todo se escribe en `output/<proyecto>/`. Lo principal de cada ruta:
 | «Audio + subtítulos + storyboard» | Lo anterior y `storyboard/storyboard.json` |
 | DISEÑO | Una imagen en `images/` o un clip en `video_clips/` |
 | STUDIO | `video/<proyecto>.mp4` y, si hay subtítulos, los SRT de `subtitles/` ([apartado 7](#dónde-sale-el-resultado)) |
-| TRADUCTOR | `<proyecto>_en.srt`, `<proyecto>_es.srt` y `<proyecto>_bilingue.txt` ([apartado 8](#8-traductor)) |
+| TRADUCTOR | `video/<proyecto>.mp4` (el vídeo doblado), `<proyecto>_voz_es.mp3`, `<proyecto>_en.srt`, `<proyecto>_es.srt` y `<proyecto>_bilingue.txt` ([apartado 8](#8-traductor)) |
 
 Cada ejecución deja además `registro.txt`: lo que salió en la terminal, con la
 hora, y los detalles técnicos que no salen en pantalla (cómo se montó el vídeo,
