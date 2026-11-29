@@ -993,9 +993,9 @@ comprobado. Código en `app/modules/translator/`, menús en
 `app/controllers/interaction/translator_selection.py`.
 
 ```text
-menú: Traductor → PROYECTO → FORMATO → VIDEO
+menú: Traductor → PROYECTO → FORMATO → VIDEO → ¿Quieres subtítulos? → VOZ (el de GUION)
    ↓  TranslatorVideoInput     .mp4 de input/traductor/; orientación (con la rotación) y audio
-TranslatorExecutionRequest(profile_format, video)
+TranslatorExecutionRequest(profile_format, video, subtitles, voice_config_id)
    ↓  TranslatorExecutionCoordinator
 ajustes y prompts               leídos antes de Whisper (un CONFIG para aquí)
    ↓  TranslatorTranscriber     Whisper de STUDIO con source_language («English»)

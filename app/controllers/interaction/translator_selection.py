@@ -1,4 +1,4 @@
-"""Menus of TRADUCTOR: the format and the video of its input folder."""
+"""Menus of TRADUCTOR: the format, the video of its input folder and subtitles."""
 
 from app.modules.translator.settings import TranslatorSettings
 from app.modules.translator.video_input import TranslatorVideoInput
@@ -35,6 +35,13 @@ class TranslatorSelection:
         for index, translator_format in enumerate(formats, start=1):
             self._write(f"{index}. {translator_format.display_name}", writer)
         return self._select(formats, selector)
+
+    def select_subtitles(self, writer=None, selector=None):
+        """True to paint Spanish subtitles on the final video (T2)."""
+        self._write("\n¿Quieres subtítulos?\n", writer)
+        self._write("1. Sí", writer)
+        self._write("2. No", writer)
+        return self._select((True, False), selector)
 
     def select_video(self, translator_format, writer=None, selector=None):
         """The video of the input folder (by name if there are several), checked."""

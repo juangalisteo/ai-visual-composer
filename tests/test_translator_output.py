@@ -216,7 +216,7 @@ def _request(tmp_path):
         overwrite_project=False,
         operational_profile_key=None,
         subtitle_profile_key=None,
-        route=TranslatorExecutionRequest("test_tall", video),
+        route=TranslatorExecutionRequest("test_tall", video, True, "test_voice"),
     ), video
 
 
@@ -267,7 +267,7 @@ def test_the_summary_names_the_real_format_by_its_menu_name(tmp_path, capsys):
         overwrite_project=False,
         operational_profile_key=None,
         subtitle_profile_key=None,
-        route=TranslatorExecutionRequest("horizontal", video),
+        route=TranslatorExecutionRequest("horizontal", video, True, "test_voice"),
     )
     print_translator_summary(request, _result(video), 1.0)
     assert "Formato.................... Horizontal" in capsys.readouterr().out

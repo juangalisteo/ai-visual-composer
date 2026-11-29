@@ -377,6 +377,11 @@ subtítulos; la voz en español llegará después.
    dice: el vídeo nunca se deforma. Sin sonido, también para con un aviso.
 5. **VIDEO**: si hay un solo vídeo, se coge sin preguntar; si hay varios, se
    elige por su nombre.
+6. **¿Quieres subtítulos?**: «1. Sí» o «2. No». El estilo no se pregunta: cada
+   formato tiene el suyo.
+7. **VOZ**: el mismo menú que en GUION, con las mismas voces y en el mismo
+   orden. Si la voz elegida falla, el programa para con un aviso: nunca cambia
+   de voz por su cuenta.
 
 Luego trabaja solo, sin pausas para revisar:
 

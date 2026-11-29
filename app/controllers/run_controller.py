@@ -708,7 +708,7 @@ class RunController:
         )
 
     def _run_translator(self):
-        """TRADUCTOR: project, format and the video of input/traductor/."""
+        """TRADUCTOR: project, format, the video of input/traductor/, subtitles, VOZ."""
         project_name, overwrite_project = self.ask_project()
         translator_format = self.translator_selection.select_format(
             writer=self._print,
@@ -719,6 +719,12 @@ class RunController:
             writer=self._print,
             selector=self._select_from_list,
         )
+        subtitles = self.translator_selection.select_subtitles(
+            writer=self._print,
+            selector=self._select_from_list,
+        )
+        # The same VOZ menu as GUION, in the same order (menu_order).
+        voice_config = self.select_voice_config()
         return ApplicationExecutionRequest(
             project_name=project_name,
             overwrite_project=overwrite_project,
@@ -727,6 +733,8 @@ class RunController:
             route=TranslatorExecutionRequest(
                 profile_format=translator_format.format_id,
                 video=video,
+                subtitles=subtitles,
+                voice_config_id=voice_config,
             ),
         )
 

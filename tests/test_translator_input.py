@@ -26,6 +26,16 @@ from tests.test_menu_helpers import MenuAnswers, Typed
 
 PORTRAIT_FORMAT = TranslatorFormat("test_tall", "Alto", "portrait")
 LANDSCAPE_FORMAT = TranslatorFormat("test_wide", "Ancho", "landscape")
+REAL_VOICE_CONFIGS = Path(__file__).resolve().parents[1] / "config" / "voice_configs"
+# The VOZ menu of GUION, as it is today (menu_order of each voice document).
+GUION_VOICE_MENU = (
+    "\nVOZ\n",
+    "1. Chatterbox (natural, GPU)",
+    "2. Piper Carlfm (rápida, CPU)",
+    "3. Piper Davefx (rápida, CPU)",
+    "4. Kokoro Alex (rápida, GPU)",
+    "5. Kokoro Dora (rápida, GPU)",
+)
 
 
 def _write_json(path, document):
@@ -355,6 +365,8 @@ def _controller(tmp_path, answers, probe=None, videos=("A.mp4",)):
     settings.formats = lambda format_catalog=None, _f=settings.formats: _f(_catalog(tmp_path))
     terminal = Terminal(reader=answers.read, writer=answers.write)
     controller = RunController(terminal=terminal)
+    # The real VOZ menu (the tests run from tmp_path).
+    controller.common_options._voice_configs_path = REAL_VOICE_CONFIGS
     controller.translator_selection = TranslatorSelection(
         terminal,
         controller._exit_application,
@@ -365,9 +377,9 @@ def _controller(tmp_path, answers, probe=None, videos=("A.mp4",)):
     return controller, folder
 
 
-def test_translator_asks_project_format_and_takes_the_only_video(tmp_path, monkeypatch):
+def test_translator_asks_project_format_video_subtitles_and_voice(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    answers = MenuAnswers("Traductor", Typed("test_project"), "Alto")
+    answers = MenuAnswers("Traductor", Typed("test_project"), "Alto", "Sí", "Kokoro Alex (rápida, GPU)")
     controller, folder = _controller(tmp_path, answers)
     request = controller.run()
     assert request == ApplicationExecutionRequest(
@@ -378,6 +390,8 @@ def test_translator_asks_project_format_and_takes_the_only_video(tmp_path, monke
         route=TranslatorExecutionRequest(
             profile_format="test_tall",
             video=TranslatorVideo(Path("input/test_folder/A.mp4"), 12.5, 720, 1280, 0),
+            subtitles=True,
+            voice_config_id="kokoro_alex",
         ),
     )
     assert answers.messages[answers.messages.index("\nAI VISUAL COMPOSER\n"):] == [
@@ -391,14 +405,35 @@ def test_translator_asks_project_format_and_takes_the_only_video(tmp_path, monke
         "\nFORMATO\n",
         "1. Alto",
         "2. Ancho",
+        "\n¿Quieres subtítulos?\n",
+        "1. Sí",
+        "2. No",
+        *GUION_VOICE_MENU,
     ]
+
+
+def test_the_translator_voice_menu_is_the_one_of_guion(tmp_path):
+    guion = MenuAnswers("Piper Davefx (rápida, CPU)")
+    terminal = Terminal(reader=guion.read, writer=guion.write)
+    controller = RunController(terminal=terminal)
+    controller.common_options._voice_configs_path = REAL_VOICE_CONFIGS
+    assert controller.select_voice_config() == "piper_davefx"
+    assert guion.messages == list(GUION_VOICE_MENU)
+
+
+def test_no_subtitles_and_another_voice_travel_in_the_request(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    answers = MenuAnswers("Traductor", Typed("test_project"), "Alto", "No", "Piper Davefx (rápida, CPU)")
+    controller, _ = _controller(tmp_path, answers)
+    route = controller.run().route
+    assert (route.subtitles, route.voice_config_id) == (False, "piper_davefx")
 
 
 def test_several_videos_are_chosen_by_name_and_an_existing_project_is_asked(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "output" / "test_project").mkdir(parents=True)
     answers = MenuAnswers(
-        "Traductor", Typed("test_project"), "Sobrescribir", "Ancho", "b.mp4"
+        "Traductor", Typed("test_project"), "Sobrescribir", "Ancho", "b.mp4", "No", "Chatterbox (natural, GPU)"
     )
     controller, folder = _controller(
         tmp_path, answers, probe=FakeProbe(888, 506), videos=("b.mp4", "a.mp4")
@@ -408,7 +443,8 @@ def test_several_videos_are_chosen_by_name_and_an_existing_project_is_asked(tmp_
     assert request.route.profile_format == "test_wide"
     assert request.route.video.path == Path("input/test_folder/b.mp4")
     menu = answers.messages[answers.messages.index("\nVIDEO\n"):]
-    assert menu == ["\nVIDEO\n", "1. a.mp4", "2. b.mp4"]
+    assert menu[:3] == ["\nVIDEO\n", "1. a.mp4", "2. b.mp4"]
+    assert menu[3] == "\n¿Quieres subtítulos?\n"
 
 
 def test_the_wrong_format_stops_before_the_request(tmp_path, monkeypatch):
@@ -425,13 +461,18 @@ def test_the_wrong_format_stops_before_the_request(tmp_path, monkeypatch):
 
 def test_the_translator_request_validates_its_fields(tmp_path):
     video = TranslatorVideo(tmp_path / "v.mp4", 1.0, 2, 4, 0)
-    assert TranslatorExecutionRequest(" test_tall ", video).profile_format == "test_tall"
+    request = TranslatorExecutionRequest(" test_tall ", video, True, " test_voice ")
+    assert (request.profile_format, request.voice_config_id) == ("test_tall", "test_voice")
     with pytest.raises(ValueError):
-        TranslatorExecutionRequest(" ", video)
+        TranslatorExecutionRequest(" ", video, True, "test_voice")
     with pytest.raises(TypeError):
-        TranslatorExecutionRequest("test_tall", tmp_path / "v.mp4")
+        TranslatorExecutionRequest("test_tall", tmp_path / "v.mp4", True, "test_voice")
     with pytest.raises(TypeError):
-        TranslatorExecutionRequest("test_tall", TranslatorVideo("v.mp4", 1.0, 2, 4, 0))
+        TranslatorExecutionRequest("test_tall", TranslatorVideo("v.mp4", 1.0, 2, 4, 0), True, "test_voice")
+    with pytest.raises(TypeError, match="subtitles"):
+        TranslatorExecutionRequest("test_tall", video, 1, "test_voice")
+    with pytest.raises(ValueError):
+        TranslatorExecutionRequest("test_tall", video, False, " ")
     with pytest.raises(ValueError, match="TRADUCTOR no lleva identidad"):
         ApplicationExecutionRequest(
             project_name="p",
@@ -440,7 +481,7 @@ def test_the_translator_request_validates_its_fields(tmp_path):
                 ProfileComponent.STUDIO, "vertical", "dummy_profile"
             ),
             subtitle_profile_key=None,
-            route=TranslatorExecutionRequest("test_tall", video),
+            route=TranslatorExecutionRequest("test_tall", video, True, "test_voice"),
         )
 
 
@@ -453,7 +494,9 @@ def test_run_application_sends_the_translator_route_to_its_coordinator(tmp_path,
         "_TRANSLATOR_EXECUTION_COORDINATOR",
         SimpleNamespace(run=lambda **kwargs: calls.append(kwargs) or "result"),
     )
-    route = TranslatorExecutionRequest("test_tall", TranslatorVideo(tmp_path / "v.mp4", 1.0, 2, 4, 0))
+    route = TranslatorExecutionRequest(
+        "test_tall", TranslatorVideo(tmp_path / "v.mp4", 1.0, 2, 4, 0), False, "test_voice"
+    )
     request = ApplicationExecutionRequest(
         project_name="test_project",
         overwrite_project=False,
