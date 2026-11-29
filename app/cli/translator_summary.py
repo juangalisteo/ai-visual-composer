@@ -1,7 +1,7 @@
 """Terminal summary of a TRADUCTOR run, with the block STUDIO uses.
 
 ``Formato`` (by its menu name), the video with its size and duration, the
-phrases and words, the answers Ollama had to repeat, the output files,
+phrases (and how many long ones were split) and words, the answers Ollama had to repeat, the output files,
 ``Estado final`` and the block of times (Whisper, Ollama and the total).
 """
 
@@ -19,6 +19,7 @@ def print_translator_summary(request, result, elapsed_seconds, settings=None):
     summary.add_detail("Tamaño", f"{video.width} × {video.height}")
     summary.add_detail("Duración vídeo", f"{screen_decimal(video.duration, 2)} s")
     summary.add_detail("Frases", len(result.phrases))
+    summary.add_detail("Frases partidas", result.split_count)
     summary.add_detail("Palabras (inglés)", result.word_count)
     summary.add_detail(
         "Frases repetidas a Ollama",

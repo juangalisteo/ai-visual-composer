@@ -16,6 +16,12 @@
         "no_cut_words": ["Mr.", "Mrs.", "Ms.", "Dr.", "St.", "Jr.", "Sr.", "vs."],
         "pause_seconds": 0.8
     },
+    "long_phrases": {
+        "max_seconds": 8,
+        "min_part_seconds": 2,
+        "split_marks": [",", ";", ":"],
+        "pause_seconds": 0.3
+    },
     "translation": {
         "context_phrases": 2,
         "max_attempts": 3,

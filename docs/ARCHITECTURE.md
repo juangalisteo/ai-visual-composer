@@ -1000,7 +1000,7 @@ TranslatorExecutionRequest(profile_format, video)
 ajustes y prompts               leídos antes de Whisper (un CONFIG para aquí)
    ↓  TranslatorTranscriber     Whisper de STUDIO con source_language («English»)
 palabras con tiempo
-   ↓  build_phrases             cortes en . ? ! y en pausas largas
+   ↓  build_split_phrases       cortes en . ? ! y en pausas largas; las de más de 8 s, en dos
 frases → <proyecto>_en.srt
    ↓  PhraseTranslator          Ollama, una llamada por frase, con contexto
 traducciones comprobadas 1 a 1 → <proyecto>_es.srt y <proyecto>_bilingue.txt
@@ -1025,6 +1025,13 @@ resumen (print_translator_summary)
   `no_cut_words` («Mr.», «Dr.»…), o antes de un silencio de `pause_seconds`.
   Empieza donde empieza su primera palabra y acaba donde acaba la última. Es la
   unidad que se traduce.
+- **Frases largas** (`phrases.py`, T2). Una frase de más de `long_phrases.max_seconds`
+  (`8`) se parte en dos antes de traducirla: tras la palabra que acaba en una de
+  las `split_marks` (`,` `;` `:`) o que va seguida de un silencio de
+  `pause_seconds` (`0.3`), la que deja el corte más cerca de la mitad de la frase
+  (con los tiempos de Whisper). Ninguna parte puede durar menos de
+  `min_part_seconds` (`2`); si no hay dónde, se queda entera. Una parte que siga
+  siendo demasiado larga se parte otra vez. El resumen dice «Frases partidas».
 - **Traducción** (`translation.py`). Cada llamada lleva la frase y, como
   contexto, las `context_phrases` de antes (con su español ya aceptado) y de
   después (en inglés); los textos están en `prompts/translator/`. Ollama
@@ -1053,6 +1060,7 @@ nombra el archivo y la clave:
 | `source_language` | Idioma de los vídeos como lo nombra Whisper (`English`) |
 | `formats` | Formatos del menú, cada uno con su `display_name`; tienen que estar en `config/formats.json` con `orientation` |
 | `phrases` | `end_marks` (`.` `?` `!`), `closing_marks` (comillas y paréntesis), `no_cut_words` («Mr.»…, sin distinguir mayúsculas) y `pause_seconds` (`0.8`) |
+| `long_phrases` | `max_seconds` (`8`), `min_part_seconds` (`2`; como mucho la mitad de `max_seconds`), `split_marks` (`,` `;` `:`) y `pause_seconds` (`0.3`) |
 | `translation` | `context_phrases` (`2`), `max_attempts` (`3`) y `length_check`: `min_ratio` (`0.6`), `max_ratio` (`2.5`) y `slack_characters` (`20`) |
 | `output` | Final del nombre de cada archivo (`_en.srt`, `_es.srt`, `_bilingue.txt`) y nombres de los idiomas en el texto bilingüe («Inglés», «Español») |
 

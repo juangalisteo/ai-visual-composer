@@ -9,7 +9,7 @@ import requests
 
 from app.modules.translator.execution_coordinator import TranslatorExecutionCoordinator
 from app.modules.translator.output import TranslatorOutputNames
-from app.modules.translator.phrases import Phrase, PhraseRules
+from app.modules.translator.phrases import LongPhraseRules, Phrase, PhraseRules
 from app.modules.translator.settings import TranslationRules, TranslatorSettings
 from app.modules.translator.translation import (
     ANSWER_FORMAT,
@@ -24,6 +24,7 @@ from app.shared.prompt_library import PromptLibrary
 
 
 PHRASE_RULES = PhraseRules((".", "?", "!"), ('"',), frozenset({"mr."}), 0.8)
+LONG_RULES = LongPhraseRules(8.0, 2.0, (",",), 0.3)
 RULES = TranslationRules(
     context_phrases=1, max_attempts=3, min_ratio=0.6, max_ratio=2.5, slack_characters=20
 )
@@ -409,6 +410,7 @@ def test_the_coordinator_reads_the_prompts_before_whisper_and_translates_every_p
     order = []
     settings = SimpleNamespace(
         phrase_rules=lambda: PHRASE_RULES,
+        long_phrase_rules=lambda: LONG_RULES,
         translation_rules=lambda: RULES,
         output_names=lambda: TranslatorOutputNames("_en.srt", "_es.srt", "_b.txt", "EN", "ES"),
     )

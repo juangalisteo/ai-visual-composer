@@ -236,6 +236,9 @@ def test_the_translator_whisper_speaks_the_source_language_with_the_whisper_mode
 def test_the_coordinator_turns_the_transcription_into_phrases(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     document = _phrases_document()
+    document["long_phrases"] = {
+        "max_seconds": 8, "min_part_seconds": 2, "split_marks": [","], "pause_seconds": 0.3
+    }
     document["output"] = {
         "source_subtitles_suffix": "_en.srt",
         "translated_subtitles_suffix": "_es.srt",
@@ -257,5 +260,6 @@ def test_the_coordinator_turns_the_transcription_into_phrases(tmp_path, monkeypa
     assert result.video == video
     assert result.word_count == 2
     assert result.phrases == (Phrase(1, 0.0, 0.5, "Hello."), Phrase(2, 0.6, 0.9, "Bye"))
+    assert result.split_count == 0
     assert result.transcription_seconds == 3.25
     assert project.base_path.is_dir()

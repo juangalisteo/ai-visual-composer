@@ -17,6 +17,11 @@
   ``closing_marks`` (quotes or brackets allowed after them), ``no_cut_words``
   (such as ``Mr.``, compared without case) and ``pause_seconds`` (a silence
   this long between two words also ends the phrase).
+- ``long_phrases``: how a too long phrase is split before it is translated
+  (``phrases.py``): ``max_seconds`` (``8``), ``min_part_seconds`` (no part
+  shorter; at most half of ``max_seconds``), ``split_marks`` (``,`` ``;``
+  ``:``) and ``pause_seconds`` (a silence this long between two words is also
+  a place to cut).
 - ``translation``: how each phrase is translated with Ollama
   (``app/modules/translator/translation.py``): ``context_phrases`` (phrases
   given as context before and after it), ``max_attempts`` (answers asked for
@@ -40,7 +45,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.modules.translator.output import TranslatorOutputNames
-from app.modules.translator.phrases import PhraseRules
+from app.modules.translator.phrases import LongPhraseRules, PhraseRules
 from app.shared.format_catalog import FORMAT_ORIENTATIONS, FormatCatalog
 from app.shared.settings_file import (
     display_path,
@@ -161,6 +166,23 @@ class TranslatorSettings:
             pause_seconds=float(pause),
         )
 
+    def long_phrase_rules(self) -> LongPhraseRules:
+        max_seconds = self._positive(("long_phrases", "max_seconds"), "8")
+        min_part = self._positive(("long_phrases", "min_part_seconds"), "2")
+        if min_part * 2 > max_seconds:
+            raise self._error(
+                ("long_phrases", "min_part_seconds"),
+                "no puede ser más de la mitad de «long_phrases.max_seconds»: "
+                "ninguna frase se podría partir.",
+                "Escriba, por ejemplo, 8 en max_seconds y 2 en min_part_seconds.",
+            )
+        return LongPhraseRules(
+            max_seconds=max_seconds,
+            min_part_seconds=min_part,
+            split_marks=self._texts(("long_phrases", "split_marks"), '[",", ";", ":"]'),
+            pause_seconds=self._positive(("long_phrases", "pause_seconds"), "0.3"),
+        )
+
     def translation_rules(self) -> TranslationRules:
         min_ratio = self._number(("translation", "length_check", "min_ratio"), "0.6")
         max_ratio = self._number(("translation", "length_check", "max_ratio"), "2.5")
@@ -225,6 +247,16 @@ class TranslatorSettings:
                 f"Escriba un número, por ejemplo {example}.",
             )
         return float(value)
+
+    def _positive(self, keys, example):
+        value = self._number(keys, example)
+        if value <= 0:
+            raise self._error(
+                keys,
+                f"debe ser un número mayor que 0; se recibió {value!r}.",
+                f"Escriba un número mayor que 0, por ejemplo {example}.",
+            )
+        return value
 
     def _integer(self, keys, example, *, minimum):
         value = self._require(keys, example)

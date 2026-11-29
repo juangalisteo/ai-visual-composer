@@ -1,6 +1,6 @@
 """One TRADUCTOR run, from the checked video to its files in output/.
 
-Order: settings and prompts (before anything slow) → Whisper → phrases →
+Order: settings and prompts (before anything slow) → Whisper → phrases (the long ones split) →
 English SRT → Ollama, phrase by phrase → Spanish SRT and bilingual text.
 """
 
@@ -12,7 +12,7 @@ from app.modules.translator.output import (
     write_source_subtitles,
     write_translation,
 )
-from app.modules.translator.phrases import Phrase, build_phrases
+from app.modules.translator.phrases import Phrase, build_split_phrases
 from app.modules.translator.settings import TranslatorSettings
 from app.modules.translator.transcription import TranslatorTranscriber
 from app.modules.translator.translation import PhraseTranslator, TranslatedPhrase
@@ -25,6 +25,7 @@ class TranslatorResult:
     video: TranslatorVideo
     word_count: int
     phrases: tuple[Phrase, ...]
+    split_count: int
     translated: tuple[TranslatedPhrase, ...]
     transcription_seconds: float
     translation_seconds: float
@@ -41,6 +42,7 @@ class TranslatorExecutionCoordinator:
     def run(self, *, route, project):
         settings = self._settings or TranslatorSettings()
         rules = settings.phrase_rules()
+        long_rules = settings.long_phrase_rules()
         names = settings.output_names()
         # Settings and prompts are read before Whisper: a CONFIG error stops
         # the run before the slow steps.
@@ -54,7 +56,8 @@ class TranslatorExecutionCoordinator:
         paths = output_paths(project, names)
         project.base_path.mkdir(parents=True, exist_ok=True)
         words, transcription_seconds = transcriber.transcribe(route.video.path)
-        phrases = build_phrases(words, rules)
+        build = build_split_phrases(words, rules, long_rules)
+        phrases = build.phrases
         write_source_subtitles(paths.source_subtitles, phrases)
         translated, translation_seconds = translator.translate(phrases)
         write_translation(paths, translated, names)
@@ -62,6 +65,7 @@ class TranslatorExecutionCoordinator:
             video=route.video,
             word_count=len(words),
             phrases=phrases,
+            split_count=build.split_count,
             translated=translated,
             transcription_seconds=transcription_seconds,
             translation_seconds=translation_seconds,

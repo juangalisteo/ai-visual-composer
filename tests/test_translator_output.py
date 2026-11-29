@@ -29,7 +29,7 @@ from app.modules.translator.output import (
     srt_time,
     write_translation,
 )
-from app.modules.translator.phrases import Phrase, PhraseRules
+from app.modules.translator.phrases import LongPhraseRules, Phrase, PhraseRules
 from app.modules.translator.settings import TranslatorFormat, TranslatorSettings
 from app.modules.translator.translation import TranslatedPhrase
 from app.modules.translator.video_input import TranslatorVideo
@@ -157,6 +157,9 @@ class Settings:
     def phrase_rules(self):
         return PhraseRules((".", "?", "!"), (), frozenset(), 0.8)
 
+    def long_phrase_rules(self):
+        return LongPhraseRules(8.0, 2.0, (",",), 0.3)
+
     def output_names(self):
         return NAMES
 
@@ -222,6 +225,7 @@ def _result(video):
         video=video,
         word_count=120,
         phrases=(Phrase(1, 0, 1, "a"), Phrase(2, 1, 2, "b")),
+        split_count=1,
         translated=TRANSLATED,
         transcription_seconds=12.5,
         translation_seconds=65.25,
@@ -242,6 +246,7 @@ def test_the_summary_has_the_common_block_with_the_translator_lines(tmp_path, ca
         "Tamaño..................... 720 × 1280",
         "Duración vídeo............. 50,52 s",
         "Frases..................... 2",
+        "Frases partidas............ 1",
         "Palabras (inglés).......... 120",
         "Frases repetidas a Ollama.. 1",
         f"SRT inglés................. {Path('o/p_en.srt')}",
