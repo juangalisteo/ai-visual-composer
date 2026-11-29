@@ -56,9 +56,15 @@ class VoiceBuilder:
         self,
         text,
         output_path=None,
+        announce=True,
     ):
-        """Generate and publish one voice artifact at the established path."""
-        ProgressLogger.start("GENERANDO VOCES")
+        """Generate and publish one voice artifact at the established path.
+
+        ``announce`` false leaves the start and end lines to the caller (the
+        TRADUCTOR reads one phrase at a time and says it once for all).
+        """
+        if announce:
+            ProgressLogger.start("GENERANDO VOCES")
         start = time.perf_counter()
         self.last_pauses = ()
 
@@ -111,7 +117,8 @@ class VoiceBuilder:
                 self._cleanup_workspace(workspace_path)
 
         elapsed = time.perf_counter() - start
-        ProgressLogger.finish("Finalizado", elapsed)
+        if announce:
+            ProgressLogger.finish("Finalizado", elapsed)
         return output_path
 
     def _create_workspace(self) -> Path:

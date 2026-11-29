@@ -8,6 +8,8 @@
 - ``<proyecto><bilingual_text_suffix>`` (``_bilingue.txt``): each phrase
   with its times, in English and in Spanish, one under the other, with the
   ``source_label`` and ``translated_label`` of ``config/translator.json``.
+- ``<proyecto><voice_suffix>`` (``_voz_es.mp3``, T2): the Spanish voice
+  alone, each phrase in its place (``dubbing.py``).
 
 UTF-8, lines ending in ``\\n``; times with a decimal comma, as SRT writes
 them.
@@ -22,6 +24,7 @@ class TranslatorOutputNames:
     source_subtitles_suffix: str
     translated_subtitles_suffix: str
     bilingual_text_suffix: str
+    voice_suffix: str
     source_label: str
     translated_label: str
 
@@ -31,6 +34,7 @@ class TranslatorOutputPaths:
     source_subtitles: Path
     translated_subtitles: Path
     bilingual_text: Path
+    voice: Path
 
 
 def output_paths(project, names: TranslatorOutputNames) -> TranslatorOutputPaths:
@@ -40,6 +44,7 @@ def output_paths(project, names: TranslatorOutputNames) -> TranslatorOutputPaths
         source_subtitles=base / f"{name}{names.source_subtitles_suffix}",
         translated_subtitles=base / f"{name}{names.translated_subtitles_suffix}",
         bilingual_text=base / f"{name}{names.bilingual_text_suffix}",
+        voice=base / f"{name}{names.voice_suffix}",
     )
 
 

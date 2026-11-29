@@ -3,7 +3,11 @@
 - ``input_dir``: folder, relative to the project and inside it, with the MP4
   videos in English (``input/traductor``).
 - ``formats``: the formats TRADUCTOR offers, each with the ``display_name``
-  of its menu option. Each one must be a format of ``config/formats.json``
+  of its menu option, the ``studio_profile`` (``profile_id`` of the STUDIO
+  profile of that format: size, codec and output checks of the final video)
+  and the fixed ``subtitle_profile`` (``family`` and ``profile_id`` of a
+  STUDIO subtitle profile of that format), used when subtitles are asked
+  for; they are opaque ids, checked when the run starts (T2). Each one must be a format of ``config/formats.json``
   with an ``orientation``: the chosen video must have it (the video is never
   deformed). The menu follows the ``order`` of ``config/formats.json``.
 - ``work_dir``: folder, relative to the project and inside it, for the work
@@ -17,17 +21,29 @@
   ``closing_marks`` (quotes or brackets allowed after them), ``no_cut_words``
   (such as ``Mr.``, compared without case) and ``pause_seconds`` (a silence
   this long between two words also ends the phrase).
+- ``long_phrases``: how a too long phrase is split before it is translated
+  (``phrases.py``): ``max_seconds`` (``8``), ``min_part_seconds`` (no part
+  shorter; at most half of ``max_seconds``), ``split_marks`` (``,`` ``;``
+  ``:``) and ``pause_seconds`` (a silence this long between two words is also
+  a place to cut).
 - ``translation``: how each phrase is translated with Ollama
   (``app/modules/translator/translation.py``): ``context_phrases`` (phrases
   given as context before and after it), ``max_attempts`` (answers asked for
   one phrase before stopping with an error) and ``length_check``: an answer
   longer than ``max_ratio`` times the English phrase plus
   ``slack_characters`` (the margin lets a short phrase grow, «OK.» → «De
-  acuerdo.»), or shorter than ``min_ratio`` times it, is not taken as the
-  translation of that one phrase.
+  acuerdo.»), or shorter than ``min_ratio`` times it minus
+  ``slack_characters`` (the same margin lets a short phrase shrink), is not
+  taken as the translation of that one phrase. With ``0.6`` and ``20`` an
+  answer that keeps only a third of a long phrase is asked again (T2).
+- ``dubbing``: how the Spanish voice is put in place (``dubbing.py``, T2):
+  ``max_speed`` (a phrase longer than its gap is sped up at most this much,
+  more than 1 and at most 2; ``1.25``), ``background_volume`` (the volume of
+  the original audio under the voice, from 0 to 1; 0 removes it) and
+  ``sample_rate_hz`` (of the work audio).
 - ``output``: the end of the name of each file in ``output/<proyecto>/``
-  (``source_subtitles_suffix``, ``translated_subtitles_suffix`` and
-  ``bilingual_text_suffix``, after the project name) and the labels of the
+  (``source_subtitles_suffix``, ``translated_subtitles_suffix``,
+  ``bilingual_text_suffix`` and ``voice_suffix``, after the project name) and the labels of the
   two languages in the bilingual text (``app/modules/translator/output.py``).
 
 Every key is required: the code never invents a value. A missing or invalid
@@ -38,7 +54,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.modules.translator.output import TranslatorOutputNames
-from app.modules.translator.phrases import PhraseRules
+from app.modules.translator.dubbing import DubbingRules
+from app.modules.translator.phrases import LongPhraseRules, PhraseRules
 from app.shared.format_catalog import FORMAT_ORIENTATIONS, FormatCatalog
 from app.shared.settings_file import (
     display_path,
@@ -60,6 +77,15 @@ class TranslationRules:
     min_ratio: float
     max_ratio: float
     slack_characters: int
+
+
+@dataclass(frozen=True)
+class TranslatorOutputProfiles:
+    """The ids, as declared, of the STUDIO profiles of one format."""
+
+    studio_profile_id: str
+    subtitle_family: str
+    subtitle_profile_id: str
 
 
 @dataclass(frozen=True)
@@ -159,14 +185,57 @@ class TranslatorSettings:
             pause_seconds=float(pause),
         )
 
+    def long_phrase_rules(self) -> LongPhraseRules:
+        max_seconds = self._positive(("long_phrases", "max_seconds"), "8")
+        min_part = self._positive(("long_phrases", "min_part_seconds"), "2")
+        if min_part * 2 > max_seconds:
+            raise self._error(
+                ("long_phrases", "min_part_seconds"),
+                "no puede ser más de la mitad de «long_phrases.max_seconds»: "
+                "ninguna frase se podría partir.",
+                "Escriba, por ejemplo, 8 en max_seconds y 2 en min_part_seconds.",
+            )
+        return LongPhraseRules(
+            max_seconds=max_seconds,
+            min_part_seconds=min_part,
+            split_marks=self._texts(("long_phrases", "split_marks"), '[",", ";", ":"]'),
+            pause_seconds=self._positive(("long_phrases", "pause_seconds"), "0.3"),
+        )
+
+    def dubbing_rules(self) -> DubbingRules:
+        speed_keys = ("dubbing", "max_speed")
+        max_speed = self._number(speed_keys, "1.25")
+        if not 1 < max_speed <= 2:
+            raise self._error(
+                speed_keys,
+                f"debe ser un número mayor que 1 y como mucho 2; se recibió {max_speed!r}.",
+                "Escriba cuánto se puede acelerar una frase, por ejemplo 1.25.",
+            )
+        volume_keys = ("dubbing", "background_volume")
+        volume = self._number(volume_keys, "0.08")
+        if volume > 1:
+            raise self._error(
+                volume_keys,
+                f"debe ser un número de 0 a 1; se recibió {volume!r}.",
+                "Escriba el volumen del audio original bajo la voz, por ejemplo "
+                "0.08 (0 lo quita).",
+            )
+        return DubbingRules(
+            max_speed=max_speed,
+            background_volume=volume,
+            sample_rate_hz=self._integer(
+                ("dubbing", "sample_rate_hz"), "48000", minimum=8000
+            ),
+        )
+
     def translation_rules(self) -> TranslationRules:
-        min_ratio = self._number(("translation", "length_check", "min_ratio"), "0.3")
+        min_ratio = self._number(("translation", "length_check", "min_ratio"), "0.6")
         max_ratio = self._number(("translation", "length_check", "max_ratio"), "2.5")
         if max_ratio <= min_ratio:
             raise self._error(
                 ("translation", "length_check", "max_ratio"),
                 "debe ser mayor que «translation.length_check.min_ratio».",
-                "Escriba, por ejemplo, 0.3 en min_ratio y 2.5 en max_ratio.",
+                "Escriba, por ejemplo, 0.6 en min_ratio y 2.5 en max_ratio.",
             )
         return TranslationRules(
             context_phrases=self._integer(("translation", "context_phrases"), "2", minimum=0),
@@ -184,6 +253,7 @@ class TranslatorSettings:
             ("source_subtitles_suffix", "_en.srt"),
             ("translated_subtitles_suffix", "_es.srt"),
             ("bilingual_text_suffix", "_bilingue.txt"),
+            ("voice_suffix", "_voz_es.mp3"),
         ):
             value = self._text(("output", key), example)
             if "/" in value or "\\" in value or value in suffixes.values():
@@ -224,6 +294,16 @@ class TranslatorSettings:
             )
         return float(value)
 
+    def _positive(self, keys, example):
+        value = self._number(keys, example)
+        if value <= 0:
+            raise self._error(
+                keys,
+                f"debe ser un número mayor que 0; se recibió {value!r}.",
+                f"Escriba un número mayor que 0, por ejemplo {example}.",
+            )
+        return value
+
     def _integer(self, keys, example, *, minimum):
         value = self._require(keys, example)
         if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
@@ -248,6 +328,17 @@ class TranslatorSettings:
                 f"Escriba, por ejemplo, {example}.",
             )
         return tuple(item.strip() for item in value)
+
+    def output_profiles(self, format_id) -> TranslatorOutputProfiles:
+        keys = ("formats", format_id)
+        return TranslatorOutputProfiles(
+            studio_profile_id=self._text((*keys, "studio_profile"), "studio_vertical"),
+            subtitle_family=self._text((*keys, "subtitle_profile", "family"), "estandar"),
+            subtitle_profile_id=self._text(
+                (*keys, "subtitle_profile", "profile_id"),
+                "subtitulo_studio_vertical_palabra_por_palabra",
+            ),
+        )
 
     def formats(self, format_catalog=None) -> tuple[TranslatorFormat, ...]:
         """The declared formats, in the order of ``config/formats.json``."""

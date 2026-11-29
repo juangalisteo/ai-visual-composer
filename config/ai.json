@@ -17,6 +17,9 @@
     "translator": {
         "model": "qwen3:14b",
         "think": false,
-        "keep_alive": "5m"
+        "keep_alive": "5m",
+        "options": {
+            "temperature": 0.2
+        }
     }
 }

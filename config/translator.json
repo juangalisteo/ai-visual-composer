@@ -4,10 +4,20 @@
     "source_language": "English",
     "formats": {
         "vertical": {
-            "display_name": "Vertical"
+            "display_name": "Vertical",
+            "studio_profile": "studio_vertical",
+            "subtitle_profile": {
+                "family": "estandar",
+                "profile_id": "subtitulo_studio_vertical_palabra_por_palabra"
+            }
         },
         "horizontal": {
-            "display_name": "Horizontal"
+            "display_name": "Horizontal",
+            "studio_profile": "studio_horizontal",
+            "subtitle_profile": {
+                "family": "estandar",
+                "profile_id": "subtitulo_studio_horizontal_linea_unica"
+            }
         }
     },
     "phrases": {
@@ -16,19 +26,31 @@
         "no_cut_words": ["Mr.", "Mrs.", "Ms.", "Dr.", "St.", "Jr.", "Sr.", "vs."],
         "pause_seconds": 0.8
     },
+    "long_phrases": {
+        "max_seconds": 8,
+        "min_part_seconds": 2,
+        "split_marks": [",", ";", ":"],
+        "pause_seconds": 0.3
+    },
     "translation": {
         "context_phrases": 2,
         "max_attempts": 3,
         "length_check": {
-            "min_ratio": 0.3,
+            "min_ratio": 0.6,
             "max_ratio": 2.5,
             "slack_characters": 20
         }
+    },
+    "dubbing": {
+        "max_speed": 1.25,
+        "background_volume": 0.08,
+        "sample_rate_hz": 48000
     },
     "output": {
         "source_subtitles_suffix": "_en.srt",
         "translated_subtitles_suffix": "_es.srt",
         "bilingual_text_suffix": "_bilingue.txt",
+        "voice_suffix": "_voz_es.mp3",
         "source_label": "Inglés",
         "translated_label": "Español"
     }

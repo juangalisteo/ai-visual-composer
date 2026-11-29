@@ -233,7 +233,8 @@ class PhraseTranslator:
         rules = self.rules
         if len(spanish) > rules.max_ratio * len(english) + rules.slack_characters:
             return None, "too_long"
-        if len(spanish) < rules.min_ratio * len(english):
+        # The margin also works downwards: a short phrase may shrink (T2).
+        if len(spanish) + rules.slack_characters < rules.min_ratio * len(english):
             return None, "too_short"
         return spanish, None
 

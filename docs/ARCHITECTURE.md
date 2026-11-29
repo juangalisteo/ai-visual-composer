@@ -917,7 +917,7 @@ por defecto:
 | `keep_alive` | Cuánto tiempo deja Ollama el modelo cargado después de responder: segundos o una duración como `"5m"`. Con `0` lo descarga en cuanto responde y deja la GPU libre para Whisper y ComfyUI; a cambio, cada llamada lo vuelve a cargar (unos 10 s con `qwen3:14b`). Una sección de tarea puede declarar el suyo |
 | `script` | Guion por tema: `model`, `think` (`true`, `false` o `null`; con `null` no se envía y decide el modelo: `qwen3` razona antes de escribir) y `duration_margin`, el margen aceptado para su duración: `below` (cuánto más corta puede salir la voz: `0.10`, un 10 %) y `above` (cuánto más larga; `null`, sin tope). **Obligatorio** con guion por tema (lo lee `script_duration_margin`, `app/core/script_length.py`): si falta o no vale, error CONFIG que nombra `config/ai.json` y la clave, antes de llamar a Ollama ([apartado 12](#12-guion)) |
 | `storyboard` | Storyboard e interpretación de DISEÑO: `model`, `think` (sin declarar, `false`) y `options`, las opciones de Ollama tal cual. `num_ctx` es el contexto en tokens: con 8192 caben unas 25 escenas |
-| `translator` | TRADUCTOR: `model` (`qwen3:14b`), `think` (`false`) y su propio `keep_alive` (`"5m"`): traduce frase a frase, muchas llamadas seguidas, y con `0` recargaría el modelo en cada una. Al acabar, el traductor pide a Ollama que lo libere (`OllamaProvider.unload`) ([apartado 21](#21-traductor)) |
+| `translator` | TRADUCTOR: `model` (`qwen3:14b`), `think` (`false`), `options` (`temperature` `0.2`: la más estable de las cuatro formas que se midieron en T2; sin ella, el 0,6 del modelo cambiaba 8 de 13 frases de una vez a otra) y su propio `keep_alive` (`"5m"`): traduce frase a frase, muchas llamadas seguidas, y con `0` recargaría el modelo en cada una. Al acabar, el traductor pide a Ollama que lo libere (`OllamaProvider.unload`) ([apartado 21](#21-traductor)) |
 
 **Whisper** (`config/whisper.json`, lo lee
 `app/modules/subtitles/io/whisper_settings.py`). Todas las claves son
@@ -986,24 +986,29 @@ cortaban generaciones válidas ([AGENTS.md](../AGENTS.md) §8).
 
 ## 21. TRADUCTOR
 
-Para **entender en español vídeos ajenos en inglés** (solo inglés → español).
-Uso: [START.md, apartado 8](START.md#8-traductor). No usa perfiles ni
-`ProfileComponent`: su petición lleva el formato elegido y el vídeo ya
-comprobado. Código en `app/modules/translator/`, menús en
+Para **entender y escuchar en español vídeos ajenos en inglés** (solo inglés →
+español). Uso: [START.md, apartado 8](START.md#8-traductor). Su petición no
+lleva identidad de perfil: lleva el formato elegido, el vídeo ya comprobado,
+si quiere subtítulos y la voz; los perfiles de STUDIO del vídeo final son
+fijos por formato en `config/translator.json`. Código en `app/modules/translator/`, menús en
 `app/controllers/interaction/translator_selection.py`.
 
 ```text
-menú: Traductor → PROYECTO → FORMATO → VIDEO
+menú: Traductor → PROYECTO → FORMATO → VIDEO → ¿Quieres subtítulos? → VOZ (el de GUION)
    ↓  TranslatorVideoInput     .mp4 de input/traductor/; orientación (con la rotación) y audio
-TranslatorExecutionRequest(profile_format, video)
+TranslatorExecutionRequest(profile_format, video, subtitles, voice_config_id)
    ↓  TranslatorExecutionCoordinator
 ajustes y prompts               leídos antes de Whisper (un CONFIG para aquí)
    ↓  TranslatorTranscriber     Whisper de STUDIO con source_language («English»)
 palabras con tiempo
-   ↓  build_phrases             cortes en . ? ! y en pausas largas
+   ↓  build_split_phrases       cortes en . ? ! y en pausas largas; las de más de 8 s, en dos
 frases → <proyecto>_en.srt
    ↓  PhraseTranslator          Ollama, una llamada por frase, con contexto
 traducciones comprobadas 1 a 1 → <proyecto>_es.srt y <proyecto>_bilingue.txt
+   ↓  Dubber                    VoiceBuilder frase a frase (la voz del menú), atempo, colocación y mezcla
+voz en su sitio → <proyecto>_voz_es.mp3; mezcla sobre el inglés bajo (trabajo)
+   ↓  FinalVideoMaker           subtítulos (si se piden) y render de VIDEO + AUDIO | SRT de STUDIO
+video/<proyecto>.mp4, subtitles/<proyecto>.srt y subtitles/<proyecto>_<modo>.srt
    ↓
 resumen (print_translator_summary)
 ```
@@ -1025,6 +1030,13 @@ resumen (print_translator_summary)
   `no_cut_words` («Mr.», «Dr.»…), o antes de un silencio de `pause_seconds`.
   Empieza donde empieza su primera palabra y acaba donde acaba la última. Es la
   unidad que se traduce.
+- **Frases largas** (`phrases.py`, T2). Una frase de más de `long_phrases.max_seconds`
+  (`8`) se parte en dos antes de traducirla: tras la palabra que acaba en una de
+  las `split_marks` (`,` `;` `:`) o que va seguida de un silencio de
+  `pause_seconds` (`0.3`), la que deja el corte más cerca de la mitad de la frase
+  (con los tiempos de Whisper). Ninguna parte puede durar menos de
+  `min_part_seconds` (`2`); si no hay dónde, se queda entera. Una parte que siga
+  siendo demasiado larga se parte otra vez. El resumen dice «Frases partidas».
 - **Traducción** (`translation.py`). Cada llamada lleva la frase y, como
   contexto, las `context_phrases` de antes (con su español ya aceptado) y de
   después (en inglés); los textos están en `prompts/translator/`. Ollama
@@ -1032,10 +1044,41 @@ resumen (print_translator_summary)
   respuesta no vale si no es ese JSON, si está vacía, si tiene más frases que
   el original (un signo de fin seguido de más texto) o si es mucho más larga
   (`max_ratio` × largo del inglés + `slack_characters`) o más corta
-  (`min_ratio` × largo del inglés): entonces se pide otra vez **esa** frase
+  (`min_ratio` × largo del inglés − `slack_characters`; el margen deja crecer
+  y encoger las frases cortas): entonces se pide otra vez **esa** frase
   diciendo por qué (`phrase_retry.txt`), hasta `max_attempts` respuestas; si
   no sale, error claro (el SRT en inglés ya está escrito). Ninguna frase se
   pierde, se junta o se corre en silencio. Sin tiempo límite.
+- **Doblaje** (`dubbing.py`, T2). Cada frase en español se lee con la voz
+  elegida (`VoiceBuilder.build(..., announce=False)`: los mismos backends que
+  GUION, con su recorte de bordes; si la voz falla, error claro y nunca cambia
+  de voz) y se pasa a WAV mono de `sample_rate_hz`. Empieza donde empezaba su
+  frase en inglés o, si la anterior no ha acabado, justo detrás. Su hueco dura
+  hasta que empieza la siguiente frase en inglés (o acaba el vídeo); si no
+  cabe, se acelera sin cambiar el tono (`atempo` de FFmpeg) hasta `max_speed`
+  (`1.25`) y, si aun así no cabe, empuja a las siguientes: nunca se pisan dos
+  frases ni se corta una palabra. La pista de voz se escribe muestra a muestra
+  y se guarda sola (`<proyecto>_voz_es.mp3`); el audio original queda debajo
+  a `background_volume` (`0.08`; `0` lo quita). Si la voz acaba después que el
+  vídeo, el vídeo dura más. El resumen cuenta las frases aceleradas, las
+  desplazadas y los segundos añadidos; cada frase (inicio en inglés, duración,
+  velocidad, sitio) queda en `registro.txt`.
+- **Vídeo final** (`final_video.py`, T2). Cada formato nombra su perfil de STUDIO
+  (`studio_profile`: `studio_vertical`, `studio_horizontal`) y su perfil fijo de
+  subtítulos (`subtitle_profile`: vertical → «Palabra única», horizontal →
+  «Línea única», familia `estandar`); se resuelven al empezar, antes de Whisper,
+  y si no existen, error CONFIG que nombra la clave. Con subtítulos, el texto es
+  la traducción y cada frase dura lo que su voz en español
+  (`subtitles/<proyecto>.srt`); `persist_render_subtitle` de STUDIO, sin tiempos
+  por palabra, lo pasa a los bloques del perfil repartiendo el tiempo de cada
+  frase por letras (A1, como CONVERTIR): `subtitles/<proyecto>_<modo>.srt` es lo
+  que se pinta. No se pasa Whisper en español sobre la voz: el sitio de cada
+  frase ya se sabe y el texto es exactamente la traducción (Whisper lo
+  reescribiría y habría que alinearlo). El render es el de VIDEO + AUDIO | SRT
+  (`StudioVideoAudioSrtService`: escalado al perfil, subtítulos, contrato de
+  salida y validación) con el audio doblado y `freeze_last_frame`, capacidad
+  nueva del plan que solo usa el TRADUCTOR: si el audio dura más que el vídeo,
+  `tpad` repite el último fotograma (sin ella, todo como antes).
 - **Salida** (`output.py`). Los dos SRT tienen los mismos bloques y tiempos
   (los de las frases en inglés); el texto bilingüe pone cada frase con sus
   tiempos y, debajo, en inglés y en español. UTF-8, con finales de línea LF.
@@ -1050,10 +1093,12 @@ nombra el archivo y la clave:
 | `input_dir` | Carpeta de los vídeos (`input/traductor`), relativa y dentro del proyecto |
 | `work_dir` | Carpeta de trabajo (`tmp/translator`), relativa y dentro del proyecto |
 | `source_language` | Idioma de los vídeos como lo nombra Whisper (`English`) |
-| `formats` | Formatos del menú, cada uno con su `display_name`; tienen que estar en `config/formats.json` con `orientation` |
+| `formats` | Formatos del menú, cada uno con su `display_name`, su `studio_profile` (`profile_id` del perfil de STUDIO) y su `subtitle_profile` (`family` y `profile_id`); tienen que estar en `config/formats.json` con `orientation` |
 | `phrases` | `end_marks` (`.` `?` `!`), `closing_marks` (comillas y paréntesis), `no_cut_words` («Mr.»…, sin distinguir mayúsculas) y `pause_seconds` (`0.8`) |
-| `translation` | `context_phrases` (`2`), `max_attempts` (`3`) y `length_check`: `min_ratio` (`0.3`), `max_ratio` (`2.5`) y `slack_characters` (`20`) |
-| `output` | Final del nombre de cada archivo (`_en.srt`, `_es.srt`, `_bilingue.txt`) y nombres de los idiomas en el texto bilingüe («Inglés», «Español») |
+| `long_phrases` | `max_seconds` (`8`), `min_part_seconds` (`2`; como mucho la mitad de `max_seconds`), `split_marks` (`,` `;` `:`) y `pause_seconds` (`0.3`) |
+| `translation` | `context_phrases` (`2`), `max_attempts` (`3`) y `length_check`: `min_ratio` (`0.6`), `max_ratio` (`2.5`) y `slack_characters` (`20`) |
+| `dubbing` | `max_speed` (`1.25`; más de 1 y como mucho 2), `background_volume` (`0.08`; de 0 a 1, `0` quita el inglés) y `sample_rate_hz` (`48000`, del audio de trabajo) |
+| `output` | Final del nombre de cada archivo (`_en.srt`, `_es.srt`, `_bilingue.txt`, `_voz_es.mp3`) y nombres de los idiomas en el texto bilingüe («Inglés», «Español») |
 
 El modelo de Ollama está en la sección `translator` de `config/ai.json`
 ([apartado 19](#19-perfiles-y-configuración)).

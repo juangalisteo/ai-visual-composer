@@ -9,7 +9,7 @@ import requests
 
 from app.modules.translator.execution_coordinator import TranslatorExecutionCoordinator
 from app.modules.translator.output import TranslatorOutputNames
-from app.modules.translator.phrases import Phrase, PhraseRules
+from app.modules.translator.phrases import LongPhraseRules, Phrase, PhraseRules
 from app.modules.translator.settings import TranslationRules, TranslatorSettings
 from app.modules.translator.translation import (
     ANSWER_FORMAT,
@@ -21,11 +21,13 @@ from app.providers.ollama_provider import OllamaProvider
 from app.providers.ollama_settings import ollama_call_settings
 from app.shared.operational_error import OperationalError, create_operational_error
 from app.shared.prompt_library import PromptLibrary
+from tests.translator_fakes import DUBBING_RULES, PROFILES, VOICE_CONFIG, FakeDubber, FakeVideoMaker
 
 
 PHRASE_RULES = PhraseRules((".", "?", "!"), ('"',), frozenset({"mr."}), 0.8)
+LONG_RULES = LongPhraseRules(8.0, 2.0, (",",), 0.3)
 RULES = TranslationRules(
-    context_phrases=1, max_attempts=3, min_ratio=0.3, max_ratio=2.5, slack_characters=20
+    context_phrases=1, max_attempts=3, min_ratio=0.6, max_ratio=2.5, slack_characters=20
 )
 AI_CONFIG = {
     "model": "test_model_base",
@@ -133,6 +135,52 @@ def test_a_much_shorter_answer_is_asked_again():
     translated, _ = _translator(provider).translate((long_phrase,))
     assert translated[0].attempts == 2
     assert "le falta una parte" in provider.prompts[1]
+
+
+# T2 (case J6 of T1): Ollama translated the next phrase instead of this one.
+J6_ENGLISH = (
+    "Why he comes down the chimney is because this juice or this substance actually passes "
+    "what's called the claustrum, which is where they got Santa Claus."
+)
+J6_WRONG = "Por eso baja por la chimenea y vuelve por la chimenea."
+J6_GOOD = (
+    "Si baja por la chimenea es porque este jugo o esta sustancia pasa por lo que se llama "
+    "el claustro, que es de donde sacaron a Santa Claus."
+)
+
+
+def test_the_real_length_check_asks_again_for_the_j6_case():
+    assert round(len(J6_WRONG) / len(J6_ENGLISH), 2) == 0.36
+    provider = FakeProvider(_answer(J6_WRONG), _answer(J6_GOOD))
+    rules = TranslatorSettings().translation_rules()
+    translated, _ = _translator(provider, rules=rules).translate((Phrase(1, 0.0, 8.0, J6_ENGLISH),))
+    assert translated[0].spanish == J6_GOOD
+    assert translated[0].attempts == 2
+    assert "le falta una parte" in provider.prompts[1]
+
+
+@pytest.mark.parametrize(
+    "english, spanish",
+    [
+        ("I haven't heard that,", "No he oído eso,"),
+        ("but is that supposed to be a bad thing or a good thing?", "¿pero es algo malo o algo bueno?"),
+        ("Absolutely, without any doubt.", "Sí."),
+        ("OK.", "Vale."),
+    ],
+)
+def test_the_real_length_check_lets_short_answers_through(english, spanish):
+    provider = FakeProvider(_answer(spanish))
+    rules = TranslatorSettings().translation_rules()
+    translated, _ = _translator(provider, rules=rules).translate((Phrase(1, 0.0, 2.0, english),))
+    assert (translated[0].spanish, translated[0].attempts) == (spanish, 1)
+
+
+def test_the_margin_also_works_downwards():
+    rules = TranslationRules(0, 3, 0.6, 2.5, 10)
+    english = "x" * 100
+    provider = FakeProvider(_answer("y" * 49), _answer("y" * 50))
+    translated, _ = _translator(provider, rules=rules).translate((Phrase(1, 0.0, 2.0, english),))
+    assert translated[0].attempts == 2
 
 
 def test_a_phrase_without_a_valid_answer_stops_with_a_clear_error_and_frees_the_model():
@@ -262,7 +310,7 @@ def _translation(**changes):
 
 def test_the_translation_rules_come_from_the_settings(tmp_path):
     assert _settings(tmp_path, _translation()).translation_rules() == TranslationRules(2, 3, 0.3, 2.5, 20)
-    assert TranslatorSettings().translation_rules() == TranslationRules(2, 3, 0.3, 2.5, 20)
+    assert TranslatorSettings().translation_rules() == TranslationRules(2, 3, 0.6, 2.5, 20)
 
 
 @pytest.mark.parametrize(
@@ -320,6 +368,15 @@ def test_the_real_ai_config_translates_with_qwen3_without_thinking():
 
     settings = ollama_call_settings(ConfigManager().get_ai_config(), "translator")
     assert (settings.model, settings.think, settings.keep_alive) == ("qwen3:14b", False, "5m")
+    # T2, part A (owner's choice): a low temperature, the steadiest of the four ways.
+    assert dict(settings.options) == {"temperature": 0.2}
+
+
+def test_the_translator_sends_the_options_of_its_section():
+    provider = FakeProvider(_answer("Hola."))
+    config = {**AI_CONFIG, "translator": {**AI_CONFIG["translator"], "options": {"temperature": 0.2}}}
+    PhraseTranslator(config, RULES, PHRASE_RULES, provider=provider).translate(PHRASES[:1])
+    assert dict(provider.policies[0].options) == {"temperature": 0.2}
 
 
 def test_unload_asks_ollama_with_keep_alive_zero_and_no_time_limit(monkeypatch):
@@ -354,8 +411,11 @@ def test_the_coordinator_reads_the_prompts_before_whisper_and_translates_every_p
     order = []
     settings = SimpleNamespace(
         phrase_rules=lambda: PHRASE_RULES,
+        long_phrase_rules=lambda: LONG_RULES,
+        dubbing_rules=lambda: DUBBING_RULES,
+        work_dir=lambda: tmp_path / "work",
         translation_rules=lambda: RULES,
-        output_names=lambda: TranslatorOutputNames("_en.srt", "_es.srt", "_b.txt", "EN", "ES"),
+        output_names=lambda: TranslatorOutputNames("_en.srt", "_es.srt", "_b.txt", "_v.mp3", "EN", "ES"),
     )
 
     class Translator:
@@ -373,10 +433,18 @@ def test_the_coordinator_reads_the_prompts_before_whisper_and_translates_every_p
         return (WordTiming("Hi.", 0.0, 0.4),), 2.0
 
     result = TranslatorExecutionCoordinator(
-        settings, SimpleNamespace(transcribe=transcribe), Translator()
+        settings,
+        SimpleNamespace(transcribe=transcribe),
+        Translator(),
+        dubber=FakeDubber(),
+        voice_config=VOICE_CONFIG,
+        video_maker=FakeVideoMaker(),
+        profiles=PROFILES,
     ).run(
-        route=SimpleNamespace(video=TranslatorVideo(tmp_path / "v.mp4", 1.0, 2, 4, 0)),
-        project=SimpleNamespace(base_path=tmp_path / "out", project_name="p"),
+        route=SimpleNamespace(
+            video=TranslatorVideo(tmp_path / "v.mp4", 1.0, 2, 4, 0), voice_config_id="test_voice"
+        ),
+        project=SimpleNamespace(base_path=tmp_path / "out", project_name="p", video_path=lambda: tmp_path / "out" / "video" / "p.mp4"),
     )
     assert order == ["prepare", "whisper", ("translate", (Phrase(1, 0.0, 0.4, "Hi."),))]
     assert result.translated == (TranslatedPhrase(1, 0.0, 0.4, "Hi.", "Hola.", 1),)

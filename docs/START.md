@@ -360,10 +360,11 @@ tiempos exactos, usa TRANSCRIBIR o SOLO VIDEO.
 
 ## 8. TRADUCTOR
 
-Para entender en español un vídeo ajeno que habla en inglés. Escucha el
-inglés con Whisper, lo corta en frases y traduce cada frase al español con
-Ollama, en tu equipo (sin servicios de Internet). Por ahora deja el texto y los
-subtítulos; la voz en español llegará después.
+Para entender y escuchar en español un vídeo ajeno que habla en inglés.
+Escucha el inglés con Whisper, lo corta en frases, traduce cada frase al
+español con Ollama, en tu equipo (sin servicios de Internet), y la lee con la
+voz que elijas, cada frase donde se decía en inglés. Sale el vídeo doblado,
+con subtítulos en español si los pides, además del texto.
 
 1. Pon el vídeo **MP4 en inglés**, con sonido, en `input/traductor/`. Solo
    cuentan los `.mp4` de esa carpeta, no los de sus subcarpetas
@@ -377,17 +378,33 @@ subtítulos; la voz en español llegará después.
    dice: el vídeo nunca se deforma. Sin sonido, también para con un aviso.
 5. **VIDEO**: si hay un solo vídeo, se coge sin preguntar; si hay varios, se
    elige por su nombre.
+6. **¿Quieres subtítulos?**: «1. Sí» o «2. No». El estilo no se pregunta: cada
+   formato tiene el suyo.
+7. **VOZ**: el mismo menú que en GUION, con las mismas voces y en el mismo
+   orden. Si la voz elegida falla, el programa para con un aviso: nunca cambia
+   de voz por su cuenta.
 
 Luego trabaja solo, sin pausas para revisar:
 
 - **Transcripción** con Whisper en inglés (el de GUION y STUDIO sigue en
   español). Las palabras se juntan en frases: una frase acaba en `.` `?` `!`
-  (no en «Mr.», «Dr.»…) o donde el que habla hace una pausa larga.
+  (no en «Mr.», «Dr.»…) o donde el que habla hace una pausa larga. Una frase de
+  más de 8 segundos se parte en dos por la coma o la pausa más cercana a su
+  mitad (si no hay ninguna, se queda entera).
 - **Traducción**, frase a frase: cada frase se traduce sabiendo las de
   alrededor, pero Ollama devuelve solo la suya. El programa comprueba que cada
   respuesta sea la traducción de esa frase y nada más; si no, la pide otra vez
   (la pantalla lo dice). Si tras varios intentos no sale, para con un aviso y
   ya ha dejado el SRT en inglés. Ollama no tiene tiempo límite.
+- **Voz en español**, frase a frase: cada frase empieza donde empezaba en
+  inglés. Si es más larga que su hueco (hasta que empieza la siguiente), se
+  acelera un poco sin cambiar el tono (como mucho 1,25 veces); si aun así no
+  cabe, retrasa las siguientes. Nunca se pisan dos frases ni se corta una
+  palabra; si la voz acaba después que el vídeo, el último fotograma se queda
+  quieto lo que haga falta. El inglés suena debajo, muy bajo.
+- **Vídeo final**, con el mismo render que STUDIO (tamaño y calidad de su
+  perfil vertical u horizontal). Con subtítulos, el texto es la traducción:
+  en vertical, una palabra cada vez; en horizontal, en una línea.
 
 Sale en `output/<proyecto>/`:
 
@@ -396,14 +413,19 @@ Sale en `output/<proyecto>/`:
 | `<proyecto>_en.srt` | Lo que se dice en inglés, una frase en cada bloque, con sus tiempos |
 | `<proyecto>_es.srt` | Las mismas frases en español, con los mismos tiempos |
 | `<proyecto>_bilingue.txt` | Cada frase con su tiempo, en inglés y debajo en español, para leerlo de corrido |
+| `<proyecto>_voz_es.mp3` | La voz en español sola, cada frase en su sitio |
+| `video/<proyecto>.mp4` | El vídeo doblado (con subtítulos si los pediste) |
+| `subtitles/<proyecto>.srt` y `subtitles/<proyecto>_<modo>.srt` | Con subtítulos: las frases en español con los tiempos de la voz, y lo que se pinta (una palabra o una línea por bloque) |
 | `registro.txt` | El registro de la ejecución (como en todas las rutas) |
 
 Al final sale el resumen con el formato, el vídeo, cuántas frases y palabras
-hay, cuántas frases hubo que pedir otra vez a Ollama, los archivos y lo que
-tardó cada paso.
+hay, cuántas se partieron, cuántas hubo que pedir otra vez a Ollama, la voz,
+cuántas frases se aceleraron o se retrasaron y cuántos segundos se añadieron,
+los subtítulos, los archivos y lo que tardó cada paso.
 
 Los valores (carpetas, idioma de Whisper, cómo se cortan las frases, cuántas
-veces se pide una frase, nombres de los archivos) están en
+veces se pide una frase, cuánto se acelera la voz, el volumen del inglés, los
+perfiles de cada formato, nombres de los archivos) están en
 `config/translator.json`, y el modelo de Ollama en la sección `translator` de
 `config/ai.json`: [ARCHITECTURE.md, apartado 21](ARCHITECTURE.md#21-traductor).
 

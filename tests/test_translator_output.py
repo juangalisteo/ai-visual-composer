@@ -29,14 +29,19 @@ from app.modules.translator.output import (
     srt_time,
     write_translation,
 )
-from app.modules.translator.phrases import Phrase, PhraseRules
+from app.modules.translator.dubbing import DubbedPhrase, DubbingResult, DubTimeline
+from app.modules.translator.final_video import FinalVideoResult
+from app.modules.translator.phrases import LongPhraseRules, Phrase, PhraseRules
 from app.modules.translator.settings import TranslatorFormat, TranslatorSettings
 from app.modules.translator.translation import TranslatedPhrase
 from app.modules.translator.video_input import TranslatorVideo
 from app.shared.operational_error import OperationalError, create_operational_error
+from tests.translator_fakes import DUBBING_RULES, PROFILES, VOICE_CONFIG, FakeDubber, FakeVideoMaker
 
 
-NAMES = TranslatorOutputNames("_test_en.srt", "_test_es.srt", "_test_both.txt", "Inglés", "Español")
+NAMES = TranslatorOutputNames(
+    "_test_en.srt", "_test_es.srt", "_test_both.txt", "_test_voice.mp3", "Inglés", "Español"
+)
 TRANSLATED = (
     TranslatedPhrase(1, 0.0, 1.5, "Hello there.", "Hola.", 1),
     TranslatedPhrase(2, 61.25, 63.0004, "How are you?", "¿Qué tal?", 2),
@@ -88,11 +93,14 @@ def test_the_files_take_the_project_name_and_their_suffix(tmp_path):
         tmp_path / "out" / "p" / "p_test_en.srt",
         tmp_path / "out" / "p" / "p_test_es.srt",
         tmp_path / "out" / "p" / "p_test_both.txt",
+        tmp_path / "out" / "p" / "p_test_voice.mp3",
     )
 
 
 def test_the_files_are_utf8_with_lf_and_leave_no_temporary(tmp_path):
-    paths = TranslatorOutputPaths(tmp_path / "a" / "en.srt", tmp_path / "a" / "es.srt", tmp_path / "a" / "b.txt")
+    paths = TranslatorOutputPaths(
+        tmp_path / "a" / "en.srt", tmp_path / "a" / "es.srt", tmp_path / "a" / "b.txt", tmp_path / "a" / "v.mp3"
+    )
     write_translation(paths, TRANSLATED, NAMES)
     data = paths.translated_subtitles.read_bytes()
     assert b"\r" not in data
@@ -114,6 +122,7 @@ def _output(**changes):
         "source_subtitles_suffix": "_en.srt",
         "translated_subtitles_suffix": "_es.srt",
         "bilingual_text_suffix": "_bilingue.txt",
+        "voice_suffix": "_voz_es.mp3",
         "source_label": "Inglés",
         "translated_label": "Español",
     }
@@ -123,7 +132,7 @@ def _output(**changes):
 
 def test_the_real_output_names():
     assert TranslatorSettings().output_names() == TranslatorOutputNames(
-        "_en.srt", "_es.srt", "_bilingue.txt", "Inglés", "Español"
+        "_en.srt", "_es.srt", "_bilingue.txt", "_voz_es.mp3", "Inglés", "Español"
     )
 
 
@@ -157,18 +166,39 @@ class Settings:
     def phrase_rules(self):
         return PhraseRules((".", "?", "!"), (), frozenset(), 0.8)
 
+    def long_phrase_rules(self):
+        return LongPhraseRules(8.0, 2.0, (",",), 0.3)
+
     def output_names(self):
         return NAMES
+
+    def dubbing_rules(self):
+        return DUBBING_RULES
+
+    def work_dir(self):
+        return self.root / "tmp" / "work"
 
 
 def _run(tmp_path, translate):
     words = (WordTiming("Hello", 0.0, 0.5), WordTiming("there.", 0.6, 1.5), WordTiming("Bye.", 2.0, 2.4))
     translator = SimpleNamespace(prepare=lambda: None, translate=translate)
-    project = SimpleNamespace(base_path=tmp_path / "output" / "p", project_name="p")
+    project = SimpleNamespace(
+        base_path=tmp_path / "output" / "p",
+        project_name="p",
+        video_path=lambda: tmp_path / "output" / "p" / "video" / "p.mp4",
+    )
     video = TranslatorVideo(tmp_path / "v.mp4", 3.0, 720, 1280, 0)
+    settings = Settings()
+    settings.root = tmp_path
     return TranslatorExecutionCoordinator(
-        Settings(), SimpleNamespace(transcribe=lambda path: (words, 1.0)), translator
-    ).run(route=SimpleNamespace(video=video), project=project), project
+        settings,
+        SimpleNamespace(transcribe=lambda path: (words, 1.0)),
+        translator,
+        dubber=FakeDubber(),
+        voice_config=VOICE_CONFIG,
+        video_maker=FakeVideoMaker(),
+        profiles=PROFILES,
+    ).run(route=SimpleNamespace(video=video, voice_config_id="test_voice"), project=project), project
 
 
 def test_the_coordinator_writes_the_two_srt_and_the_bilingual_text(tmp_path):
@@ -189,6 +219,11 @@ def test_the_coordinator_writes_the_two_srt_and_the_bilingual_text(tmp_path):
     )
     assert "Español: ES 2" in (folder / "p_test_both.txt").read_text(encoding="utf-8")
     assert result.phrases == (Phrase(1, 0.0, 1.5, "Hello there."), Phrase(2, 2.0, 2.4, "Bye."))
+    assert result.voice_name == "Test voice"
+    assert result.dubbing.voice_path == folder / "p_test_voice.mp3"
+    assert result.final_video.video_path == folder / "video" / "p.mp4"
+    # The dubbing works in its own folder of work_dir, removed at the end.
+    assert list((tmp_path / "tmp" / "work").iterdir()) == []
 
 
 def test_the_english_srt_stays_when_the_translation_stops(tmp_path):
@@ -213,7 +248,7 @@ def _request(tmp_path):
         overwrite_project=False,
         operational_profile_key=None,
         subtitle_profile_key=None,
-        route=TranslatorExecutionRequest("test_tall", video),
+        route=TranslatorExecutionRequest("test_tall", video, True, "test_voice"),
     ), video
 
 
@@ -222,10 +257,35 @@ def _result(video):
         video=video,
         word_count=120,
         phrases=(Phrase(1, 0, 1, "a"), Phrase(2, 1, 2, "b")),
+        split_count=1,
         translated=TRANSLATED,
         transcription_seconds=12.5,
         translation_seconds=65.25,
-        paths=TranslatorOutputPaths(Path("o/p_en.srt"), Path("o/p_es.srt"), Path("o/p_b.txt")),
+        paths=TranslatorOutputPaths(
+            Path("o/p_en.srt"), Path("o/p_es.srt"), Path("o/p_b.txt"), Path("o/p_v.mp3")
+        ),
+        voice_name="Test voice",
+        dubbing=DubbingResult(
+            timeline=DubTimeline(
+                (
+                    DubbedPhrase(1, 0.0, 0.0, 1.9, 1.18, "Hola."),
+                    DubbedPhrase(2, 1.5, 1.9, 51.75, 1.0, "¿Qué tal?"),
+                ),
+                50.525,
+            ),
+            voice_path=Path("o/p_v.mp3"),
+            mix_path=Path("tmp/mix.wav"),
+            voice_seconds=40.5,
+            audio_seconds=2.25,
+        ),
+        final_video=FinalVideoResult(
+            video_path=Path("o/video/p.mp4"),
+            duration=51.75,
+            render_seconds=30.5,
+            subtitle_path=Path("o/subtitles/p.srt"),
+            painted_subtitle_path=Path("o/subtitles/p_word_by_word.srt"),
+            subtitle_profile_name="Palabra única",
+        ),
     )
 
 
@@ -242,14 +302,27 @@ def test_the_summary_has_the_common_block_with_the_translator_lines(tmp_path, ca
         "Tamaño..................... 720 × 1280",
         "Duración vídeo............. 50,52 s",
         "Frases..................... 2",
+        "Frases partidas............ 1",
         "Palabras (inglés).......... 120",
         "Frases repetidas a Ollama.. 1",
+        "Voz........................ Test voice",
+        "Subtítulos................. Palabra única",
+        "Frases aceleradas.......... 1",
+        "Frases desplazadas......... 1",
+        "Segundos añadidos.......... 1,23 s",
         f"SRT inglés................. {Path('o/p_en.srt')}",
         f"SRT español................ {Path('o/p_es.srt')}",
         f"Texto bilingüe............. {Path('o/p_b.txt')}",
+        f"Voz en español............. {Path('o/p_v.mp3')}",
+        f"SRT pintado................ {Path('o/subtitles/p_word_by_word.srt')}",
+        f"Video final................ {Path('o/video/p.mp4')}",
+        "Duración final............. 51,75 s",
         "Estado final............... TRADUCTOR COMPLETADO",
         "Transcripción (Whisper).... 12,50 s",
         "Traducción (Ollama)........ 1 min 5,25 s",
+        "Voz en español............. 40,50 s",
+        "Audio doblado.............. 2,25 s",
+        "Render STUDIO.............. 30,50 s",
         "Tiempo total............... 1 min 20,00 s",
     ]
     assert "RESUMEN DEL PIPELINE" in screen
@@ -262,7 +335,7 @@ def test_the_summary_names_the_real_format_by_its_menu_name(tmp_path, capsys):
         overwrite_project=False,
         operational_profile_key=None,
         subtitle_profile_key=None,
-        route=TranslatorExecutionRequest("horizontal", video),
+        route=TranslatorExecutionRequest("horizontal", video, True, "test_voice"),
     )
     print_translator_summary(request, _result(video), 1.0)
     assert "Formato.................... Horizontal" in capsys.readouterr().out

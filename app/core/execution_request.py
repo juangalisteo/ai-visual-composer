@@ -153,10 +153,17 @@ class DesignExecutionRequest:
 
 @dataclass(frozen=True)
 class TranslatorExecutionRequest:
-    """One TRADUCTOR run: the chosen format and the already-checked video."""
+    """One TRADUCTOR run: format, checked video, subtitles or not and the voice.
+
+    ``voice_config_id`` is the voice document chosen in the VOZ menu (the
+    same as GUION's); the subtitle profile is not chosen: each format has a
+    fixed one in ``config/translator.json``.
+    """
 
     profile_format: str
     video: TranslatorVideo
+    subtitles: bool
+    voice_config_id: str
 
     def __post_init__(self):
         object.__setattr__(
@@ -167,6 +174,13 @@ class TranslatorExecutionRequest:
         if not isinstance(self.video, TranslatorVideo):
             raise TypeError("video debe ser TranslatorVideo.")
         _require_optional_path(self.video.path, "video.path")
+        if not isinstance(self.subtitles, bool):
+            raise TypeError("subtitles debe ser True o False.")
+        object.__setattr__(
+            self,
+            "voice_config_id",
+            _require_non_empty_text(self.voice_config_id, "voice_config_id"),
+        )
 
 
 ExecutionRoute: TypeAlias = (
