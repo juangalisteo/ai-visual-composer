@@ -44,6 +44,9 @@ class StudioVideoAudioSrtPlan:
     music_path: Path | None = None
     video_duration: float | None = None
     audio_duration: float | None = None
+    # TRADUCTOR (T2): an audio longer than the video holds the last frame for
+    # the rest instead of being cut. STUDIO never sets it.
+    freeze_last_frame: bool = False
 
 
 @dataclass(frozen=True)
@@ -197,7 +200,10 @@ class StudioVideoAudioSrtService:
             audio_duration < video_duration
             and plan.audio_tail_mode == "cut_video"
         )
-        output_duration = audio_duration if cut_video else video_duration
+        freeze_video = plan.freeze_last_frame and audio_duration > video_duration
+        output_duration = (
+            audio_duration if cut_video or freeze_video else video_duration
+        )
         output_path = Path(output_path)
         if output_path.exists():
             raise FileExistsError(
@@ -210,11 +216,16 @@ class StudioVideoAudioSrtService:
             subtitle_profile,
             profile,
         )
+        hold = (
+            f"tpad=stop_mode=clone:stop_duration={audio_duration - video_duration:.6f},"
+            if freeze_video
+            else ""
+        )
         filters = [
             f"[0:v:0]scale={profile.width}:{profile.height}:"
             f"force_original_aspect_ratio=decrease,pad={profile.width}:"
             f"{profile.height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={profile.fps},"
-            f"format={profile.pixel_format},trim=duration={output_duration:.6f},"
+            f"{hold}format={profile.pixel_format},trim=duration={output_duration:.6f},"
             "setpts=PTS-STARTPTS[studio_base]"
         ]
         if prepared_subtitle is None:

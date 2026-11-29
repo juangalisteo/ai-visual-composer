@@ -1,9 +1,11 @@
 """One TRADUCTOR run, from the checked video to its files in output/.
 
-Order: settings, prompts and the voice document (before anything slow) →
-Whisper → phrases (the long ones split) → English SRT → Ollama, phrase by
-phrase → Spanish SRT and bilingual text → the Spanish voice, phrase by
-phrase, in its place, mixed over the original audio (``dubbing.py``).
+Order: settings, prompts, the voice document and the STUDIO profiles
+(before anything slow) → Whisper → phrases (the long ones split) → English
+SRT → Ollama, phrase by phrase → Spanish SRT and bilingual text → the
+Spanish voice, phrase by phrase, in its place, mixed over the original audio
+(``dubbing.py``) → the final video with STUDIO's render, with the Spanish
+subtitles if they were asked for (``final_video.py``).
 """
 
 from dataclasses import dataclass
@@ -12,6 +14,11 @@ import tempfile
 from app.modules.audio.tts_contracts import TtsVoiceConfigurationError
 from app.modules.audio.voice_builder import VoiceBuilder
 from app.modules.translator.dubbing import Dubber, DubbingResult
+from app.modules.translator.final_video import (
+    FinalVideoMaker,
+    FinalVideoResult,
+    resolve_profiles,
+)
 from app.modules.translator.output import (
     TranslatorOutputPaths,
     output_paths,
@@ -39,6 +46,7 @@ class TranslatorResult:
     paths: TranslatorOutputPaths
     voice_name: str
     dubbing: DubbingResult
+    final_video: FinalVideoResult
 
 
 class TranslatorExecutionCoordinator:
@@ -50,12 +58,16 @@ class TranslatorExecutionCoordinator:
         translator=None,
         dubber=None,
         voice_config=None,
+        video_maker=None,
+        profiles=None,
     ):
         self._settings = settings
         self._transcriber = transcriber
         self._translator = translator
         self._dubber = dubber
         self._voice_config = voice_config
+        self._video_maker = video_maker
+        self._profiles = profiles
 
     def run(self, *, route, project):
         settings = self._settings or TranslatorSettings()
@@ -79,6 +91,10 @@ class TranslatorExecutionCoordinator:
         dubber = self._dubber or Dubber(
             dubbing_rules, VoiceBuilder(config_manager=voice_config)
         )
+        profiles = self._profiles or resolve_profiles(
+            settings, route.profile_format, route.subtitles
+        )
+        video_maker = self._video_maker or FinalVideoMaker()
         transcriber = self._transcriber or TranslatorTranscriber(settings)
         paths = output_paths(project, names)
         project.base_path.mkdir(parents=True, exist_ok=True)
@@ -99,6 +115,14 @@ class TranslatorExecutionCoordinator:
                 directory,
                 paths.voice,
             )
+            final_video = video_maker.make(
+                profiles,
+                dubbing.timeline,
+                route.video.path,
+                dubbing.mix_path,
+                project.video_path(),
+                directory,
+            )
         return TranslatorResult(
             video=route.video,
             word_count=len(words),
@@ -110,6 +134,7 @@ class TranslatorExecutionCoordinator:
             paths=paths,
             voice_name=voice_name,
             dubbing=dubbing,
+            final_video=final_video,
         )
 
 

@@ -30,12 +30,13 @@ from app.modules.translator.output import (
     write_translation,
 )
 from app.modules.translator.dubbing import DubbedPhrase, DubbingResult, DubTimeline
+from app.modules.translator.final_video import FinalVideoResult
 from app.modules.translator.phrases import LongPhraseRules, Phrase, PhraseRules
 from app.modules.translator.settings import TranslatorFormat, TranslatorSettings
 from app.modules.translator.translation import TranslatedPhrase
 from app.modules.translator.video_input import TranslatorVideo
 from app.shared.operational_error import OperationalError, create_operational_error
-from tests.translator_fakes import DUBBING_RULES, VOICE_CONFIG, FakeDubber
+from tests.translator_fakes import DUBBING_RULES, PROFILES, VOICE_CONFIG, FakeDubber, FakeVideoMaker
 
 
 NAMES = TranslatorOutputNames(
@@ -181,7 +182,11 @@ class Settings:
 def _run(tmp_path, translate):
     words = (WordTiming("Hello", 0.0, 0.5), WordTiming("there.", 0.6, 1.5), WordTiming("Bye.", 2.0, 2.4))
     translator = SimpleNamespace(prepare=lambda: None, translate=translate)
-    project = SimpleNamespace(base_path=tmp_path / "output" / "p", project_name="p")
+    project = SimpleNamespace(
+        base_path=tmp_path / "output" / "p",
+        project_name="p",
+        video_path=lambda: tmp_path / "output" / "p" / "video" / "p.mp4",
+    )
     video = TranslatorVideo(tmp_path / "v.mp4", 3.0, 720, 1280, 0)
     settings = Settings()
     settings.root = tmp_path
@@ -191,6 +196,8 @@ def _run(tmp_path, translate):
         translator,
         dubber=FakeDubber(),
         voice_config=VOICE_CONFIG,
+        video_maker=FakeVideoMaker(),
+        profiles=PROFILES,
     ).run(route=SimpleNamespace(video=video, voice_config_id="test_voice"), project=project), project
 
 
@@ -214,6 +221,7 @@ def test_the_coordinator_writes_the_two_srt_and_the_bilingual_text(tmp_path):
     assert result.phrases == (Phrase(1, 0.0, 1.5, "Hello there."), Phrase(2, 2.0, 2.4, "Bye."))
     assert result.voice_name == "Test voice"
     assert result.dubbing.voice_path == folder / "p_test_voice.mp3"
+    assert result.final_video.video_path == folder / "video" / "p.mp4"
     # The dubbing works in its own folder of work_dir, removed at the end.
     assert list((tmp_path / "tmp" / "work").iterdir()) == []
 
@@ -270,6 +278,14 @@ def _result(video):
             voice_seconds=40.5,
             audio_seconds=2.25,
         ),
+        final_video=FinalVideoResult(
+            video_path=Path("o/video/p.mp4"),
+            duration=51.75,
+            render_seconds=30.5,
+            subtitle_path=Path("o/subtitles/p.srt"),
+            painted_subtitle_path=Path("o/subtitles/p_word_by_word.srt"),
+            subtitle_profile_name="Palabra única",
+        ),
     )
 
 
@@ -290,6 +306,7 @@ def test_the_summary_has_the_common_block_with_the_translator_lines(tmp_path, ca
         "Palabras (inglés).......... 120",
         "Frases repetidas a Ollama.. 1",
         "Voz........................ Test voice",
+        "Subtítulos................. Palabra única",
         "Frases aceleradas.......... 1",
         "Frases desplazadas......... 1",
         "Segundos añadidos.......... 1,23 s",
@@ -297,11 +314,15 @@ def test_the_summary_has_the_common_block_with_the_translator_lines(tmp_path, ca
         f"SRT español................ {Path('o/p_es.srt')}",
         f"Texto bilingüe............. {Path('o/p_b.txt')}",
         f"Voz en español............. {Path('o/p_v.mp3')}",
+        f"SRT pintado................ {Path('o/subtitles/p_word_by_word.srt')}",
+        f"Video final................ {Path('o/video/p.mp4')}",
+        "Duración final............. 51,75 s",
         "Estado final............... TRADUCTOR COMPLETADO",
         "Transcripción (Whisper).... 12,50 s",
         "Traducción (Ollama)........ 1 min 5,25 s",
         "Voz en español............. 40,50 s",
         "Audio doblado.............. 2,25 s",
+        "Render STUDIO.............. 30,50 s",
         "Tiempo total............... 1 min 20,00 s",
     ]
     assert "RESUMEN DEL PIPELINE" in screen

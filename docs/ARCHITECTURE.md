@@ -986,10 +986,11 @@ cortaban generaciones válidas ([AGENTS.md](../AGENTS.md) §8).
 
 ## 21. TRADUCTOR
 
-Para **entender en español vídeos ajenos en inglés** (solo inglés → español).
-Uso: [START.md, apartado 8](START.md#8-traductor). No usa perfiles ni
-`ProfileComponent`: su petición lleva el formato elegido y el vídeo ya
-comprobado. Código en `app/modules/translator/`, menús en
+Para **entender y escuchar en español vídeos ajenos en inglés** (solo inglés →
+español). Uso: [START.md, apartado 8](START.md#8-traductor). Su petición no
+lleva identidad de perfil: lleva el formato elegido, el vídeo ya comprobado,
+si quiere subtítulos y la voz; los perfiles de STUDIO del vídeo final son
+fijos por formato en `config/translator.json`. Código en `app/modules/translator/`, menús en
 `app/controllers/interaction/translator_selection.py`.
 
 ```text
@@ -1006,6 +1007,8 @@ frases → <proyecto>_en.srt
 traducciones comprobadas 1 a 1 → <proyecto>_es.srt y <proyecto>_bilingue.txt
    ↓  Dubber                    VoiceBuilder frase a frase (la voz del menú), atempo, colocación y mezcla
 voz en su sitio → <proyecto>_voz_es.mp3; mezcla sobre el inglés bajo (trabajo)
+   ↓  FinalVideoMaker           subtítulos (si se piden) y render de VIDEO + AUDIO | SRT de STUDIO
+video/<proyecto>.mp4, subtitles/<proyecto>.srt y subtitles/<proyecto>_<modo>.srt
    ↓
 resumen (print_translator_summary)
 ```
@@ -1060,6 +1063,22 @@ resumen (print_translator_summary)
   vídeo, el vídeo dura más. El resumen cuenta las frases aceleradas, las
   desplazadas y los segundos añadidos; cada frase (inicio en inglés, duración,
   velocidad, sitio) queda en `registro.txt`.
+- **Vídeo final** (`final_video.py`, T2). Cada formato nombra su perfil de STUDIO
+  (`studio_profile`: `studio_vertical`, `studio_horizontal`) y su perfil fijo de
+  subtítulos (`subtitle_profile`: vertical → «Palabra única», horizontal →
+  «Línea única», familia `estandar`); se resuelven al empezar, antes de Whisper,
+  y si no existen, error CONFIG que nombra la clave. Con subtítulos, el texto es
+  la traducción y cada frase dura lo que su voz en español
+  (`subtitles/<proyecto>.srt`); `persist_render_subtitle` de STUDIO, sin tiempos
+  por palabra, lo pasa a los bloques del perfil repartiendo el tiempo de cada
+  frase por letras (A1, como CONVERTIR): `subtitles/<proyecto>_<modo>.srt` es lo
+  que se pinta. No se pasa Whisper en español sobre la voz: el sitio de cada
+  frase ya se sabe y el texto es exactamente la traducción (Whisper lo
+  reescribiría y habría que alinearlo). El render es el de VIDEO + AUDIO | SRT
+  (`StudioVideoAudioSrtService`: escalado al perfil, subtítulos, contrato de
+  salida y validación) con el audio doblado y `freeze_last_frame`, capacidad
+  nueva del plan que solo usa el TRADUCTOR: si el audio dura más que el vídeo,
+  `tpad` repite el último fotograma (sin ella, todo como antes).
 - **Salida** (`output.py`). Los dos SRT tienen los mismos bloques y tiempos
   (los de las frases en inglés); el texto bilingüe pone cada frase con sus
   tiempos y, debajo, en inglés y en español. UTF-8, con finales de línea LF.
@@ -1074,7 +1093,7 @@ nombra el archivo y la clave:
 | `input_dir` | Carpeta de los vídeos (`input/traductor`), relativa y dentro del proyecto |
 | `work_dir` | Carpeta de trabajo (`tmp/translator`), relativa y dentro del proyecto |
 | `source_language` | Idioma de los vídeos como lo nombra Whisper (`English`) |
-| `formats` | Formatos del menú, cada uno con su `display_name`; tienen que estar en `config/formats.json` con `orientation` |
+| `formats` | Formatos del menú, cada uno con su `display_name`, su `studio_profile` (`profile_id` del perfil de STUDIO) y su `subtitle_profile` (`family` y `profile_id`); tienen que estar en `config/formats.json` con `orientation` |
 | `phrases` | `end_marks` (`.` `?` `!`), `closing_marks` (comillas y paréntesis), `no_cut_words` («Mr.»…, sin distinguir mayúsculas) y `pause_seconds` (`0.8`) |
 | `long_phrases` | `max_seconds` (`8`), `min_part_seconds` (`2`; como mucho la mitad de `max_seconds`), `split_marks` (`,` `;` `:`) y `pause_seconds` (`0.3`) |
 | `translation` | `context_phrases` (`2`), `max_attempts` (`3`) y `length_check`: `min_ratio` (`0.6`), `max_ratio` (`2.5`) y `slack_characters` (`20`) |

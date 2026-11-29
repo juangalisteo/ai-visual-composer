@@ -4,10 +4,20 @@
     "source_language": "English",
     "formats": {
         "vertical": {
-            "display_name": "Vertical"
+            "display_name": "Vertical",
+            "studio_profile": "studio_vertical",
+            "subtitle_profile": {
+                "family": "estandar",
+                "profile_id": "subtitulo_studio_vertical_palabra_por_palabra"
+            }
         },
         "horizontal": {
-            "display_name": "Horizontal"
+            "display_name": "Horizontal",
+            "studio_profile": "studio_horizontal",
+            "subtitle_profile": {
+                "family": "estandar",
+                "profile_id": "subtitulo_studio_horizontal_linea_unica"
+            }
         }
     },
     "phrases": {

@@ -3,8 +3,9 @@
 ``Formato`` (by its menu name), the video with its size and duration, the
 phrases (and how many long ones were split) and words, the answers Ollama had to repeat, the voice
 and what the dubbing did (phrases sped up, pushed and seconds added), the
-output files, ``Estado final`` and the block of times (Whisper, Ollama, the
-voice, the dubbed audio and the total).
+subtitles (the name of the fixed profile, or «No»), the output files with
+the final video and its length, ``Estado final`` and the block of times
+(Whisper, Ollama, the voice, the dubbed audio, the render and the total).
 """
 
 from app.managers.pipeline_summary import PipelineSummary
@@ -28,7 +29,9 @@ def print_translator_summary(request, result, elapsed_seconds, settings=None):
         sum(1 for item in result.translated if item.attempts > 1),
     )
     timeline = result.dubbing.timeline
+    final_video = result.final_video
     summary.add_detail("Voz", result.voice_name)
+    summary.add_detail("Subtítulos", final_video.subtitle_profile_name or "No")
     summary.add_detail("Frases aceleradas", timeline.accelerated)
     summary.add_detail("Frases desplazadas", timeline.displaced)
     summary.add_detail(
@@ -38,11 +41,16 @@ def print_translator_summary(request, result, elapsed_seconds, settings=None):
     summary.add_detail("SRT español", result.paths.translated_subtitles)
     summary.add_detail("Texto bilingüe", result.paths.bilingual_text)
     summary.add_detail("Voz en español", result.paths.voice)
+    if final_video.painted_subtitle_path is not None:
+        summary.add_detail("SRT pintado", final_video.painted_subtitle_path)
+    summary.add_detail("Video final", final_video.video_path)
+    summary.add_detail("Duración final", f"{screen_decimal(final_video.duration, 2)} s")
     summary.add_detail("Estado final", "TRADUCTOR COMPLETADO")
     summary.add_stage("Transcripción (Whisper)", result.transcription_seconds)
     summary.add_stage("Traducción (Ollama)", result.translation_seconds)
     summary.add_stage("Voz en español", result.dubbing.voice_seconds)
     summary.add_stage("Audio doblado", result.dubbing.audio_seconds)
+    summary.add_stage("Render STUDIO", final_video.render_seconds)
     summary.set_total_time(elapsed_seconds)
     summary.print()
 

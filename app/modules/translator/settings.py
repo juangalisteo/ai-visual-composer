@@ -3,7 +3,11 @@
 - ``input_dir``: folder, relative to the project and inside it, with the MP4
   videos in English (``input/traductor``).
 - ``formats``: the formats TRADUCTOR offers, each with the ``display_name``
-  of its menu option. Each one must be a format of ``config/formats.json``
+  of its menu option, the ``studio_profile`` (``profile_id`` of the STUDIO
+  profile of that format: size, codec and output checks of the final video)
+  and the fixed ``subtitle_profile`` (``family`` and ``profile_id`` of a
+  STUDIO subtitle profile of that format), used when subtitles are asked
+  for; they are opaque ids, checked when the run starts (T2). Each one must be a format of ``config/formats.json``
   with an ``orientation``: the chosen video must have it (the video is never
   deformed). The menu follows the ``order`` of ``config/formats.json``.
 - ``work_dir``: folder, relative to the project and inside it, for the work
@@ -73,6 +77,15 @@ class TranslationRules:
     min_ratio: float
     max_ratio: float
     slack_characters: int
+
+
+@dataclass(frozen=True)
+class TranslatorOutputProfiles:
+    """The ids, as declared, of the STUDIO profiles of one format."""
+
+    studio_profile_id: str
+    subtitle_family: str
+    subtitle_profile_id: str
 
 
 @dataclass(frozen=True)
@@ -315,6 +328,17 @@ class TranslatorSettings:
                 f"Escriba, por ejemplo, {example}.",
             )
         return tuple(item.strip() for item in value)
+
+    def output_profiles(self, format_id) -> TranslatorOutputProfiles:
+        keys = ("formats", format_id)
+        return TranslatorOutputProfiles(
+            studio_profile_id=self._text((*keys, "studio_profile"), "studio_vertical"),
+            subtitle_family=self._text((*keys, "subtitle_profile", "family"), "estandar"),
+            subtitle_profile_id=self._text(
+                (*keys, "subtitle_profile", "profile_id"),
+                "subtitulo_studio_vertical_palabra_por_palabra",
+            ),
+        )
 
     def formats(self, format_catalog=None) -> tuple[TranslatorFormat, ...]:
         """The declared formats, in the order of ``config/formats.json``."""

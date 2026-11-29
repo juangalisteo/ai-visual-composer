@@ -43,3 +43,26 @@ class FakeDubber:
             voice_seconds=3.0,
             audio_seconds=1.5,
         )
+
+
+PROFILES = SimpleNamespace(profile=SimpleNamespace(fps=30), subtitle_profile=None)
+
+
+class FakeVideoMaker:
+    """Says where the final video would go, without FFmpeg."""
+
+    def __init__(self):
+        self.calls = []
+
+    def make(self, profiles, timeline, video_path, mix_path, output_path, work_dir):
+        from app.modules.translator.final_video import FinalVideoResult
+
+        self.calls.append((profiles, timeline, Path(video_path), Path(mix_path), Path(output_path)))
+        return FinalVideoResult(
+            video_path=Path(output_path),
+            duration=timeline.duration,
+            render_seconds=2.0,
+            subtitle_path=None,
+            painted_subtitle_path=None,
+            subtitle_profile_name=None,
+        )

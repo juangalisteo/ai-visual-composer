@@ -21,7 +21,7 @@ from app.providers.ollama_provider import OllamaProvider
 from app.providers.ollama_settings import ollama_call_settings
 from app.shared.operational_error import OperationalError, create_operational_error
 from app.shared.prompt_library import PromptLibrary
-from tests.translator_fakes import DUBBING_RULES, VOICE_CONFIG, FakeDubber
+from tests.translator_fakes import DUBBING_RULES, PROFILES, VOICE_CONFIG, FakeDubber, FakeVideoMaker
 
 
 PHRASE_RULES = PhraseRules((".", "?", "!"), ('"',), frozenset({"mr."}), 0.8)
@@ -438,11 +438,13 @@ def test_the_coordinator_reads_the_prompts_before_whisper_and_translates_every_p
         Translator(),
         dubber=FakeDubber(),
         voice_config=VOICE_CONFIG,
+        video_maker=FakeVideoMaker(),
+        profiles=PROFILES,
     ).run(
         route=SimpleNamespace(
             video=TranslatorVideo(tmp_path / "v.mp4", 1.0, 2, 4, 0), voice_config_id="test_voice"
         ),
-        project=SimpleNamespace(base_path=tmp_path / "out", project_name="p"),
+        project=SimpleNamespace(base_path=tmp_path / "out", project_name="p", video_path=lambda: tmp_path / "out" / "video" / "p.mp4"),
     )
     assert order == ["prepare", "whisper", ("translate", (Phrase(1, 0.0, 0.4, "Hi."),))]
     assert result.translated == (TranslatedPhrase(1, 0.0, 0.4, "Hi.", "Hola.", 1),)
