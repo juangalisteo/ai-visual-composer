@@ -6,12 +6,66 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ## [Unreleased]
 
+---
+
+## [3.0.0] - 2026-11-29
+
+### Resumen
+
+Para quien llega de la 2.0: el menú principal pasa de tres componentes a cinco.
+**STUDIO** termina material propio ya grabado y el **TRADUCTOR** dobla al
+español, en el propio equipo, vídeos ajenos en inglés. La voz deja Edge TTS por
+voces locales (Piper, y Chatterbox y Kokoro, más naturales). La generación con
+IA es más fiable: guiones de la duración pedida, escenas que acaban al final de
+una frase, clips de Wan más largos y todos los prompts en `prompts/`. La
+terminal está en español, cada ejecución deja su `registro.txt` y las cachés y
+los temporales se quedan dentro del proyecto. Licencia GPL-3.0 o posterior.
+
 ### Añadido
 
+- **TRADUCTOR**, nuevo componente del menú principal («5. Traductor»): para
+  entender y escuchar en español un vídeo ajeno que habla en inglés (solo
+  inglés → español, todo en el equipo). Menús: PROYECTO → FORMATO
+  («Vertical» o «Horizontal») → VIDEO (el `.mp4` de `input/traductor/`) →
+  «¿Quieres subtítulos?» → VOZ (el mismo menú que en GUION). Si el vídeo no es
+  del formato elegido (mirado con su giro) o no tiene audio, para con un aviso
+  claro: el vídeo nunca se deforma. Ver
+  [START.md §8](docs/START.md#8-traductor).
+- TRADUCTOR, transcripción y traducción: Whisper transcribe en inglés
+  (`source_language` de `config/translator.json`) y junta las palabras en
+  frases (en `.` `?` `!` y en las pausas largas); una frase de más de 8 s se
+  parte por la coma o la pausa más cercana a su mitad. Ollama (`qwen3:14b`, en
+  local y sin tiempo límite) traduce frase a frase, con las de alrededor como
+  contexto, respuesta JSON y temperatura 0,2; cada respuesta se comprueba (una
+  sola frase y de un largo razonable) y, si no vale, se pide otra vez esa
+  frase, hasta 3 intentos. Ajustes en `config/translator.json` y en la sección
+  `translator` de `config/ai.json`. Ver
+  [ARCHITECTURE.md §21](docs/ARCHITECTURE.md#21-traductor).
+- TRADUCTOR, doblaje y vídeo final: la voz elegida lee cada frase donde
+  empezaba en inglés; si no cabe en su hueco, se acelera sin cambiar el tono
+  (hasta 1,25 veces) y, si aun así no cabe, retrasa las siguientes: nunca se
+  pisan dos frases. El inglés queda de fondo, muy bajo (`background_volume`
+  0,08; 0 lo quita). El vídeo final sale con el render de VIDEO + AUDIO | SRT
+  de STUDIO (si la voz acaba después, el último fotograma se queda quieto) y,
+  si se piden, con subtítulos en español de un perfil fijo por formato
+  (vertical «Palabra única», horizontal «Línea única», familia estándar). En
+  `output/<proyecto>/`: `<proyecto>_en.srt`, `<proyecto>_es.srt`,
+  `<proyecto>_bilingue.txt`, `<proyecto>_voz_es.mp3`, `video/<proyecto>.mp4` y
+  sus SRT en `subtitles/`. Con Chatterbox el doblaje es lento (carga el modelo
+  en cada frase); Kokoro o Piper son mucho más rápidos.
+- Registro de cada ejecución en `output/<proyecto>/registro.txt`: todo lo que
+  sale en la terminal, con la hora, y las líneas técnicas que ya no salen en
+  pantalla (cómo se monta el vídeo con FFmpeg, transiciones, overlays, de dónde
+  salen los tiempos de los subtítulos y de las escenas, la salida de Whisper, la
+  carga de la voz). Si no se puede crear, la terminal lo avisa y la ejecución
+  sigue. Ver [START.md §9](docs/START.md#9-dónde-sale-el-resultado).
+- El resumen de EXPORTAR SRT → TRANSCRIBIR avisa de que el SRT sale con las
+  frases largas de Whisper y de que, para pintarlo, conviene pasarlo antes por
+  CONVERTIR.
 - Insignia con el estado de las pruebas automáticas.
-- STUDIO como cuarto componente del producto, con sus modos actuales: SOLO
-  VIDEO, SRT + VIDEO, INTRO / OUTRO, MONTAJE VÍDEOS, VIDEO + AUDIO | SRT y
-  EXPORTAR SRT ➜  VIDEO.
+- STUDIO como componente del producto, con sus modos actuales: SOLO VIDEO,
+  SRT + VIDEO, INTRO / OUTRO, MONTAJE VÍDEOS, VIDEO + AUDIO | SRT y
+  EXPORTAR SRT.
 - Perfiles de subtítulos declarados por componente (GUION, IMAGEN, VIDEO,
   STUDIO) y formato, agrupados en 5 familias con 8 modos de presentación
   (cue). Detalle completo en [SUBTITLES.md](docs/SUBTITLES.md).
@@ -77,8 +131,9 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   archivo o la clave, error CONFIG. Ver
   [VOICEOVER.md §2](docs/VOICEOVER.md#2-documento-de-voz).
 - Menú VOZ en este orden: «Chatterbox (natural, GPU)», «Piper Carlfm (rápida,
-  CPU)», «Piper Davefx (rápida, CPU)», «Kokoro Alex» y «Kokoro Dora». El orden lo declara cada documento de
-  voz (`menu_order`), no el nombre del archivo.
+  CPU)», «Piper Davefx (rápida, CPU)», «Kokoro Alex (rápida, GPU)» y «Kokoro
+  Dora (rápida, GPU)». El orden lo declara cada documento de voz
+  (`menu_order`), no el nombre del archivo.
 - Si la voz elegida falla, el error dice qué voz falló, qué pasó y que se puede
   elegir otra en el menú VOZ (antes: «No se pudo generar la voz.»). El
   programa sigue sin cambiar de voz por su cuenta.
@@ -166,6 +221,37 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   carpetas `input/` y `output/` de ComfyUI. Si un borrado falla, la terminal lo
   avisa y la ejecución sigue (antes, un fallo al limpiar la copia de la imagen
   paraba el clip). Ver [ARCHITECTURE.md §19](docs/ARCHITECTURE.md#19-perfiles-y-configuración).
+- La corrección de extensión del guion por tema dice «Esa extensión es el
+  presupuesto temporal…» en vez de hablar de un límite (cambia el texto que
+  llega a Ollama, en `prompts/templates/script.txt`).
+- Los resúmenes de STUDIO tienen el mismo bloque y orden en los seis modos: el
+  formato y el perfil de subtítulos por su nombre, las entradas, las
+  duraciones, los archivos, «Estado final: <modo> COMPLETADO» y siempre los
+  tiempos (antes, SRT + VIDEO decía «Estilo de subtítulos: ORIGINAL»).
+- El resumen de GUION sigue el orden real de las etapas y las nombra en español
+  (Guion, Voz, Audio, Subtítulos, Storyboard, Imágenes, Clips de vídeo, Vídeo
+  final); con clips de vídeo habla de escenas y de la duración de cada una.
+- La terminal muestra los pasos, el progreso, los avisos, los errores y el
+  resumen; las líneas técnicas van solo a `registro.txt`.
+- Los decimales que ve el usuario (terminal, resúmenes, avisos y errores)
+  llevan coma: «5,50 s». Los archivos (JSON, SRT, ASS, manifiestos), las líneas
+  técnicas del registro y los comandos de FFmpeg siguen con punto.
+- SRT + VIDEO y VIDEO + AUDIO | SRT guardan siempre
+  `subtitles/<proyecto>_pintado.srt`, el SRT que se pinta: tal cual, con las
+  mayúsculas del perfil si las pide (si el perfil no cambia el texto, es una
+  copia byte a byte). Sustituye al `<proyecto>_original.srt` de antes, que
+  solo salía con mayúsculas y era la copia en mayúsculas, no el original. Ver
+  [ARCHITECTURE.md §8](docs/ARCHITECTURE.md#cómo-se-tratan-los-subtítulos-en-studio).
+- VIDEO + AUDIO | SRT dice «RENDERIZANDO STUDIO...» mientras trabaja, como los
+  demás modos de STUDIO.
+- El modo de STUDIO que solo saca un SRT se llama «EXPORTAR SRT» en el menú y
+  en el resumen (antes llevaba «➜ VIDEO», aunque no hace ningún vídeo).
+- Whisper guarda las cachés de Triton y de CUDA dentro del proyecto
+  (`triton_cache_dir` y `cuda_cache_dir` de `config/whisper.json`:
+  `models/whisper/_cache/triton` y `models/whisper/_cache/cuda`), y no en
+  `~/.triton/cache` ni en `%APPDATA%\NVIDIA\ComputeCache`. Si falta una de las
+  dos claves, error CONFIG. Ver
+  [INSTALL.md §12](docs/INSTALL.md#12-entorno-de-referencia-validado-en-windows-triton).
 
 ### Corregido
 
@@ -214,6 +300,9 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   subtítulos ni música y el vídeo ya tiene el formato de salida del perfil, se
   copia sin volver a codificarlo (más rápido y sin otra pérdida de calidad). Ver
   [ARCHITECTURE.md §8](docs/ARCHITECTURE.md#8-studio).
+- El manifiesto de clips (`video_clips_manifest.json`) ya no apunta como si
+  existieran a los `.mkv` que se borran tras el vídeo final: cada clip lleva
+  `"kept": true` y, al borrarlo, pasa a `"kept": false`.
 
 ### Retirado
 
@@ -224,8 +313,9 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   voz y overlays) y el modo «Solo guion».
 - `validation/` y `AGENT_AI/` dejan de versionarse en Git (la evidencia de
   validación y la información privada de los asistentes siguen en el disco).
-- TRADUCTOR deja de anunciarse en el README como componente del producto
-  (sus archivos nunca llegaron a versionarse).
+- El traductor antiguo, que el README anunciaba como componente del producto
+  y cuyos archivos nunca llegaron a versionarse. El TRADUCTOR de esta versión
+  es nuevo (ver «Añadido»).
 - La clave `provider` de `config/ai.json`: nadie la leía (el único proveedor es
   Ollama).
 - El zoom y el paneo (`video_style.motion`) de los perfiles de vídeo
@@ -652,9 +742,11 @@ Initial stabilization of the modular FFmpeg video composition engine.
 V.1
    ↓
 V2.0
+   ↓
+3.0.0
 ```
 
-`V2.0` represents the current stable architecture of AI Visual Composer.
+`3.0.0` es la versión estable actual de AI Visual Composer.
 
 ---
 

@@ -4,7 +4,8 @@
 
 AI Visual Composer genera hoy proyectos audiovisuales completos a partir de un
 guion, un tema o una descripción visual, y también termina material propio ya
-grabado. El menú principal ofrece cuatro componentes:
+grabado o dobla al español vídeos en inglés (versión `3.0.0`). El menú
+principal ofrece cinco componentes:
 
 - **GUION, IMAGEN y VIDEO** comparten la ruta estándar: a partir de un texto o
   de un tema, generan voz, subtítulos, storyboard, imágenes o clips de vídeo
@@ -15,6 +16,9 @@ grabado. El menú principal ofrece cuatro componentes:
 - **STUDIO** termina material que el usuario ya tiene grabado (vídeo, audio o
   SRT): transcribe, pinta subtítulos, cambia el audio, añade intro/outro,
   monta varios vídeos o exporta un SRT.
+- **TRADUCTOR** dobla al español un vídeo ajeno que habla en inglés: lo
+  transcribe, traduce cada frase con IA en local y la lee con la voz elegida
+  en su sitio, con subtítulos en español si se piden.
 
 Cómo se usa cada ruta está en [START.md](START.md); cómo están construidas por
 dentro, en [ARCHITECTURE.md](ARCHITECTURE.md); la referencia de subtítulos
@@ -22,17 +26,17 @@ dentro, en [ARCHITECTURE.md](ARCHITECTURE.md); la referencia de subtítulos
 
 ## 2. Próximas etapas
 
-En este orden:
+En este orden (las cuatro primeras ya están hechas y llegaron con la `3.0.0`):
 
-1. **Herramientas de calidad.** Formato de código automático y tests que se
+1. ✅ **Herramientas de calidad.** Formato de código automático y tests que se
    ejecuten solos en cada cambio.
-2. **Flujo profesional en GitHub.** Trabajar con ramas y Pull Request por
+2. ✅ **Flujo profesional en GitHub.** Trabajar con ramas y Pull Request por
    cambio, en lugar de subir directamente.
-3. **Optimizar la generación con IA.** Mejorar los prompts, la calidad de las
+3. ✅ **Optimizar la generación con IA.** Mejorar los prompts, la calidad de las
    imágenes y los clips generados, el ritmo con el que habla la voz, y añadir
    un segundo motor de voz más natural.
-4. **Traductor de guiones.** Traducir un guion y generar el proyecto en otro
-   idioma. Con esta función llega la versión `3.0.0`.
+4. ✅ **Traductor.** Doblar al español un vídeo ajeno en inglés, con
+   subtítulos opcionales. Con esta función llega la versión `3.0.0`.
 5. **Clonación de voz.** El usuario aporta un audio de su propia voz (o de
    alguien que le haya dado permiso) y el sistema genera el guion leído con
    ella; solo se admiten voces propias o autorizadas por su dueño. Llega con

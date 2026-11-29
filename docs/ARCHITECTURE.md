@@ -31,12 +31,13 @@ Otros documentos:
 - **El menú construye una petición completa antes de ejecutar.** Todo lo que el
   usuario elige viaja en una petición tipada (`ApplicationExecutionRequest`),
   no en variables de entorno ni en diccionarios sueltos.
-- **Un coordinador por ruta.** La ruta estándar (GUION, IMAGEN, VIDEO), STUDIO y
-  DISEÑO tienen cada uno su coordinador; el despachador solo elige cuál.
+- **Un coordinador por ruta.** La ruta estándar (GUION, IMAGEN, VIDEO), STUDIO,
+  DISEÑO y TRADUCTOR tienen cada uno su coordinador; el despachador solo elige
+  cuál.
 - **Una sola frontera de errores.** Los errores se presentan en `main.py`, que
   decide el texto que ve el usuario y el código de salida.
-- **Ejecución local.** Ollama, ComfyUI (Flux y Wan), Piper, Whisper y FFmpeg se
-  ejecutan en el propio equipo; sus modelos no forman parte del repositorio.
+- **Ejecución local.** Ollama, ComfyUI (Flux y Wan), las voces (Piper,
+  Chatterbox y Kokoro), Whisper y FFmpeg se ejecutan en el propio equipo; sus modelos no forman parte del repositorio.
   Las llamadas a Ollama y a Wan no tienen tiempo límite, a propósito
   ([AGENTS.md](../AGENTS.md) §8).
 
@@ -62,14 +63,15 @@ AI VISUAL COMPOSER
 | **IMAGEN** | Un tema o una idea (`input/tema.txt`); la IA escribe el guion | Un vídeo hecho con imágenes generadas |
 | **VIDEO** | Un tema o una idea (`input/tema.txt`); la IA escribe el guion | Un vídeo hecho con clips generados a partir de esas imágenes (imagen a vídeo, I2V) |
 | **STUDIO** | Material propio ya grabado (vídeo, audio, SRT) en `input/studio/` | El vídeo terminado (subtítulos, audio nuevo, montaje, intro/outro) o un SRT |
-| **TRADUCTOR** | Un vídeo ajeno en inglés (`input/traductor/`) | Lo que se dice, frase a frase, en inglés y en español: dos SRT y un texto bilingüe |
+| **TRADUCTOR** | Un vídeo ajeno en inglés (`input/traductor/`) | El vídeo doblado al español (con subtítulos si se piden), la voz en español sola y lo que se dice, frase a frase, en inglés y en español: dos SRT y un texto bilingüe |
 
 GUION, IMAGEN y VIDEO comparten la **ruta estándar** ([apartado 5](#5-ruta-estándar-guion-imagen-y-video)).
 Dentro de GUION, el destino «Diseño» abre **DISEÑO**
 ([apartado 7](#7-diseño)), que no es otro componente. STUDIO tiene su
 propia ruta ([apartado 8](#8-studio)) y no usa la IA generativa. TRADUCTOR
-también tiene la suya ([apartado 21](#21-traductor)): Whisper y Ollama, sin
-perfiles.
+también tiene la suya ([apartado 21](#21-traductor)): Whisper, Ollama y la voz
+elegida; su petición no lleva perfil (los de STUDIO del vídeo final son fijos
+por formato).
 
 **DISEÑO no es la familia `design`.** La palabra aparece en dos sitios que no
 tienen relación:
@@ -204,7 +206,7 @@ y se detiene en la última que pide el modo elegido ([apartado 6](#6-modos-de-ej
 | Etapa | Qué hace | Herramienta |
 |---|---|---|
 | Guion | GUION lee `input/guion.txt` tal cual; IMAGEN y VIDEO escriben un guion a partir de `input/tema.txt` | Ollama (solo IMAGEN y VIDEO) |
-| Voz y audio | Locución y mezcla con la música elegida | Piper ([VOICEOVER.md](VOICEOVER.md)) y FFmpeg |
+| Voz y audio | Locución y mezcla con la música elegida | La voz del menú VOZ: Piper, Chatterbox o Kokoro ([VOICEOVER.md](VOICEOVER.md)), y FFmpeg |
 | Subtítulos | Transcribe la locución y ajusta el SRT al texto del guion y al perfil de subtítulos | Whisper ([SUBTITLES.md](SUBTITLES.md)) |
 | Storyboard | Divide el guion en escenas visuales que terminan al final de una frase, con la duración `scene_seconds` del formato | Ollama |
 | Imágenes | Una imagen por escena | ComfyUI + Flux |
@@ -389,7 +391,7 @@ se para y lo avisa. Ningún menú vacía `output/` entero.
 | `images/images_manifest.json` e `images/` | Imágenes generadas y su manifiesto (con su carpeta `evidence/`) |
 | `video_clips/video_clips_manifest.json` | Clips I2V (VIDEO y Diseño → Video) |
 | `video/<proyecto>.mp4` | Vídeo final |
-| `<proyecto>_en.srt`, `<proyecto>_es.srt`, `<proyecto>_bilingue.txt` | TRADUCTOR: las frases en inglés, su traducción con los mismos tiempos y las dos juntas ([apartado 21](#21-traductor)) |
+| `<proyecto>_en.srt`, `<proyecto>_es.srt`, `<proyecto>_bilingue.txt`, `<proyecto>_voz_es.mp3` | TRADUCTOR: las frases en inglés, su traducción con los mismos tiempos, las dos juntas y la voz en español sola; su vídeo doblado va a `video/` y sus SRT a `subtitles/` ([apartado 21](#21-traductor)) |
 
 La ruta estándar crea siempre las seis carpetas (`scripts/`, `audio/`,
 `subtitles/`, `storyboard/`, `images/` y `video/`); cada etapa llena la suya.
@@ -975,6 +977,7 @@ Todos se ejecutan en el propio equipo. Su instalación y sus modelos están en
 | **ComfyUI + Flux** | Imágenes | HTTP local (`http://127.0.0.1:8188`) con el workflow de Flux |
 | **ComfyUI + Wan** | Clips I2V | El mismo servidor, con el workflow de Wan. Sin tiempo límite |
 | **Piper** | Voz | Librería de Python, en el mismo proceso, con el modelo ONNX de cada voz |
+| **Chatterbox** y **Kokoro** | Voz | Proceso aparte, con el Python de su entorno en `models/tts/` ([apartado 13](#13-voz-y-música)) |
 | **Whisper** (OpenAI) | Transcripción y tiempos por palabra | Proceso aparte (`python -m whisper`); el modelo, el dispositivo y el idioma están en `config/whisper.json` ([apartado 19](#19-perfiles-y-configuración)) |
 | **NudeNet** | Control de desnudos en las imágenes | Librería de Python, con su modelo ONNX |
 | **FFmpeg** | Mezcla de audio, vídeo final, render de STUDIO, intro/outro y extracción de audio para Whisper | Proceso aparte (`ffmpeg`, `ffprobe`) |
@@ -1156,10 +1159,9 @@ repetirlo.
 
 ## 24. Estado de versión
 
-- **Última versión cerrada:** `v2.0.0` (tag de Git).
-- **En desarrollo:** la V3, abierta hasta la validación final del propietario.
-  Sus cambios se anotan en el bloque [Unreleased] de
-  [CHANGELOG.md](../CHANGELOG.md) y se publicará como `v3.0.0`.
+- **Última versión cerrada:** `v3.0.0` (tag de Git; la anterior, `v2.0.0`).
+  Sus cambios están en [CHANGELOG.md](../CHANGELOG.md).
+- **Lo que venga después** se anota en el bloque [Unreleased] del CHANGELOG.
 
 ---
 
@@ -1179,6 +1181,7 @@ AI VISUAL COMPOSER
 │
 └── TRADUCTOR                   vídeo ajeno en inglés (TranslatorExecutionCoordinator)
       Whisper en inglés → frases → Ollama frase a frase → SRT en inglés y en español
+      → voz en español frase a frase → vídeo doblado (render de STUDIO)
 
 menús → ApplicationExecutionRequest → run_application() → coordinador
 formatos: vertical (9:16) y horizontal (16:9), declarados en config/formats.json

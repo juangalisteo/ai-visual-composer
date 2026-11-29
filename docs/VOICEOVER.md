@@ -29,7 +29,8 @@ Otros documentos:
 - El menú VOZ lista los documentos de `config/voice_configs/` por el
   `menu_order` que declara cada uno (Chatterbox 1, Carlfm 2, Davefx 3, Alex 4,
   Dora 5) y
-  muestra su `display_name`. Es el mismo menú en GUION, IMAGEN y VIDEO:
+  muestra su `display_name`. Es el mismo menú en GUION, IMAGEN, VIDEO y
+  TRADUCTOR:
 
   ```text
   VOZ

@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/banner.es.svg" alt="AI Visual Composer · Del guion al vídeo, con inteligencia artificial" width="100%"></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-2.0.0-2563EB?style=flat-square&labelColor=131C2E" alt="Versión 2.0.0">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-3.0.0-2563EB?style=flat-square&labelColor=131C2E" alt="Versión 3.0.0">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-2563EB?style=flat-square&labelColor=131C2E" alt="Windows 10 y 11">
   <img src="https://img.shields.io/badge/Python-3.13-2563EB?style=flat-square&labelColor=131C2E" alt="Python 3.13">
   <img src="https://img.shields.io/badge/licencia-GPL--3.0-2563EB?style=flat-square&labelColor=131C2E" alt="Licencia GPL-3.0">
@@ -33,7 +33,7 @@
 
 ## Qué hace
 
-A partir de un guion, un tema o una descripción visual, AI Visual Composer genera voz, subtítulos, imágenes o clips de vídeo y compone el vídeo final; también termina material propio ya grabado.
+A partir de un guion, un tema o una descripción visual, AI Visual Composer genera voz, subtítulos, imágenes o clips de vídeo y compone el vídeo final; también termina material propio ya grabado y dobla al español vídeos en inglés.
 
 | Componente | Qué hace |
 |---|---|
@@ -42,6 +42,7 @@ A partir de un guion, un tema o una descripción visual, AI Visual Composer gene
 | **VIDEO** | Igual que IMAGEN, pero convierte cada imagen en un clip (imagen a vídeo) antes de componer el vídeo final. |
 | **DISEÑO** | Dentro de GUION, genera una sola imagen o un solo clip a partir de una descripción visual directa, sin voz ni subtítulos. |
 | **STUDIO** | Termina material propio ya grabado (vídeo, audio o SRT): transcribe, pinta subtítulos, cambia el audio, añade intro/outro, monta varios vídeos o exporta un SRT. |
+| **TRADUCTOR** | Dobla al español un vídeo ajeno que habla en inglés: lo transcribe, traduce cada frase con IA en local y la lee con la voz elegida en su sitio, con subtítulos en español si los pides. Ver [START.md §8](docs/START.md#8-traductor). |
 
 ## Formatos
 
@@ -77,7 +78,7 @@ AI_VISUAL_COMPOSER
 ├── certification/    Comprobaciones de certificación real de imagen y vídeo
 ├── config/           Formatos, perfiles operacionales y de subtítulos, workflows de ComfyUI
 ├── docs/             Toda la documentación del proyecto
-├── input/            Guion, tema y material de STUDIO que aporta el usuario
+├── input/            Guion, tema y material de STUDIO y del TRADUCTOR que aporta el usuario
 ├── prompts/          Textos de los prompts de guion, storyboard, imagen y vídeo
 ├── tests/            Pruebas automáticas (pytest)
 ├── tools/            Utilidades de desarrollo
@@ -93,7 +94,7 @@ Las reglas para los agentes de IA que colaboran en el desarrollo están en [AGEN
 |---|---|
 | **Python** | Lenguaje de la aplicación |
 | **FFmpeg / FFprobe** | Procesado, inspección y composición final de audio y vídeo |
-| **Ollama** | Modelo de lenguaje local: guion, storyboard y dirección cinematográfica |
+| **Ollama** | Modelo de lenguaje local: guion, storyboard, dirección cinematográfica y traducción |
 | **ComfyUI** (Flux + Wan) | Generación de imágenes y de clips imagen a vídeo (I2V) |
 | **Piper** | Síntesis de voz local |
 | **Chatterbox Multilingual** (Resemble AI) | Voz local más natural, en la GPU. Licencia MIT; proyecto retirado (sin mantenimiento desde agosto de 2026); cada audio lleva una marca de agua inaudible (Perth). Ver [VOICEOVER.md §9](docs/VOICEOVER.md#9-licencias-de-las-voces) |
@@ -126,7 +127,7 @@ Letras del logo: Inter (Rasmus Andersson), licencia SIL OFL.
 
 ## Próximamente
 
-Herramientas de calidad, flujo de trabajo en GitHub, mejoras en la generación con IA, un traductor de guiones y, más adelante, clonación de voz. Detalle y orden completo en **[ROADMAP.md](docs/ROADMAP.md)**.
+Clonación de voz y ajuste visual de los subtítulos. Detalle y orden completo en **[ROADMAP.md](docs/ROADMAP.md)**.
 
 ## Uso responsable
 
