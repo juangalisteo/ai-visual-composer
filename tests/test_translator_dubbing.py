@@ -49,6 +49,11 @@ def test_a_phrase_longer_than_its_gap_is_sped_up_just_enough():
     assert speeds[1] == 1.0
 
 
+def test_a_sped_up_phrase_leaves_the_next_one_its_whole_gap():
+    # The first one, sped up 1.1 times, ends at 2.0: the second has 2.0-3.0.
+    assert plan_speeds([0.0, 2.0, 3.0], [2.2, 1.0, 1.0], 5.0, 1.25) == pytest.approx((1.1, 1.0, 1.0))
+
+
 def test_the_speed_never_goes_over_the_maximum():
     assert plan_speeds([0.0, 1.0], [3.0, 1.0], 5.0, 1.25)[0] == 1.25
 

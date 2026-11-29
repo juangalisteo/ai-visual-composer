@@ -54,6 +54,38 @@ def test_the_real_formats_use_the_studio_profiles_and_the_fixed_subtitles():
     assert horizontal.subtitle_profile.cue_policy["mode"] == "single_line"
 
 
+def test_the_subtitle_family_comes_from_the_settings(tmp_path):
+    entry = {
+        **GOOD_ENTRY,
+        "subtitle_profile": {"family": "design", "profile_id": "modo_conciencia_palabra_unica"},
+    }
+    profiles = resolve_profiles(_settings(tmp_path, entry), "vertical", True)
+    assert profiles.subtitle_profile.key.family == "design"
+
+
+def test_the_render_paints_the_srt_of_the_profile_not_the_phrases(tmp_path):
+    rendered = []
+
+    class Service:
+        def render(self, plan, output_path, profile, subtitle_profile=None):
+            rendered.append((plan, subtitle_profile))
+            return output_path, 3.0, ("ffmpeg",)
+
+    profiles = resolve_profiles(REAL, "vertical", True)
+    output = tmp_path / "output" / "p" / "video" / "p.mp4"
+    work = tmp_path / "work"
+    work.mkdir()
+    result = FinalVideoMaker(service=Service()).make(
+        profiles, TIMELINE, tmp_path / "v.mp4", tmp_path / "mix.wav", output, work
+    )
+    plan, subtitle_profile = rendered[0]
+    assert plan.subtitle_path == result.painted_subtitle_path
+    assert plan.subtitle_path.name == "p_word_by_word.srt"
+    assert plan.freeze_last_frame is True
+    assert plan.audio_path == tmp_path / "mix.wav"
+    assert subtitle_profile is profiles.subtitle_profile
+
+
 def test_without_subtitles_no_subtitle_profile_is_loaded():
     calls = []
     resolver = SimpleNamespace(load=lambda key: calls.append(key))

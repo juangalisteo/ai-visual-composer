@@ -192,3 +192,36 @@ def test_each_missing_long_phrase_rule_is_a_config_error(tmp_path, missing):
 
 def test_half_the_maximum_is_still_a_valid_minimum(tmp_path):
     assert _settings(tmp_path, _document(min_part_seconds=4)).long_phrase_rules().min_part_seconds == 4.0
+
+
+def test_a_pause_of_exactly_the_minimum_is_a_place_to_cut():
+    rules = LongPhraseRules(max_seconds=8.0, min_part_seconds=2.0, split_marks=(";",), pause_seconds=0.25)
+    first = _even_words([f"a{n}" for n in range(1, 11)])  # ends at 4.9 s
+    second = tuple(
+        WordTiming(word.text.replace("a", "b"), word.start + 5.15, word.end + 5.15) for word in first
+    )  # starts at 5.15 s: a gap of exactly 0.25 s
+    assert second[0].start - first[-1].end == 0.25
+    assert len(build_split_phrases(first + second, RULES, rules).phrases) == 2
+
+
+def test_a_cut_that_leaves_the_second_part_too_short_is_not_used():
+    # The only comma is after word 19: the second part would last 0.4 s.
+    texts = [f"w{n}" for n in range(1, 21)]
+    texts[18] += ","
+    build = build_split_phrases(_even_words(texts), RULES, LONG)
+    assert len(build.phrases) == 1 and build.split_count == 0
+
+
+def test_of_two_allowed_cuts_the_one_nearest_to_the_middle_wins():
+    # 20 words, middle 4.95 s: commas after word 9 (cut 4.45 s) and word 13 (cut 6.45 s).
+    texts = [f"w{n}" for n in range(1, 21)]
+    texts[8] += ","
+    texts[12] += ","
+    build = build_split_phrases(_even_words(texts), RULES, LONG)
+    assert _texts(build) == [" ".join(texts[:9]), " ".join(texts[9:])]
+    # And the other way round: the nearest is now the later one.
+    texts = [f"w{n}" for n in range(1, 21)]
+    texts[6] += ","  # cut 3.45 s
+    texts[10] += ","  # cut 5.45 s
+    build = build_split_phrases(_even_words(texts), RULES, LONG)
+    assert _texts(build) == [" ".join(texts[:11]), " ".join(texts[11:])]
