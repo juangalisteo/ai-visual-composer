@@ -1004,6 +1004,8 @@ palabras con tiempo
 frases → <proyecto>_en.srt
    ↓  PhraseTranslator          Ollama, una llamada por frase, con contexto
 traducciones comprobadas 1 a 1 → <proyecto>_es.srt y <proyecto>_bilingue.txt
+   ↓  Dubber                    VoiceBuilder frase a frase (la voz del menú), atempo, colocación y mezcla
+voz en su sitio → <proyecto>_voz_es.mp3; mezcla sobre el inglés bajo (trabajo)
    ↓
 resumen (print_translator_summary)
 ```
@@ -1044,6 +1046,20 @@ resumen (print_translator_summary)
   diciendo por qué (`phrase_retry.txt`), hasta `max_attempts` respuestas; si
   no sale, error claro (el SRT en inglés ya está escrito). Ninguna frase se
   pierde, se junta o se corre en silencio. Sin tiempo límite.
+- **Doblaje** (`dubbing.py`, T2). Cada frase en español se lee con la voz
+  elegida (`VoiceBuilder.build(..., announce=False)`: los mismos backends que
+  GUION, con su recorte de bordes; si la voz falla, error claro y nunca cambia
+  de voz) y se pasa a WAV mono de `sample_rate_hz`. Empieza donde empezaba su
+  frase en inglés o, si la anterior no ha acabado, justo detrás. Su hueco dura
+  hasta que empieza la siguiente frase en inglés (o acaba el vídeo); si no
+  cabe, se acelera sin cambiar el tono (`atempo` de FFmpeg) hasta `max_speed`
+  (`1.25`) y, si aun así no cabe, empuja a las siguientes: nunca se pisan dos
+  frases ni se corta una palabra. La pista de voz se escribe muestra a muestra
+  y se guarda sola (`<proyecto>_voz_es.mp3`); el audio original queda debajo
+  a `background_volume` (`0.08`; `0` lo quita). Si la voz acaba después que el
+  vídeo, el vídeo dura más. El resumen cuenta las frases aceleradas, las
+  desplazadas y los segundos añadidos; cada frase (inicio en inglés, duración,
+  velocidad, sitio) queda en `registro.txt`.
 - **Salida** (`output.py`). Los dos SRT tienen los mismos bloques y tiempos
   (los de las frases en inglés); el texto bilingüe pone cada frase con sus
   tiempos y, debajo, en inglés y en español. UTF-8, con finales de línea LF.
@@ -1062,7 +1078,8 @@ nombra el archivo y la clave:
 | `phrases` | `end_marks` (`.` `?` `!`), `closing_marks` (comillas y paréntesis), `no_cut_words` («Mr.»…, sin distinguir mayúsculas) y `pause_seconds` (`0.8`) |
 | `long_phrases` | `max_seconds` (`8`), `min_part_seconds` (`2`; como mucho la mitad de `max_seconds`), `split_marks` (`,` `;` `:`) y `pause_seconds` (`0.3`) |
 | `translation` | `context_phrases` (`2`), `max_attempts` (`3`) y `length_check`: `min_ratio` (`0.6`), `max_ratio` (`2.5`) y `slack_characters` (`20`) |
-| `output` | Final del nombre de cada archivo (`_en.srt`, `_es.srt`, `_bilingue.txt`) y nombres de los idiomas en el texto bilingüe («Inglés», «Español») |
+| `dubbing` | `max_speed` (`1.25`; más de 1 y como mucho 2), `background_volume` (`0.08`; de 0 a 1, `0` quita el inglés) y `sample_rate_hz` (`48000`, del audio de trabajo) |
+| `output` | Final del nombre de cada archivo (`_en.srt`, `_es.srt`, `_bilingue.txt`, `_voz_es.mp3`) y nombres de los idiomas en el texto bilingüe («Inglés», «Español») |
 
 El modelo de Ollama está en la sección `translator` de `config/ai.json`
 ([apartado 19](#19-perfiles-y-configuración)).

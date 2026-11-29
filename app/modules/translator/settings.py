@@ -32,9 +32,14 @@
   ``slack_characters`` (the same margin lets a short phrase shrink), is not
   taken as the translation of that one phrase. With ``0.6`` and ``20`` an
   answer that keeps only a third of a long phrase is asked again (T2).
+- ``dubbing``: how the Spanish voice is put in place (``dubbing.py``, T2):
+  ``max_speed`` (a phrase longer than its gap is sped up at most this much,
+  more than 1 and at most 2; ``1.25``), ``background_volume`` (the volume of
+  the original audio under the voice, from 0 to 1; 0 removes it) and
+  ``sample_rate_hz`` (of the work audio).
 - ``output``: the end of the name of each file in ``output/<proyecto>/``
-  (``source_subtitles_suffix``, ``translated_subtitles_suffix`` and
-  ``bilingual_text_suffix``, after the project name) and the labels of the
+  (``source_subtitles_suffix``, ``translated_subtitles_suffix``,
+  ``bilingual_text_suffix`` and ``voice_suffix``, after the project name) and the labels of the
   two languages in the bilingual text (``app/modules/translator/output.py``).
 
 Every key is required: the code never invents a value. A missing or invalid
@@ -45,6 +50,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.modules.translator.output import TranslatorOutputNames
+from app.modules.translator.dubbing import DubbingRules
 from app.modules.translator.phrases import LongPhraseRules, PhraseRules
 from app.shared.format_catalog import FORMAT_ORIENTATIONS, FormatCatalog
 from app.shared.settings_file import (
@@ -183,6 +189,32 @@ class TranslatorSettings:
             pause_seconds=self._positive(("long_phrases", "pause_seconds"), "0.3"),
         )
 
+    def dubbing_rules(self) -> DubbingRules:
+        speed_keys = ("dubbing", "max_speed")
+        max_speed = self._number(speed_keys, "1.25")
+        if not 1 < max_speed <= 2:
+            raise self._error(
+                speed_keys,
+                f"debe ser un número mayor que 1 y como mucho 2; se recibió {max_speed!r}.",
+                "Escriba cuánto se puede acelerar una frase, por ejemplo 1.25.",
+            )
+        volume_keys = ("dubbing", "background_volume")
+        volume = self._number(volume_keys, "0.08")
+        if volume > 1:
+            raise self._error(
+                volume_keys,
+                f"debe ser un número de 0 a 1; se recibió {volume!r}.",
+                "Escriba el volumen del audio original bajo la voz, por ejemplo "
+                "0.08 (0 lo quita).",
+            )
+        return DubbingRules(
+            max_speed=max_speed,
+            background_volume=volume,
+            sample_rate_hz=self._integer(
+                ("dubbing", "sample_rate_hz"), "48000", minimum=8000
+            ),
+        )
+
     def translation_rules(self) -> TranslationRules:
         min_ratio = self._number(("translation", "length_check", "min_ratio"), "0.6")
         max_ratio = self._number(("translation", "length_check", "max_ratio"), "2.5")
@@ -208,6 +240,7 @@ class TranslatorSettings:
             ("source_subtitles_suffix", "_en.srt"),
             ("translated_subtitles_suffix", "_es.srt"),
             ("bilingual_text_suffix", "_bilingue.txt"),
+            ("voice_suffix", "_voz_es.mp3"),
         ):
             value = self._text(("output", key), example)
             if "/" in value or "\\" in value or value in suffixes.values():

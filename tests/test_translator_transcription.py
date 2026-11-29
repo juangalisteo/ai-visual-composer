@@ -15,6 +15,7 @@ from app.modules.translator.settings import TranslatorSettings
 from app.modules.translator.transcription import TranslatorTranscriber
 from app.modules.translator.video_input import TranslatorVideo
 from app.shared.operational_error import OperationalError, create_operational_error
+from tests.translator_fakes import VOICE_CONFIG, FakeDubber
 
 
 RULES = PhraseRules(
@@ -239,10 +240,13 @@ def test_the_coordinator_turns_the_transcription_into_phrases(tmp_path, monkeypa
     document["long_phrases"] = {
         "max_seconds": 8, "min_part_seconds": 2, "split_marks": [","], "pause_seconds": 0.3
     }
+    document["dubbing"] = {"max_speed": 1.25, "background_volume": 0.08, "sample_rate_hz": 16000}
+    document["work_dir"] = "tmp/work"
     document["output"] = {
         "source_subtitles_suffix": "_en.srt",
         "translated_subtitles_suffix": "_es.srt",
         "bilingual_text_suffix": "_b.txt",
+        "voice_suffix": "_v.mp3",
         "source_label": "EN",
         "translated_label": "ES",
     }
@@ -254,9 +258,9 @@ def test_the_coordinator_turns_the_transcription_into_phrases(tmp_path, monkeypa
     project = SimpleNamespace(
         base_path=tmp_path / "output" / "test_project", project_name="test_project"
     )
-    result = TranslatorExecutionCoordinator(settings, transcriber, translator).run(
-        route=SimpleNamespace(video=video), project=project
-    )
+    result = TranslatorExecutionCoordinator(
+        settings, transcriber, translator, dubber=FakeDubber(), voice_config=VOICE_CONFIG
+    ).run(route=SimpleNamespace(video=video, voice_config_id="test_voice"), project=project)
     assert result.video == video
     assert result.word_count == 2
     assert result.phrases == (Phrase(1, 0.0, 0.5, "Hello."), Phrase(2, 0.6, 0.9, "Bye"))

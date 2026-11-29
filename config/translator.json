@@ -31,10 +31,16 @@
             "slack_characters": 20
         }
     },
+    "dubbing": {
+        "max_speed": 1.25,
+        "background_volume": 0.08,
+        "sample_rate_hz": 48000
+    },
     "output": {
         "source_subtitles_suffix": "_en.srt",
         "translated_subtitles_suffix": "_es.srt",
         "bilingual_text_suffix": "_bilingue.txt",
+        "voice_suffix": "_voz_es.mp3",
         "source_label": "Inglés",
         "translated_label": "Español"
     }

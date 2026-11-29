@@ -1,3 +1,5 @@
+import contextlib
+import io
 import inspect
 import json
 import tempfile
@@ -95,8 +97,12 @@ class VoiceBuilderTtsBoundaryTest(unittest.TestCase):
 
     def test_public_signature_and_returned_path_remain_stable(self):
         signature = inspect.signature(VoiceBuilder.build)
-        self.assertEqual(("self", "text", "output_path"), tuple(signature.parameters))
+        self.assertEqual(
+            ("self", "text", "output_path", "announce"), tuple(signature.parameters)
+        )
         self.assertIsNone(signature.parameters["output_path"].default)
+        # T2: the TRADUCTOR reads phrase by phrase without the lines of each call.
+        self.assertIs(True, signature.parameters["announce"].default)
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -111,6 +117,17 @@ class VoiceBuilderTtsBoundaryTest(unittest.TestCase):
             self.assertEqual(output_path, result)
             self.assertEqual(b"neutral staged audio", output_path.read_bytes())
             self.assertEqual("Texto de prueba", backend.requests[0].text)
+
+    def test_announce_false_leaves_the_start_and_end_lines_to_the_caller(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            builder = _builder(_voice_configuration(), _Backend(), root / "workspaces")
+            for announce, expected in ((True, True), (False, False)):
+                screen = io.StringIO()
+                with contextlib.redirect_stdout(screen):
+                    builder.build("Hola", output_path=root / f"v_{announce}.wav", announce=announce)
+                self.assertEqual(expected, "GENERANDO VOCES" in screen.getvalue())
+                self.assertEqual(expected, "Finalizado" in screen.getvalue())
 
     def test_staged_audio_not_at_44100_hz_is_published_as_44100_hz_mp3(self):
         cases = {

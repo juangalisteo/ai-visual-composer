@@ -21,6 +21,7 @@ from app.providers.ollama_provider import OllamaProvider
 from app.providers.ollama_settings import ollama_call_settings
 from app.shared.operational_error import OperationalError, create_operational_error
 from app.shared.prompt_library import PromptLibrary
+from tests.translator_fakes import DUBBING_RULES, VOICE_CONFIG, FakeDubber
 
 
 PHRASE_RULES = PhraseRules((".", "?", "!"), ('"',), frozenset({"mr."}), 0.8)
@@ -411,8 +412,10 @@ def test_the_coordinator_reads_the_prompts_before_whisper_and_translates_every_p
     settings = SimpleNamespace(
         phrase_rules=lambda: PHRASE_RULES,
         long_phrase_rules=lambda: LONG_RULES,
+        dubbing_rules=lambda: DUBBING_RULES,
+        work_dir=lambda: tmp_path / "work",
         translation_rules=lambda: RULES,
-        output_names=lambda: TranslatorOutputNames("_en.srt", "_es.srt", "_b.txt", "EN", "ES"),
+        output_names=lambda: TranslatorOutputNames("_en.srt", "_es.srt", "_b.txt", "_v.mp3", "EN", "ES"),
     )
 
     class Translator:
@@ -430,9 +433,15 @@ def test_the_coordinator_reads_the_prompts_before_whisper_and_translates_every_p
         return (WordTiming("Hi.", 0.0, 0.4),), 2.0
 
     result = TranslatorExecutionCoordinator(
-        settings, SimpleNamespace(transcribe=transcribe), Translator()
+        settings,
+        SimpleNamespace(transcribe=transcribe),
+        Translator(),
+        dubber=FakeDubber(),
+        voice_config=VOICE_CONFIG,
     ).run(
-        route=SimpleNamespace(video=TranslatorVideo(tmp_path / "v.mp4", 1.0, 2, 4, 0)),
+        route=SimpleNamespace(
+            video=TranslatorVideo(tmp_path / "v.mp4", 1.0, 2, 4, 0), voice_config_id="test_voice"
+        ),
         project=SimpleNamespace(base_path=tmp_path / "out", project_name="p"),
     )
     assert order == ["prepare", "whisper", ("translate", (Phrase(1, 0.0, 0.4, "Hi."),))]
