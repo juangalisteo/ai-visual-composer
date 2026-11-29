@@ -917,7 +917,7 @@ por defecto:
 | `keep_alive` | Cuánto tiempo deja Ollama el modelo cargado después de responder: segundos o una duración como `"5m"`. Con `0` lo descarga en cuanto responde y deja la GPU libre para Whisper y ComfyUI; a cambio, cada llamada lo vuelve a cargar (unos 10 s con `qwen3:14b`). Una sección de tarea puede declarar el suyo |
 | `script` | Guion por tema: `model`, `think` (`true`, `false` o `null`; con `null` no se envía y decide el modelo: `qwen3` razona antes de escribir) y `duration_margin`, el margen aceptado para su duración: `below` (cuánto más corta puede salir la voz: `0.10`, un 10 %) y `above` (cuánto más larga; `null`, sin tope). **Obligatorio** con guion por tema (lo lee `script_duration_margin`, `app/core/script_length.py`): si falta o no vale, error CONFIG que nombra `config/ai.json` y la clave, antes de llamar a Ollama ([apartado 12](#12-guion)) |
 | `storyboard` | Storyboard e interpretación de DISEÑO: `model`, `think` (sin declarar, `false`) y `options`, las opciones de Ollama tal cual. `num_ctx` es el contexto en tokens: con 8192 caben unas 25 escenas |
-| `translator` | TRADUCTOR: `model` (`qwen3:14b`), `think` (`false`) y su propio `keep_alive` (`"5m"`): traduce frase a frase, muchas llamadas seguidas, y con `0` recargaría el modelo en cada una. Al acabar, el traductor pide a Ollama que lo libere (`OllamaProvider.unload`) ([apartado 21](#21-traductor)) |
+| `translator` | TRADUCTOR: `model` (`qwen3:14b`), `think` (`false`), `options` (`temperature` `0.2`: la más estable de las cuatro formas que se midieron en T2; sin ella, el 0,6 del modelo cambiaba 8 de 13 frases de una vez a otra) y su propio `keep_alive` (`"5m"`): traduce frase a frase, muchas llamadas seguidas, y con `0` recargaría el modelo en cada una. Al acabar, el traductor pide a Ollama que lo libere (`OllamaProvider.unload`) ([apartado 21](#21-traductor)) |
 
 **Whisper** (`config/whisper.json`, lo lee
 `app/modules/subtitles/io/whisper_settings.py`). Todas las claves son
@@ -1032,7 +1032,8 @@ resumen (print_translator_summary)
   respuesta no vale si no es ese JSON, si está vacía, si tiene más frases que
   el original (un signo de fin seguido de más texto) o si es mucho más larga
   (`max_ratio` × largo del inglés + `slack_characters`) o más corta
-  (`min_ratio` × largo del inglés): entonces se pide otra vez **esa** frase
+  (`min_ratio` × largo del inglés − `slack_characters`; el margen deja crecer
+  y encoger las frases cortas): entonces se pide otra vez **esa** frase
   diciendo por qué (`phrase_retry.txt`), hasta `max_attempts` respuestas; si
   no sale, error claro (el SRT en inglés ya está escrito). Ninguna frase se
   pierde, se junta o se corre en silencio. Sin tiempo límite.
@@ -1052,7 +1053,7 @@ nombra el archivo y la clave:
 | `source_language` | Idioma de los vídeos como lo nombra Whisper (`English`) |
 | `formats` | Formatos del menú, cada uno con su `display_name`; tienen que estar en `config/formats.json` con `orientation` |
 | `phrases` | `end_marks` (`.` `?` `!`), `closing_marks` (comillas y paréntesis), `no_cut_words` («Mr.»…, sin distinguir mayúsculas) y `pause_seconds` (`0.8`) |
-| `translation` | `context_phrases` (`2`), `max_attempts` (`3`) y `length_check`: `min_ratio` (`0.3`), `max_ratio` (`2.5`) y `slack_characters` (`20`) |
+| `translation` | `context_phrases` (`2`), `max_attempts` (`3`) y `length_check`: `min_ratio` (`0.6`), `max_ratio` (`2.5`) y `slack_characters` (`20`) |
 | `output` | Final del nombre de cada archivo (`_en.srt`, `_es.srt`, `_bilingue.txt`) y nombres de los idiomas en el texto bilingüe («Inglés», «Español») |
 
 El modelo de Ollama está en la sección `translator` de `config/ai.json`

@@ -23,8 +23,10 @@
   one phrase before stopping with an error) and ``length_check``: an answer
   longer than ``max_ratio`` times the English phrase plus
   ``slack_characters`` (the margin lets a short phrase grow, «OK.» → «De
-  acuerdo.»), or shorter than ``min_ratio`` times it, is not taken as the
-  translation of that one phrase.
+  acuerdo.»), or shorter than ``min_ratio`` times it minus
+  ``slack_characters`` (the same margin lets a short phrase shrink), is not
+  taken as the translation of that one phrase. With ``0.6`` and ``20`` an
+  answer that keeps only a third of a long phrase is asked again (T2).
 - ``output``: the end of the name of each file in ``output/<proyecto>/``
   (``source_subtitles_suffix``, ``translated_subtitles_suffix`` and
   ``bilingual_text_suffix``, after the project name) and the labels of the
@@ -160,13 +162,13 @@ class TranslatorSettings:
         )
 
     def translation_rules(self) -> TranslationRules:
-        min_ratio = self._number(("translation", "length_check", "min_ratio"), "0.3")
+        min_ratio = self._number(("translation", "length_check", "min_ratio"), "0.6")
         max_ratio = self._number(("translation", "length_check", "max_ratio"), "2.5")
         if max_ratio <= min_ratio:
             raise self._error(
                 ("translation", "length_check", "max_ratio"),
                 "debe ser mayor que «translation.length_check.min_ratio».",
-                "Escriba, por ejemplo, 0.3 en min_ratio y 2.5 en max_ratio.",
+                "Escriba, por ejemplo, 0.6 en min_ratio y 2.5 en max_ratio.",
             )
         return TranslationRules(
             context_phrases=self._integer(("translation", "context_phrases"), "2", minimum=0),

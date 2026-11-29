@@ -20,7 +20,7 @@
         "context_phrases": 2,
         "max_attempts": 3,
         "length_check": {
-            "min_ratio": 0.3,
+            "min_ratio": 0.6,
             "max_ratio": 2.5,
             "slack_characters": 20
         }
