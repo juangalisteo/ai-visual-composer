@@ -267,6 +267,12 @@ ENTRADA
   tiempos `00:00:01,000 --> 00:00:02,000` y texto).
 - Los archivos de entrada no se modifican. El contenido de `input/studio/` no
   se versiona; solo lo están los `README_*.md` de cada carpeta.
+- **Manda la imagen.** Un vídeo descargado o de móvil puede traer más o menos
+  sonido que imagen. Si la diferencia es pequeña (la tolerancia del perfil,
+  0,25 s), el vídeo sale como siempre; si es mayor, sale con la duración de la
+  imagen: si falta sonido, el final queda en silencio, y si sobra, se corta. La
+  imagen no cambia y los subtítulos de SRT + VIDEO tampoco. Vale para SOLO
+  VIDEO, SRT + VIDEO, INTRO / OUTRO, MONTAJE VÍDEOS y el TRADUCTOR.
 
 ### Dónde sale el resultado
 

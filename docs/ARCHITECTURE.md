@@ -317,13 +317,26 @@ se pintó), no `<proyecto>.srt`, y se pinta con SRT + VIDEO.
 
 ### Cada modo por dentro
 
+- **Manda la imagen** (`MediaInfo.output_duration`, `app/shared/media_probe.py`).
+  Un vídeo descargado o de móvil puede tener más o menos sonido que imagen, y
+  el MP4 dura lo que su pista más larga. Si la pista de vídeo y la de audio de
+  la entrada ya duran lo mismo dentro de
+  `studio.output.validation.max_stream_duration_difference` del perfil
+  (0,25 s), todo es como antes: la salida dura lo que el archivo. Si no, dura
+  lo que **la pista de vídeo**: el sonido que falta se rellena con silencio al
+  final (`apad`) y el que sobra se corta (`atrim` y `-t`); la imagen no cambia,
+  y en SRT + VIDEO tampoco los tiempos del SRT. Lo usan el render base, la
+  copia sin recodificar, MONTAJE VÍDEOS (cada clip), los recursos de INTRO /
+  OUTRO, VIDEO + AUDIO \| SRT y el TRADUCTOR. Así la validación de las pistas
+  solo salta ante un fallo de verdad.
 - **Render base** (`StudioRenderService`, `app/modules/studio/render_service.py`):
   escala el vídeo al tamaño del perfil conservando su proporción (`scale` +
   `pad`, con bandas si no coincide), con el FPS, el códec y el audio del perfil.
   El audio original se queda a su volumen; la música, si se elige, se mezcla con
   el volumen y el limitador de `studio.music`. Si no hay subtítulos ni música y
   el vídeo ya cumple el formato de salida del perfil (las mismas comprobaciones
-  que `StudioOutputValidator`, más píxeles cuadrados), **no se vuelve a
+  que `StudioOutputValidator`, más píxeles cuadrados y pistas que ya duran lo
+  mismo: una copia no puede rellenar ni cortar el sonido), **no se vuelve a
   codificar**: se copian su pista de vídeo y su primera de audio (`-c copy`, con
   los `movflags` del perfil) y la copia pasa la misma validación. Le pasa al
   montaje de MONTAJE VÍDEOS sin música y a INTRO / OUTRO con un vídeo que ya
@@ -331,16 +344,22 @@ se pintó), no `<proyecto>.srt`, y se pinta con SRT + VIDEO.
   nada).
 - **INTRO / OUTRO:** los recursos salen de
   `assets/videos/intro_outro/<formato>/intro/` y `…/<formato>/outro/` (carpeta
-  local, fuera de Git). Solo se normalizan los que no son compatibles; después se
-  unen con el vídeo principal sin volver a codificarlo (`-c copy`). Es el mismo
-  catálogo que usa la ruta estándar.
+  local, fuera de Git). Solo se normalizan los que no son compatibles o cuyas
+  pistas no duran lo mismo; después se unen con el vídeo principal sin volver a
+  codificarlo (`-c copy`). Es el mismo catálogo que usa la ruta estándar.
 - **MONTAJE VÍDEOS:** los clips que no encajan con el perfil se normalizan
-  primero. Sin transiciones, se unen uno detrás de otro (`concat`); con
+  primero. Se unen sin volver a codificarlos solo si todos son compatibles,
+  sus pistas ya duran lo mismo y tienen las pistas en el mismo orden (`concat`
+  las une por su posición en cada archivo, y un vídeo de móvil suele guardar el
+  sonido delante); si hay que normalizar alguno, también se normaliza el que
+  tiene el sonido delante. Sin transiciones, se unen uno detrás de otro (`concat`); con
   transiciones, se encadenan con `xfade`, cuya duración es
   `studio.montage.transition_duration` del perfil. El audio de los clips sigue
   uno detrás de otro (sin fundido). Cada clip tiene que durar más que la
   transición.
-- **VIDEO + AUDIO | SRT:** manda la duración del **vídeo**. El audio original
+- **VIDEO + AUDIO | SRT:** manda la duración del **vídeo** (con la regla de
+  arriba: si el sonido propio del vídeo dura más que su imagen, la de la
+  imagen; el menú y el render la miden igual). El audio original
   desaparece y suena el nuevo; si el audio nuevo es más corto que el vídeo, el
   menú AUDIO MÁS CORTO QUE EL VÍDEO ofrece rellenar el final con silencio o con
   música, o cortar el vídeo donde acaba el audio (`audio_tail_mode`
