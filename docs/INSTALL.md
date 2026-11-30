@@ -112,7 +112,7 @@ Visual Composer:
 
 El resto de librerías se instalan como dependencias de estas.
 
-Opcional, para desarrollo: `pre-commit` comprueba ruff y los formatos de archivo antes de cada commit (sin reescribir nada); se instala con `pip install pre-commit` y `pre-commit install`, y no forma parte de `requirements.txt`.
+Opcional, para desarrollo: `pre-commit` comprueba ruff y los formatos de archivo antes de cada commit (sin reescribir nada); se instala con `pip install pre-commit` y `pre-commit install`, y no forma parte de `requirements.txt`. Sus entornos y parches van a `.cache/` dentro del proyecto (ignorada por Git), no a la carpeta de usuario: el gancho de Git y las órdenes a mano necesitan unas variables de entorno, que explica [AGENTS.md §10](../AGENTS.md#10-regla-de-la-carpeta).
 
 ---
 
