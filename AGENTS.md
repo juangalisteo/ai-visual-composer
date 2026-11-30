@@ -131,3 +131,45 @@ mejora sin preguntar antes al propietario.
 - Nunca push directo a `main` ni push forzado.
 - `main` está protegida en GitHub: solo se cambia por Pull Request con las pruebas en verde;
   GitHub rechaza el push directo y el forzado.
+
+## 10. Regla de la carpeta
+
+- Todo lo que crea el trabajo en el proyecto queda dentro de la carpeta del proyecto: nada en la
+  raíz del disco, ni en la carpeta de usuario (`.cache`, `.local`, `AppData`…), ni en el registro
+  de Windows (nada de variables de entorno permanentes con `setx` ni en el sistema). Si algo no
+  se puede hacer dentro, se para y se pregunta.
+- Scripts y temporales de cada lote, en `tmp\<lote>\` (con `TEMP` y `TMP` ahí); se borra al terminar.
+- Rutas siempre entre comillas: la carpeta del proyecto tiene espacios.
+- **pre-commit** guarda sus entornos, sus clones y sus parches en `.cache/` de la raíz (Git la
+  ignora), nunca en `~/.cache/pre-commit`. Para eso necesita, solo en el entorno de la orden:
+  `PRE_COMMIT_HOME` (pre-commit), `VIRTUALENV_OVERRIDE_APP_DATA` (virtualenv, que crea los
+  entornos), `PIP_CACHE_DIR` (pip, que instala los ganchos) y `TEMP`/`TMP`.
+- **En cada `git commit` las pone el gancho**: `.git/hooks/pre-commit` (no va en Git) lleva, justo
+  después de la línea `# ID: …`, este bloque. `pre-commit install` regenera el gancho y lo quita:
+  después de instalarlo, se vuelve a añadir. Comprobación: `grep -c PRE_COMMIT_HOME .git/hooks/pre-commit`
+  da 1 o más.
+
+  ```sh
+  PROJECT_ROOT="$(git rev-parse --show-toplevel)"
+  export PRE_COMMIT_HOME="$PROJECT_ROOT/.cache/pre-commit"
+  export VIRTUALENV_OVERRIDE_APP_DATA="$PROJECT_ROOT/.cache/virtualenv"
+  export PIP_CACHE_DIR="$PROJECT_ROOT/.cache/pip"
+  export TEMP="$PROJECT_ROOT/.cache/tmp" TMP="$PROJECT_ROOT/.cache/tmp"
+  mkdir -p "$TEMP"
+  ```
+
+- **A mano** (`pre-commit run`, `pre-commit install`…), desde la raíz del proyecto:
+  - Git Bash (`pwd -W` da la ruta de Windows, `C:/…`, que entiende Python):
+
+    ```sh
+    R="$(pwd -W)"; mkdir -p "$R/.cache/tmp"; PRE_COMMIT_HOME="$R/.cache/pre-commit" VIRTUALENV_OVERRIDE_APP_DATA="$R/.cache/virtualenv" PIP_CACHE_DIR="$R/.cache/pip" TEMP="$R/.cache/tmp" TMP="$R/.cache/tmp" python -m pre_commit run --all-files
+    ```
+
+  - PowerShell (`$env:` vale solo para esa ventana; nunca `setx`):
+
+    ```powershell
+    $r = (Get-Location).Path; New-Item -ItemType Directory -Force "$r\.cache\tmp" | Out-Null; $env:PRE_COMMIT_HOME = "$r\.cache\pre-commit"; $env:VIRTUALENV_OVERRIDE_APP_DATA = "$r\.cache\virtualenv"; $env:PIP_CACHE_DIR = "$r\.cache\pip"; $env:TEMP = "$r\.cache\tmp"; $env:TMP = "$r\.cache\tmp"; python -m pre_commit run --all-files
+    ```
+
+- Antes de cada `git commit`, `git status --short` sin cambios sin preparar: si los hay, pre-commit
+  los aparta en un parche (desde este apartado, dentro de `.cache/pre-commit`).
