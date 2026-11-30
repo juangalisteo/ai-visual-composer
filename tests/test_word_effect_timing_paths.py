@@ -39,6 +39,7 @@ from app.modules.video.subtitles.subtitle_render_preparation import (
     SubtitleRenderPreparation,
 )
 from app.shared.profile_identity import OperationalProfileKey, ProfileComponent
+from app.shared.media_probe import MediaInfo
 from app.shared.subtitle_profile_identity import SubtitleProfileKey
 from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 
@@ -115,6 +116,23 @@ def _assert_word_intervals_inside_cues(ass, words_per_cue=(3, 2)):
     return intervals
 
 
+
+
+def _media_info(duration):
+    """FFprobe of a source whose picture and sound last ``duration`` (S1)."""
+    return MediaInfo(
+        duration=duration,
+        width=320,
+        height=180,
+        fps=30.0,
+        pixel_format="yuv420p",
+        video_codec="h264",
+        audio_codec="aac",
+        audio_sample_rate=48_000,
+        audio_channels=2,
+    )
+
+
 def _studio_profile():
     return SimpleNamespace(
         width=1080,
@@ -129,6 +147,7 @@ def _studio_profile():
         audio_bitrate="192k",
         audio_channels=2,
         movflags="+faststart",
+        max_stream_duration_difference=0.25,
     )
 
 
@@ -166,7 +185,7 @@ def _run_srt_video(tmp_path, subtitle_profile, srt=SRT):
     service = StudioRenderService(
         runner=runner,
         probe=SimpleNamespace(
-            inspect=lambda path: SimpleNamespace(duration=3.0, has_audio=True),
+            inspect=lambda path: _media_info(3.0),
         ),
         output_validator=_Validator(),
     )
@@ -209,7 +228,7 @@ def _run_video_audio_srt(tmp_path, subtitle_profile):
     runner = _CapturingRunner()
     service = StudioVideoAudioSrtService(
         probe=SimpleNamespace(
-            inspect=lambda path: SimpleNamespace(duration=3.0),
+            inspect=lambda path: _media_info(3.0),
             get_duration=lambda path: 3.0,
         ),
         runner=runner,

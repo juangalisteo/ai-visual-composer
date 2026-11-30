@@ -24,6 +24,7 @@ from app.modules.studio.video_audio_srt import (
     StudioVideoAudioSrtService,
 )
 from app.modules.studio.render_service import StudioRenderService
+from app.shared.media_probe import MediaInfo
 
 
 STYLE = {
@@ -190,9 +191,10 @@ def test_video_audio_srt_dynamic_backend_uses_ass_and_removes_temporary_file(tmp
         audio_bitrate="192k",
         audio_channels=2,
         movflags="+faststart",
+        max_stream_duration_difference=0.25,
     )
     probe = Mock()
-    probe.inspect.return_value = SimpleNamespace(duration=2.0)
+    probe.inspect.return_value = _media_info(2.0)
     probe.get_duration.return_value = 2.0
     service = StudioVideoAudioSrtService(probe=probe, runner=Runner(), validator=Validator())
     service.FONTS_DIRECTORY = tmp_path
@@ -209,6 +211,23 @@ def test_video_audio_srt_dynamic_backend_uses_ass_and_removes_temporary_file(tmp
     assert "force_style=" not in graph
     assert len(rendered_ass) == 1
     assert not rendered_ass[0].exists()
+
+
+
+
+def _media_info(duration):
+    """FFprobe of a source whose picture and sound last ``duration`` (S1)."""
+    return MediaInfo(
+        duration=duration,
+        width=320,
+        height=180,
+        fps=30.0,
+        pixel_format="yuv420p",
+        video_codec="h264",
+        audio_codec="aac",
+        audio_sample_rate=48_000,
+        audio_channels=2,
+    )
 
 
 def test_studio_render_command_routes_dynamic_subtitles_to_ass(tmp_path):
@@ -233,12 +252,13 @@ def test_studio_render_command_routes_dynamic_subtitles_to_ass(tmp_path):
         audio_bitrate="192k",
         audio_channels=2,
         movflags="+faststart",
+        max_stream_duration_difference=0.25,
     )
     command = StudioRenderService().build_command(
         video_path=tmp_path / "source.mp4",
         subtitle_path=ass_path,
         output_path=tmp_path / "output.mp4",
-        source_info=SimpleNamespace(duration=2.0, has_audio=True),
+        source_info=_media_info(2.0),
         profile=profile,
         subtitle_backend=SubtitleRenderBackend.DYNAMIC,
     )
