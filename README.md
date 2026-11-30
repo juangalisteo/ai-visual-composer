@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/banner.es.svg" alt="AI Visual Composer · Del guion al vídeo, con inteligencia artificial" width="100%"></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-3.0.0-2563EB?style=flat-square&labelColor=131C2E" alt="Versión 3.0.0">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-3.0.1-2563EB?style=flat-square&labelColor=131C2E" alt="Versión 3.0.1">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-2563EB?style=flat-square&labelColor=131C2E" alt="Windows 10 y 11">
   <img src="https://img.shields.io/badge/Python-3.13-2563EB?style=flat-square&labelColor=131C2E" alt="Python 3.13">
   <img src="https://img.shields.io/badge/licencia-GPL--3.0-2563EB?style=flat-square&labelColor=131C2E" alt="Licencia GPL-3.0">

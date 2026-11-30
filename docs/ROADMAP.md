@@ -4,7 +4,7 @@
 
 AI Visual Composer genera hoy proyectos audiovisuales completos a partir de un
 guion, un tema o una descripción visual, y también termina material propio ya
-grabado o dobla al español vídeos en inglés (versión `3.0.0`). El menú
+grabado o dobla al español vídeos en inglés (versión `3.0.1`). El menú
 principal ofrece cinco componentes:
 
 - **GUION, IMAGEN y VIDEO** comparten la ruta estándar: a partir de un texto o
