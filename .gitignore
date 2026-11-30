@@ -19,6 +19,8 @@ ENV/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+# pre-commit, virtualenv and pip caches kept inside the project (AGENTS.md §10)
+/.cache/
 .coverage
 htmlcov/
 
