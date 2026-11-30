@@ -13,6 +13,7 @@ from app.domain.adapters import (
     StoryboardSceneAdapter
 )
 from app.modules.images.backends import ComfyUIBackend
+from app.modules.images.image_quality import load_image_quality
 from app.shared.config_contract import (
     require_text,
 )
@@ -75,8 +76,19 @@ class ImageBuilder:
         profile=None,
         project=None,
         format_catalog=None,
+        image_quality=None,
+        image_quality_loader=load_image_quality,
     ):
         self.comfyui_url = comfyui_url
+
+        # Technical id of the CALIDAD DE IMAGEN mode (config/comfyui.json);
+        # None takes the default one. Only the ComfyUI backend this builder
+        # creates uses it.
+        self.image_quality = image_quality
+        self.image_quality_loader = image_quality_loader
+        # The mode the images were generated with (None until build()).
+        self.image_quality_mode = None
+        self._owns_backend = backend is None
 
         self.workflow_path = Path(
             workflow_path
@@ -202,6 +214,9 @@ class ImageBuilder:
         scene_count = len(
             scenes
         )
+
+        if self._owns_backend:
+            self._use_image_quality()
 
         generated_images = []
 
@@ -875,6 +890,28 @@ class ImageBuilder:
             )
 
         return self.visual_synthesis_orchestrator
+
+    def _use_image_quality(self):
+        catalog = self.image_quality_loader()
+        mode = catalog.mode(
+            self.image_quality
+        )
+        catalog.require_lora_file(
+            mode
+        )
+        self.backend.use_image_quality(
+            mode
+        )
+        self.image_quality_mode = mode
+        ProgressLogger.detail(
+            f"Calidad de imagen: {mode.display_name} "
+            f"({mode.steps} pasos"
+            + (
+                f", LoRA {mode.lora.file} con fuerza {mode.lora.strength:g})"
+                if mode.lora is not None
+                else ")"
+            )
+        )
 
     def _backend_adapter(
         self

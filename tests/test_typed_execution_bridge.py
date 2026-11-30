@@ -199,7 +199,9 @@ def test_typed_standard_injects_its_explicit_config_into_profile_consumers():
         config_manager=config,
         project=project,
     )
-    image_builder.assert_called_once_with(profile=profile, project=project)
+    image_builder.assert_called_once_with(
+        profile=profile, project=project, image_quality=None
+    )
     assert video_builder.call_args.kwargs["config_manager"] is config
     assert video_builder.call_args.kwargs["project"] is project
     assert video_builder.call_args.kwargs["overlays_mode"] == "off"

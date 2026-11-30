@@ -5,6 +5,7 @@ from pathlib import Path
 
 from app.modules.audio.tts_contracts import TtsVoiceConfigurationError
 from app.modules.audio.voice_configuration import load_tts_voice_configuration
+from app.modules.images.image_quality import load_image_quality
 from app.shared.operational_error import create_operational_error
 
 
@@ -16,10 +17,12 @@ class CommonOptions:
         terminal,
         on_cancel,
         voice_configs_path=Path("config/voice_configs"),
+        image_quality_loader=load_image_quality,
     ):
         self._terminal = terminal
         self._on_cancel = on_cancel
         self._voice_configs_path = voice_configs_path
+        self._image_quality_loader = image_quality_loader
 
     def _write(self, message, writer):
         (writer or self._terminal.write)(message)
@@ -80,6 +83,14 @@ class CommonOptions:
         self._write("1. Aleatoria", writer)
         self._write("2. Sin música", writer)
         return self._select(options, selector)
+
+    def select_image_quality(self, writer=None, selector=None):
+        """Technical id of the CALIDAD DE IMAGEN mode, in the config order."""
+        modes = self._image_quality_loader().modes
+        self._write("\nCALIDAD DE IMAGEN\n", writer)
+        for index, mode in enumerate(modes, start=1):
+            self._write(f"{index}. {mode.menu_label}", writer)
+        return self._select(tuple(mode.mode_id for mode in modes), selector)
 
     def select_overlays_mode(self, writer=None, selector=None):
         options = ["on", "off"]

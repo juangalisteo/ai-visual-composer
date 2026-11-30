@@ -15,6 +15,7 @@ from app.modules.images import (
     ImageDesignVisualTruthAdapter,
 )
 from app.modules.images.image_builder import ImageBuilder
+from app.modules.images.image_quality import add_image_quality_detail
 from app.modules.video_component import (
     VideoComponentBuilder,
     VideoDesignPreparationService,
@@ -57,6 +58,7 @@ class DesignExecutionCoordinator:
         image_builder=None,
         profile=None,
         ai_config=None,
+        image_quality=None,
     ):
         if pipeline_start is None:
             pipeline_start = time.perf_counter()
@@ -83,6 +85,7 @@ class DesignExecutionCoordinator:
         image_builder = image_builder or ImageBuilder(
             profile=profile,
             project=project,
+            image_quality=image_quality,
         )
 
         prepared_design = preparation_service.prepare(
@@ -114,6 +117,7 @@ class DesignExecutionCoordinator:
         self.ensure_single_design_image(
             images_manifest_path
         )
+        add_image_quality_detail(summary, image_builder)
 
         self._pipeline_telemetry.complete(
             summary=summary,
@@ -141,6 +145,7 @@ class DesignExecutionCoordinator:
         profile_key=None,
         config_manager=None,
         ai_config=None,
+        image_quality=None,
     ):
         if pipeline_start is None:
             pipeline_start = time.perf_counter()
@@ -175,6 +180,7 @@ class DesignExecutionCoordinator:
         image_builder = image_builder or ImageBuilder(
             profile=profile,
             project=project,
+            image_quality=image_quality,
         )
         video_builder = (
             video_builder
@@ -209,6 +215,7 @@ class DesignExecutionCoordinator:
         self.ensure_single_design_image(
             images_manifest_path
         )
+        add_image_quality_detail(summary, image_builder)
 
         video_clips_manifest_path, video_elapsed = (
             self._pipeline_telemetry.measure_stage(

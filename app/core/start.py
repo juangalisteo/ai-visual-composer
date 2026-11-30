@@ -69,12 +69,14 @@ def run_application(request):
                 project=project,
                 profile=design_config.get_profile_config(),
                 ai_config=design_config.get_ai_config(),
+                image_quality=route.image_quality,
             )
         return _DESIGN_EXECUTION_COORDINATOR.run_video(
             pipeline_start=pipeline_start,
             project=project,
             profile_key=request.operational_profile_key,
             config_manager=design_config,
+            image_quality=route.image_quality,
         )
 
     if not isinstance(route, StandardExecutionRequest):

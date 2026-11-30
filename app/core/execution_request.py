@@ -64,6 +64,9 @@ class StandardExecutionRequest:
     music_category: str | None = None
     overlays_mode: str | None = None
     intro_outro_plan: IntroOutroPlan | None = None
+    # Technical id of the CALIDAD DE IMAGEN mode (config/comfyui.json);
+    # None: the default one.
+    image_quality: str | None = None
 
     def __post_init__(self):
         pipeline_mode = _require_non_empty_text(self.pipeline_mode, "pipeline_mode")
@@ -97,6 +100,11 @@ class StandardExecutionRequest:
             self,
             "overlays_mode",
             _coerce_optional_text(self.overlays_mode, "overlays_mode"),
+        )
+        object.__setattr__(
+            self,
+            "image_quality",
+            _coerce_technical_id(self.image_quality, "image_quality"),
         )
         if (
             self.intro_outro_plan is not None
@@ -143,12 +151,19 @@ class DesignExecutionRequest:
     """One already-selected DESIGN route without presentation metadata."""
 
     mode: str
+    # Technical id of the CALIDAD DE IMAGEN mode; None: the default one.
+    image_quality: str | None = None
 
     def __post_init__(self):
         mode = _require_non_empty_text(self.mode, "mode")
         if mode not in {"design_image", "design_video"}:
             raise ValueError("mode debe ser design_image o design_video.")
         object.__setattr__(self, "mode", mode)
+        object.__setattr__(
+            self,
+            "image_quality",
+            _coerce_technical_id(self.image_quality, "image_quality"),
+        )
 
 
 @dataclass(frozen=True)

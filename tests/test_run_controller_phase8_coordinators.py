@@ -228,6 +228,7 @@ def _standard_run_controller(*, visual_pipeline, pipeline_mode):
     controller.select_voice_config = Mock(return_value="test_voice")
     controller.select_music_category = Mock(return_value=None)
     controller.select_overlays_mode = Mock(return_value="off")
+    controller.select_image_quality = Mock(return_value="normal")
     controller.select_intro_outro = Mock(return_value=None)
     controller.ask_project = Mock(return_value=("test project", False))
     return controller, subtitle_selection
