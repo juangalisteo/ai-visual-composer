@@ -140,6 +140,8 @@ mejora sin preguntar antes al propietario.
   se puede hacer dentro, se para y se pregunta.
 - Scripts y temporales de cada lote, en `tmp\<lote>\` (con `TEMP` y `TMP` ahí); se borra al terminar.
 - Rutas siempre entre comillas: la carpeta del proyecto tiene espacios.
+- **Whisper** lee y descarga sus modelos en `models/whisper/weights/` (`model_dir` de `config/whisper.json`,
+  que el programa le pasa siempre como `--model_dir`), nunca en `~/.cache/whisper`.
 - **pre-commit** guarda sus entornos, sus clones y sus parches en `.cache/` de la raíz (Git la
   ignora), nunca en `~/.cache/pre-commit`. Para eso necesita, solo en el entorno de la orden:
   `PRE_COMMIT_HOME` (pre-commit), `VIRTUALENV_OVERRIDE_APP_DATA` (virtualenv, que crea los
