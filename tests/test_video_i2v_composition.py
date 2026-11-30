@@ -45,6 +45,7 @@ class I2VCompositionTest(unittest.TestCase):
             ),
             validation=SimpleNamespace(
                 max_duration_difference=0.2,
+                max_stream_duration_difference=0.25,
             ),
         )
 
@@ -183,7 +184,7 @@ class I2VCompositionTest(unittest.TestCase):
                 output_path=Path("final.mp4"),
                 media_types=("video",),
             ),
-            timeline=SimpleNamespace(audio_duration=4.0),
+            timeline=SimpleNamespace(audio_duration=4.0, image_duration=4.0),
             config=SimpleNamespace(
                 codec="libx264",
                 preset="slow",
@@ -234,6 +235,7 @@ class I2VCompositionTest(unittest.TestCase):
                 config=SimpleNamespace(
                     validation=SimpleNamespace(
                         max_duration_difference=0.2,
+                        max_stream_duration_difference=0.25,
                     ),
                 ),
             )
@@ -287,6 +289,7 @@ class I2VCompositionTest(unittest.TestCase):
                 config=SimpleNamespace(
                     validation=SimpleNamespace(
                         max_duration_difference=0.2,
+                        max_stream_duration_difference=0.25,
                     ),
                 ),
             )
@@ -336,6 +339,7 @@ class I2VCompositionTest(unittest.TestCase):
                 config=SimpleNamespace(
                     validation=SimpleNamespace(
                         max_duration_difference=0.2,
+                        max_stream_duration_difference=0.25,
                     ),
                 ),
             )
@@ -384,6 +388,7 @@ class I2VCompositionTest(unittest.TestCase):
                     output_path=output_path,
                     expected_duration=4.0,
                     max_duration_difference=0.2,
+                    max_stream_duration_difference=0.25,
                 )
 
         self.assertEqual("VALIDATION", caught.exception.context.family)

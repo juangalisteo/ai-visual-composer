@@ -54,7 +54,8 @@ class CommandPlanBuilder:
         overlay_inputs=(),
         visual_effect_inputs=(),
         overlay_loop_file=True,
-        visual_effect_loop_file=True
+        visual_effect_loop_file=True,
+        scene_durations=()
     ):
         image_count = len(
             images
@@ -72,7 +73,8 @@ class CommandPlanBuilder:
                 media_types=media_types,
                 fps=fps,
                 audio_duration=audio_duration,
-                transition_duration=transition_duration
+                transition_duration=transition_duration,
+                scene_durations=scene_durations
             )
         )
 
@@ -130,15 +132,33 @@ class CommandPlanBuilder:
         media_types,
         fps,
         audio_duration,
-        transition_duration
+        transition_duration,
+        scene_durations=()
     ):
         media_count = len(
             media_paths
         )
-        media_duration = (
-            audio_duration
-            / media_count
+        # Each still image must last as long as its scene: the motion, the
+        # trim and the transitions use the same durations (scene_spans).
+        # Without one per image, the audio is shared out equally, as
+        # scene_spans does.
+        scene_durations = tuple(
+            scene_durations
         )
+
+        if not scene_durations:
+            scene_durations = (
+                audio_duration
+                / media_count,
+            ) * media_count
+
+        if len(
+            scene_durations
+        ) != media_count:
+            raise ValueError(
+                "La cantidad de duraciones de escena no coincide "
+                "con los assets visuales."
+            )
 
         if not media_types:
             media_types = tuple(
@@ -157,8 +177,10 @@ class CommandPlanBuilder:
         for index, media_path in enumerate(
             media_paths
         ):
-            input_duration = (
-                media_duration
+            input_duration = float(
+                scene_durations[
+                    index
+                ]
             )
 
             if index < media_count - 1:

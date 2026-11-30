@@ -457,6 +457,19 @@ class StudioPhase1Test(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "studio.output.video.crf"):
             StudioProfileLoader().load(incomplete, self.profile_key)
 
+    def test_profile_contract_requires_stream_duration_tolerance(self):
+        raw = ProfileResolver().load_operational(self.operational_key)
+        incomplete = deepcopy(raw)
+        del incomplete["studio"]["output"]["validation"][
+            "max_stream_duration_difference"
+        ]
+        with self.assertRaisesRegex(
+            ValueError,
+            "Falta la configuración obligatoria: "
+            "studio.output.validation.max_stream_duration_difference",
+        ):
+            StudioProfileLoader().load(incomplete, self.profile_key)
+
     def test_video_extensions_accept_what_every_studio_mode_supports(self):
         for profile_format in ("horizontal", "vertical"):
             with self.subTest(profile_format=profile_format):

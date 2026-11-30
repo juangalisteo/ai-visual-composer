@@ -44,6 +44,7 @@ class StudioMontagePhase2Test(unittest.TestCase):
             audio_channels=2,
             movflags="+faststart",
             max_duration_difference=0.2,
+            max_stream_duration_difference=0.25,
             transition_duration=0.50,
         )
 
@@ -404,6 +405,7 @@ class StudioMontagePhase2RealFFmpegTest(unittest.TestCase):
     profile = SimpleNamespace(
         movflags="+faststart",
         max_duration_difference=0.25,
+        max_stream_duration_difference=0.25,
     )
 
     @staticmethod

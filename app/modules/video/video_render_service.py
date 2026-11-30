@@ -4,6 +4,7 @@ from app.modules.video.ffmpeg.runner import Runner
 from app.modules.video.video_build_context import VideoBuildArtifacts
 from app.modules.video.video_validator import VideoValidator
 from app.modules.video.intro_outro import IntroOutroComposer
+from app.modules.video.media.timeline_builder import scene_spans
 from app.shared.operational_error import (
     OperationalError,
     create_operational_error,
@@ -98,6 +99,13 @@ class VideoRenderService:
             ),
             visual_effect_loop_file=(
                 build_context.config.visual_effects.loop_file
+            ),
+            scene_durations=tuple(
+                duration
+                for _, duration in scene_spans(
+                    build_context.timeline,
+                    len(build_context.media.image_paths)
+                )
             )
         )
 
@@ -223,6 +231,12 @@ class VideoRenderService:
                 .config
                 .validation
                 .max_duration_difference
+            ),
+            max_stream_duration_difference=(
+                build_context
+                .config
+                .validation
+                .max_stream_duration_difference
             )
         )
 

@@ -42,6 +42,15 @@ class ValidationConfigLoader:
             "validation.max_duration_difference"
         )
 
+        max_stream_duration_difference = require_float(
+            validation_data,
+            "max_stream_duration_difference",
+            "validation.max_stream_duration_difference"
+        )
+
         return ValidationConfig(
-            max_duration_difference=max_duration_difference
+            max_duration_difference=max_duration_difference,
+            max_stream_duration_difference=(
+                max_stream_duration_difference
+            )
         )

@@ -132,7 +132,8 @@
     },
 
     "validation": {
-        "max_duration_difference": 0.20
+        "max_duration_difference": 0.20,
+        "max_stream_duration_difference": 0.25
     },
 
     "video": {
