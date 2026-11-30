@@ -15,6 +15,7 @@ from app.modules.subtitles.io.whisper_segment_filter import (
 )
 from app.modules.subtitles.io.whisper_settings import (
     whisper_cuda_cache_dir,
+    whisper_model_dir,
     whisper_transcription_config,
     whisper_triton_cache_dir,
 )
@@ -42,11 +43,13 @@ class SubtitleBuilder:
         segment_filter: WhisperRepetitionFilter | None = None,
         triton_cache_dir: Path | None = None,
         cuda_cache_dir: Path | None = None,
+        model_dir: Path | None = None,
     ):
         # Without them, they are read from config/whisper.json when needed.
         self._transcription_config = transcription_config
         self._triton_cache_dir = triton_cache_dir
         self._cuda_cache_dir = cuda_cache_dir
+        self._model_dir = model_dir
         self.segment_filter = (
             segment_filter
             if segment_filter is not None
@@ -116,6 +119,7 @@ class SubtitleBuilder:
             ) from error
 
         whisper_environment = self._whisper_environment()
+        model_dir = self._whisper_model_dir()
 
         with tempfile.TemporaryDirectory(
             dir=output_path.parent
@@ -130,6 +134,8 @@ class SubtitleBuilder:
                 "whisper",
                 str(audio_path),
                 *transcription_config.cli_arguments(),
+                "--model_dir",
+                str(model_dir),
                 "--output_dir",
                 str(temp_output_dir)
             ]
@@ -311,6 +317,15 @@ class SubtitleBuilder:
             "CUDA_CACHE_PATH": str(cuda_cache_dir),
             "PYTHONIOENCODING": "utf-8",
         }
+
+    def _whisper_model_dir(self):
+        """The folder of ``config/whisper.json`` (``model_dir``), inside the
+        project, where Whisper looks for its model and downloads it if it is
+        missing; without it Whisper uses the user folder (~/.cache/whisper).
+        Whisper creates it."""
+        if self._model_dir is not None:
+            return self._model_dir
+        return whisper_model_dir()
 
     @staticmethod
     def _record_whisper_output(output):

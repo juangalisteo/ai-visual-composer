@@ -21,6 +21,11 @@
   given to the Whisper process as ``CUDA_CACHE_PATH``; without it, CUDA writes
   them in ``%APPDATA%\\NVIDIA\\ComputeCache``. Like ``triton_cache_dir``, a
   folder Git ignores.
+- ``model_dir``: folder, relative to the project and inside it, where Whisper
+  looks for its model files (such as ``medium.pt``) and downloads the one that
+  is missing. It is given to the Whisper command as ``--model_dir``; without
+  it, Whisper keeps them in the user folder (``~/.cache/whisper``). Like the
+  caches, a folder Git ignores; Whisper creates it.
 
 Every key is required: the code never invents a value.
 """
@@ -99,6 +104,13 @@ def whisper_cuda_cache_dir(path=WHISPER_SETTINGS_PATH, project_root=None) -> Pat
     """Absolute folder for CUDA's kernel cache, declared relative to the project."""
     return _project_folder(
         Path(path), "cuda_cache_dir", "models/whisper/_cache/cuda", project_root
+    )
+
+
+def whisper_model_dir(path=WHISPER_SETTINGS_PATH, project_root=None) -> Path:
+    """Absolute folder for Whisper's model files, declared relative to the project."""
+    return _project_folder(
+        Path(path), "model_dir", "models/whisper/weights", project_root
     )
 
 
