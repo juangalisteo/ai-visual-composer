@@ -6,6 +6,16 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ## [Unreleased]
 
+---
+
+## [3.0.1] - 2026-11-30
+
+### Resumen
+
+Versión de arreglos: el vídeo de la ruta de imágenes ya no sale cortado y
+STUDIO ya no se para con vídeos cuyo sonido no dura lo mismo que la imagen.
+Además, una calidad de imagen «Rápida» opcional, unas 2 veces más rápida.
+
 ### Añadido
 
 - **CALIDAD DE IMAGEN**, pregunta nueva en toda ruta que genera imágenes con
@@ -786,9 +796,11 @@ V.1
 V2.0
    ↓
 3.0.0
+   ↓
+3.0.1
 ```
 
-`3.0.0` es la versión estable actual de AI Visual Composer.
+`3.0.1` es la versión estable actual de AI Visual Composer.
 
 ---
 
