@@ -21,6 +21,7 @@ from app.modules.video.ffmpeg.graphs.motion_graph_builder import (
 from app.modules.video.ffmpeg.graphs.transition_graph_builder import (
     TransitionGraphBuilder,
 )
+from app.modules.video.config.validation_config import ValidationConfig
 from app.modules.video.media.timeline_builder import VideoTimeline
 from app.modules.video.transitions.transition_builder import TransitionBuilder
 from app.modules.video.video_render_service import VideoRenderService
@@ -321,3 +322,12 @@ def test_without_a_stream_tolerance_the_streams_are_not_probed(tmp_path):
         )
 
     inspect.assert_not_called()
+
+
+def test_a_negative_stream_tolerance_is_rejected():
+    assert ValidationConfig(0.2, 0.0).max_stream_duration_difference == 0.0
+    with pytest.raises(ValueError, match="no puede ser negativa"):
+        ValidationConfig(
+            max_duration_difference=0.2,
+            max_stream_duration_difference=-0.01,
+        )

@@ -455,6 +455,11 @@ def test_the_summary_says_the_mode_used():
     summary = PipelineSummary("test_project")
 
     add_image_quality_detail(summary, SimpleNamespace(image_quality_mode=FAST))
-    add_image_quality_detail(PipelineSummary("x"), Mock())
+    fake_builder_summary = PipelineSummary("x")
+    add_image_quality_detail(fake_builder_summary, Mock())
+    add_image_quality_detail(
+        fake_builder_summary, SimpleNamespace(image_quality_mode=None)
+    )
 
     assert "Calidad de imagen.......... Rápida de prueba" in summary.render()
+    assert "Calidad de imagen" not in fake_builder_summary.render()
