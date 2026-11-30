@@ -980,12 +980,13 @@ configuración (CONFIG) que nombra el archivo y la clave:
 
 | Clave | Para qué sirve |
 |---|---|
-| `model` | Modelo de Whisper (`medium` en el proyecto). Whisper lo descarga la primera vez que se usa |
+| `model` | Modelo de Whisper (`medium` en el proyecto). Si no está en `model_dir`, Whisper lo descarga ahí la primera vez que se usa |
 | `device` | Dónde se ejecuta: `cuda` (la GPU) o `cpu` |
 | `language` | Idioma que transcribe (`Spanish`): el de la voz o el del vídeo de STUDIO. TRADUCTOR usa el suyo (`source_language` de `config/translator.json`) |
 | `word_overlap_tolerance_seconds` | Solape máximo entre dos palabras seguidas que se toma como redondeo de Whisper (`0.001` = 1 ms; con `0`, cualquier solape descarta la transcripción). Ver [apartado 14](#14-subtítulos) |
 | `triton_cache_dir` | Carpeta, relativa y dentro del proyecto, donde Whisper guarda los kernels que Triton compila para los tiempos por palabra (`models/whisper/_cache/triton`, que Git ignora). Se le pasa al proceso de Whisper como `TRITON_CACHE_DIR`; sin ella, Triton los dejaría en la carpeta de usuario (`~/.triton/cache`). Triton la crea la primera vez. Una ruta absoluta o que salga del proyecto es un error CONFIG |
 | `cuda_cache_dir` | Carpeta, relativa y dentro del proyecto, donde CUDA guarda los kernels que compila para la GPU mientras trabaja Whisper (`models/whisper/_cache/cuda`, que Git ignora). Se le pasa al proceso de Whisper como `CUDA_CACHE_PATH`, que CUDA lee al arrancar en ese proceso; sin ella, CUDA los dejaría en `%APPDATA%\NVIDIA\ComputeCache`. CUDA no la crea: la crea `SubtitleBuilder` antes de lanzar Whisper (si no puede, error FILESYSTEM). Una ruta absoluta o que salga del proyecto es un error CONFIG |
+| `model_dir` | Carpeta, relativa y dentro del proyecto, donde Whisper busca sus modelos (`medium.pt`) y descarga el que falte (`models/whisper/weights`, que Git ignora). `SubtitleBuilder` se la da al comando de Whisper como `--model_dir` en todos los sitios que lo usan (GUION, IMAGEN, VIDEO, STUDIO, EXPORTAR SRT → TRANSCRIBIR y TRADUCTOR); sin ella, Whisper los dejaría en la carpeta de usuario (`~/.cache/whisper`). Whisper la crea. Una ruta absoluta o que salga del proyecto es un error CONFIG |
 
 **ComfyUI** (`config/comfyui.json`, lo lee `app/shared/comfyui_files.py` la
 primera vez que se genera una imagen o un clip). Todas las claves son

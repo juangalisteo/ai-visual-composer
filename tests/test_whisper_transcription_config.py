@@ -132,7 +132,8 @@ def test_subtitle_builder_uses_the_injected_transcription_config():
 
     command = commands[0]
     assert command[:4] == ["python", "-m", "whisper", str(audio_path)]
-    assert command[4:-2] == list(config.cli_arguments())
+    assert command[4:-4] == list(config.cli_arguments())
+    assert command[-4] == "--model_dir"
     assert command[-2] == "--output_dir"
 
 
@@ -150,21 +151,28 @@ def test_subtitle_builder_reads_config_whisper_json_without_an_injected_config(
     _write_config(
         tmp_path,
         '{"model": " test_model ", "device": "test_device", '
-        '"language": "test_language", "triton_cache_dir": "test_cache/triton"}',
+        '"language": "test_language", "triton_cache_dir": "test_cache/triton", '
+        '"model_dir": "test_cache/models"}',
     )
     builder = SubtitleBuilder()
 
     commands, _ = _run_builder(builder, tmp_path)
 
     expected = WhisperTranscriptionConfig(**TEST_TRANSCRIPTION)
-    assert commands[0][4:-2] == list(expected.cli_arguments())
+    assert commands[0][4:-4] == list(expected.cli_arguments())
+    assert commands[0][-4:-2] == ["--model_dir", str(tmp_path / "test_cache" / "models")]
     assert builder.transcription_config == expected
 
 
 def test_the_project_subtitle_builder_runs_whisper_as_before(tmp_path):
     commands, _ = _run_builder(SubtitleBuilder(), tmp_path)
 
-    assert tuple(commands[0][4:-2]) == B0_CLI_ARGUMENTS
+    assert tuple(commands[0][4:-4]) == B0_CLI_ARGUMENTS
+    # W1: the model is in the project, not in the user folder.
+    assert commands[0][-4:-2] == [
+        "--model_dir",
+        str(Path.cwd() / "models" / "whisper" / "weights"),
+    ]
 
 
 @pytest.mark.parametrize("key", ["model", "device", "language"])

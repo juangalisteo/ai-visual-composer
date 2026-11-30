@@ -6,6 +6,18 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ## [Unreleased]
 
+### Corregido
+
+- **Whisper guardaba sus modelos fuera del proyecto.** El programa no le decía
+  dónde estaban, así que Whisper los leía y los descargaba en la carpeta de
+  usuario (`~/.cache/whisper`). Ahora los busca en `models/whisper/weights/`
+  (clave nueva y obligatoria `model_dir` de `config/whisper.json`, ignorada por
+  Git; si falta o sale del proyecto, error CONFIG) y, si falta el modelo, lo
+  descarga ahí. Vale para todos los sitios que usan Whisper: subtítulos de
+  GUION, IMAGEN y VIDEO, STUDIO, EXPORTAR SRT → TRANSCRIBIR y el TRADUCTOR. El
+  modelo (`medium`) y los subtítulos que salen no cambian. Ver
+  [INSTALL.md §11](docs/INSTALL.md#11-openai-whisper).
+
 ---
 
 ## [3.0.1] - 2026-11-30

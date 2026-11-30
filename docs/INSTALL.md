@@ -550,8 +550,24 @@ Si Whisper está bien instalado, el comando muestra sus opciones disponibles.
 El modelo, el dispositivo y el idioma que usa AI Visual Composer están en
 `config/whisper.json` (en el proyecto, `medium`, `cuda` y `Spanish`; el
 TRADUCTOR transcribe en inglés, con `source_language` de
-`config/translator.json`). Whisper descarga el modelo la primera vez que se usa. Qué significa cada clave:
+`config/translator.json`). Qué significa cada clave:
 [ARCHITECTURE.md §19](ARCHITECTURE.md#19-perfiles-y-configuración).
+
+Los modelos de Whisper van dentro del proyecto, en `models/whisper/weights/`
+(clave `model_dir` de `config/whisper.json`; Git ignora `models/`). El programa
+le da siempre esa carpeta a Whisper (`--model_dir`). Si falta el modelo
+(`medium.pt`, 1,5 GB), Whisper lo descarga ahí la primera vez que se usa y
+comprueba su SHA-256; si ya lo tenías de antes en la carpeta de usuario
+(`~/.cache/whisper`), puedes copiarlo a `models/whisper/weights/` para no
+descargarlo otra vez. El programa ya no usa esa carpeta de usuario: puedes
+borrarla si ningún otro programa tuyo usa Whisper.
+
+```text
+models/whisper/
+  weights/medium.pt     el modelo (model_dir)
+  _cache/triton/        caché de Triton (triton_cache_dir, apartado 12)
+  _cache/cuda/          caché de CUDA (cuda_cache_dir, apartado 12)
+```
 
 Whisper depende de FFmpeg, así que FFmpeg también debe estar disponible en el
 `PATH` del sistema.
@@ -903,6 +919,7 @@ Antes de considerar lista la instalación local:
 [ ] Entorno y pesos de Chatterbox en models/tts/, si usas esa voz
 [ ] Entorno y pesos de Kokoro en models/tts/, si usas sus voces
 [ ] Modelo de NudeNet provisto en models/visual_safety/
+[ ] Modelo de Whisper en models/whisper/weights/ (o se descarga ahí solo)
 [ ] Whisper disponible
 [ ] Assets propios en su sitio, si los usas (música, overlays; ver assets/README.md)
 [ ] Configuración del proyecto revisada
