@@ -31,6 +31,7 @@ from app.modules.translator.transcription import TranslatorTranscriber
 from app.modules.translator.translation import PhraseTranslator, TranslatedPhrase
 from app.modules.translator.video_input import TranslatorVideo
 from app.shared.config_manager import ConfigManager
+from app.shared.media_probe import MediaProbe
 from app.shared.operational_error import create_operational_error
 
 
@@ -60,6 +61,7 @@ class TranslatorExecutionCoordinator:
         voice_config=None,
         video_maker=None,
         profiles=None,
+        media_probe=None,
     ):
         self._settings = settings
         self._transcriber = transcriber
@@ -68,6 +70,7 @@ class TranslatorExecutionCoordinator:
         self._voice_config = voice_config
         self._video_maker = video_maker
         self._profiles = profiles
+        self._media_probe = media_probe
 
     def run(self, *, route, project):
         settings = self._settings or TranslatorSettings()
@@ -94,6 +97,7 @@ class TranslatorExecutionCoordinator:
         profiles = self._profiles or resolve_profiles(
             settings, route.profile_format, route.subtitles
         )
+        video_seconds = self._video_seconds(route.video, profiles.profile)
         video_maker = self._video_maker or FinalVideoMaker()
         transcriber = self._transcriber or TranslatorTranscriber(settings)
         paths = output_paths(project, names)
@@ -111,7 +115,7 @@ class TranslatorExecutionCoordinator:
             dubbing = dubber.dub(
                 translated,
                 route.video.path,
-                route.video.duration,
+                video_seconds,
                 directory,
                 paths.voice,
             )
@@ -136,6 +140,17 @@ class TranslatorExecutionCoordinator:
             dubbing=dubbing,
             final_video=final_video,
         )
+
+    def _video_seconds(self, video, profile):
+        """How long the dubbed video lasts before the voice (S1: the picture rules).
+
+        With the tolerance of the format's STUDIO profile: an English sound
+        that lasts longer than the picture is cut at the end and a shorter
+        one is filled with silence; when both already last the same, the
+        file's length, as before S1.
+        """
+        info = (self._media_probe or MediaProbe()).inspect(video.path)
+        return info.output_duration(profile.max_stream_duration_difference)
 
 
 def _voice_name(voice_config, voice_config_id):

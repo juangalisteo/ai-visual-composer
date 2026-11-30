@@ -305,8 +305,9 @@ def test_run_studio_keeps_the_typed_plan_and_transports_paths_as_path():
     controller.select_studio_input_mode = Mock(
         return_value=StudioInputMode.VIDEO_AUDIO_SRT.value
     )
+    operational_profile = Mock()
     controller._select_studio_operational_profile = Mock(
-        return_value=(operational_key, Mock())
+        return_value=(operational_key, operational_profile)
     )
     controller.select_studio_video_audio_srt_inputs = Mock(
         return_value=(plan.video_path, plan.audio_path)
@@ -319,6 +320,10 @@ def test_run_studio_keeps_the_typed_plan_and_transports_paths_as_path():
 
     assert isinstance(request.route, StudioExecutionRequest)
     assert request.route.plan is plan
+    # The audio tail is measured with the chosen profile's tolerance (S1).
+    controller.select_studio_video_audio_srt_audio_tail.assert_called_once_with(
+        plan, operational_profile
+    )
 
     controller.select_studio_input_mode = Mock(
         return_value=StudioInputMode.SRT_VIDEO.value

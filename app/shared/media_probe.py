@@ -30,10 +30,66 @@ class MediaInfo:
     # Duration of the first audio stream (the file's when FFprobe does not
     # give it); None without audio.
     audio_duration: float | None = None
+    # The type of every stream in file order («video», «audio», «data»…);
+    # None when unknown. A phone video often stores its sound first (S1).
+    stream_types: tuple[str, ...] | None = None
 
     @property
     def has_audio(self):
         return self.audio_codec is not None
+
+    @property
+    def picture_duration(self):
+        """How long the picture lasts: the video stream's, else the file's."""
+        return picture_duration(self.duration, self.video_duration)
+
+    @property
+    def sound_duration(self):
+        """How long the sound lasts (the file's when unknown); None without it."""
+        return sound_duration(self.duration, self.audio_duration, self.has_audio)
+
+    def streams_agree(self, tolerance):
+        """True when picture and sound last the same within ``tolerance``."""
+        return streams_agree(
+            self.picture_duration, self.sound_duration, tolerance
+        )
+
+    def output_duration(self, tolerance):
+        """How long a video made from this file lasts (S1: the picture rules)."""
+        return output_duration(
+            self.duration,
+            self.picture_duration,
+            self.sound_duration,
+            tolerance,
+        )
+
+
+def picture_duration(duration, video_duration):
+    return video_duration if video_duration is not None else duration
+
+
+def sound_duration(duration, audio_duration, has_audio):
+    if not has_audio:
+        return None
+    return audio_duration if audio_duration is not None else duration
+
+
+def streams_agree(picture, sound, tolerance):
+    return sound is not None and abs(picture - sound) <= tolerance
+
+
+def output_duration(duration, picture, sound, tolerance):
+    """The length of a video made from a file whose sound is kept (S1).
+
+    A downloaded or phone video may have more or less sound than picture.
+    When both already last the same within ``tolerance`` (the profile's
+    ``max_stream_duration_difference``) it is the file's length, as before
+    S1; otherwise the picture's: the missing sound is filled with silence and
+    the extra sound is cut at the end. The picture is never changed.
+    """
+    if streams_agree(picture, sound, tolerance):
+        return duration
+    return picture
 
 
 class MediaProbe:
@@ -137,6 +193,7 @@ class MediaProbe:
                 audio_channel_layout=(MediaProbe._optional_text(audio.get("channel_layout")) if audio is not None else None),
                 video_duration=MediaProbe._optional_duration(video.get("duration"), fallback=duration),
                 audio_duration=(MediaProbe._optional_duration(audio.get("duration"), fallback=duration) if audio is not None else None),
+                stream_types=tuple(str(stream.get("codec_type", "")) for stream in streams),
             )
         except (FileNotFoundError, subprocess.CalledProcessError, json.JSONDecodeError, RuntimeError) as error:
             MediaProbe._failure(

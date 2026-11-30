@@ -183,7 +183,12 @@ class StudioVideoAudioSrtService:
                 f"No existe el audio {_MODE_LABEL}: {plan.audio_path}"
             )
         video = self.probe.inspect(plan.video_path)
-        video_duration = video.duration
+        # The video's own sound is not used, but a file whose sound lasts
+        # longer than its picture would set a length the picture cannot fill
+        # (S1): the same length the menu measured (``select_audio_tail``).
+        video_duration = video.output_duration(
+            profile.max_stream_duration_difference
+        )
         if video_duration <= 0:
             raise StudioVideoAudioSrtError(
                 "La duración del video debe ser positiva."

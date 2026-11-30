@@ -227,6 +227,11 @@ class StudioRenderService:
             )
 
         source_info = self.probe.inspect(video_path)
+        # The picture rules: an original sound longer or shorter than the
+        # picture is cut or filled with silence (S1).
+        expected_duration = source_info.output_duration(
+            profile.max_stream_duration_difference
+        )
         subtitles_enabled = subtitle_path is not None
         subtitle_style = None
         subtitle_backend = None
@@ -294,7 +299,7 @@ class StudioRenderService:
             self.runner.run(command)
             generated_duration = self.output_validator.validate(
                 output_path=temporary_path,
-                expected_duration=source_info.duration,
+                expected_duration=expected_duration,
                 profile=profile,
             )
             self.promote(temporary_path, principal_path)
@@ -311,7 +316,7 @@ class StudioRenderService:
         )
 
         final_output_path = principal_path
-        final_expected_duration = source_info.duration
+        final_expected_duration = expected_duration
         final_generated_duration = generated_duration
         intro_outro_command = ()
         normalized_positions = ()
@@ -377,12 +382,16 @@ class StudioRenderService:
     def source_meets_output(source_info, profile):
         """True when the source already meets the output contract.
 
-        The same checks as the output validator, plus square pixels: the
-        render would add ``setsar=1``.
+        The same checks as the output validator, plus square pixels (the
+        render would add ``setsar=1``) and picture and sound that already
+        last the same: a copy cannot fill or cut the sound (S1).
         """
         return (
             not StudioOutputValidator.contract_mismatches(source_info, profile)
             and source_info.sample_aspect_ratio in (None, "1:1")
+            and source_info.streams_agree(
+                profile.max_stream_duration_difference
+            )
         )
 
     @staticmethod
@@ -460,7 +469,9 @@ class StudioRenderService:
                 f"force_style='{self._escape_style(subtitle_style)}'[vout]"
             )
 
-        duration = f"{source_info.duration:.6f}"
+        duration = (
+            f"{source_info.output_duration(profile.max_stream_duration_difference):.6f}"
+        )
         audio_format = (
             f"aresample={profile.audio_sample_rate},"
             "aformat="

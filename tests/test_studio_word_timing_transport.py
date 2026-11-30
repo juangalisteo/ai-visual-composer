@@ -10,6 +10,7 @@ from app.modules.subtitles.policies.timing import (
     SubtitleTiming,
     WordTiming,
 )
+from app.shared.media_probe import MediaInfo
 from app.shared.profile_identity import OperationalProfileKey, ProfileComponent
 from app.shared.subtitle_profile_identity import SubtitleProfileKey
 from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
@@ -47,6 +48,7 @@ def _profile():
         audio_bitrate="192k",
         audio_channels=2,
         movflags="+faststart",
+        max_stream_duration_difference=0.25,
     )
 
 
@@ -88,7 +90,17 @@ def _render_ass(tmp_path, effect, family="minimalista"):
     service = StudioRenderService(
         runner=Runner(),
         probe=SimpleNamespace(
-            inspect=lambda path: SimpleNamespace(duration=1.0, has_audio=True),
+            inspect=lambda path: MediaInfo(
+                duration=1.0,
+                width=1080,
+                height=1920,
+                fps=30.0,
+                pixel_format="yuv420p",
+                video_codec="h264",
+                audio_codec="aac",
+                audio_sample_rate=48_000,
+                audio_channels=2,
+            ),
         ),
         output_validator=Validator(),
     )

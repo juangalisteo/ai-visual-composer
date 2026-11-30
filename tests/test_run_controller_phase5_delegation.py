@@ -50,7 +50,9 @@ def test_run_controller_delegates_all_phase_five_studio_routes():
         audio_path,
     )
     assert controller.select_studio_video_audio_srt_subtitle() == subtitle_path
-    assert controller.select_studio_video_audio_srt_audio_tail(combined_plan) is (
+    assert controller.select_studio_video_audio_srt_audio_tail(
+        combined_plan, profile
+    ) is (
         combined_plan
     )
     assert controller._select_studio_montage_order(candidates) == (
@@ -94,6 +96,7 @@ def test_run_controller_delegates_all_phase_five_studio_routes():
     )
     video_audio_selection.select_audio_tail.assert_called_once_with(
         combined_plan,
+        profile,
         **common,
     )
     montage_selection.select_plan.assert_called_once_with(

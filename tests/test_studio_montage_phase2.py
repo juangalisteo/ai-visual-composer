@@ -206,6 +206,7 @@ class StudioMontagePhase2Test(unittest.TestCase):
                         service._requires_normalization(
                             self._info(**{field: value}),
                             contract,
+                            self.output_profile,
                         ),
                         label,
                     )
@@ -224,7 +225,9 @@ class StudioMontagePhase2Test(unittest.TestCase):
                 ((plan.clips[0], self._info()),),
                 self.output_profile,
             )
-            self.assertTrue(service._requires_normalization(no_audio, contract))
+            self.assertTrue(service._requires_normalization(
+                no_audio, contract, self.output_profile
+            ))
 
     def test_corrupt_or_incomplete_clip_metadata_fails_before_concat(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from app.modules.video.ffmpeg.runner import Runner
 from app.modules.video.video_validator import VideoValidator
+from app.shared import media_probe
 
 
 INTRO_OUTRO_DIRECTORY = Path(
@@ -125,10 +126,34 @@ class IntroOutroMediaInfo:
     audio_codec: str | None
     audio_sample_rate: int | None
     audio_channels: int | None
+    video_duration: float | None = None
+    audio_duration: float | None = None
 
     @property
     def has_audio(self):
         return self.audio_codec is not None
+
+    def streams_agree(self, tolerance):
+        """True when picture and sound last the same within ``tolerance``."""
+        return media_probe.streams_agree(
+            media_probe.picture_duration(self.duration, self.video_duration),
+            self._sound_duration(),
+            tolerance,
+        )
+
+    def output_duration(self, tolerance):
+        """How long the resource lasts once prepared (S1: the picture rules)."""
+        return media_probe.output_duration(
+            self.duration,
+            media_probe.picture_duration(self.duration, self.video_duration),
+            self._sound_duration(),
+            tolerance,
+        )
+
+    def _sound_duration(self):
+        return media_probe.sound_duration(
+            self.duration, self.audio_duration, self.has_audio
+        )
 
 
 class IntroOutroMediaProbe:
@@ -149,7 +174,7 @@ class IntroOutroMediaProbe:
                 "format=duration:"
                 "stream=codec_type,codec_name,width,height,"
                 "avg_frame_rate,time_base,sample_aspect_ratio,"
-                "pix_fmt,sample_rate,channels"
+                "pix_fmt,sample_rate,channels,duration"
             ),
             "-of",
             "json",
@@ -228,7 +253,20 @@ class IntroOutroMediaProbe:
                 and audio.get("channels")
                 else None
             ),
+            video_duration=self._stream_duration(video),
+            audio_duration=(
+                self._stream_duration(audio) if audio is not None else None
+            ),
         )
+
+    @staticmethod
+    def _stream_duration(stream):
+        """The stream's own duration; None when FFprobe does not give one."""
+        try:
+            duration = float(stream.get("duration"))
+        except (TypeError, ValueError):
+            return None
+        return duration if duration > 0 else None
 
 
 @dataclass(frozen=True)
@@ -308,7 +346,9 @@ class IntroOutroComposer:
                     self.runner.run(normalize_command)
                     self.validator.validate(
                         output_path=normalized_path,
-                        expected_duration=asset_info.duration,
+                        expected_duration=asset_info.output_duration(
+                            self._max_stream_duration_difference(config)
+                        ),
                         max_duration_difference=(
                             self._max_duration_difference(config)
                         ),
@@ -343,7 +383,9 @@ class IntroOutroComposer:
             )
             result = self.runner.run(concat_command)
             expected_duration = float(expected_main_duration) + sum(
-                asset_info.duration
+                asset_info.output_duration(
+                    self._max_stream_duration_difference(config)
+                )
                 for _, asset_info in asset_infos
             )
             self.validator.validate(
@@ -381,6 +423,10 @@ class IntroOutroComposer:
     ):
         expected_video_codec = self._codec_name(config.codec)
         return any((
+            # A copy cannot fill or cut the sound of the resource (S1).
+            not asset_info.streams_agree(
+                self._max_stream_duration_difference(config)
+            ),
             asset_info.width != main_info.width,
             asset_info.height != main_info.height,
             abs(asset_info.fps - main_info.fps) > 0.01,
@@ -404,6 +450,9 @@ class IntroOutroComposer:
     ):
         source_path = Path(source_path)
         output_path = Path(output_path)
+        duration = source_info.output_duration(
+            self._max_stream_duration_difference(config)
+        )
         audio_sample_rate = target_info.audio_sample_rate
         audio_channels = target_info.audio_channels
         command = [
@@ -442,7 +491,7 @@ class IntroOutroComposer:
             f"aresample={audio_sample_rate},"
             f"aformat=channel_layouts={self._channel_layout(audio_channels)},"
             "apad,"
-            f"atrim=duration={source_info.duration:.6f},"
+            f"atrim=duration={duration:.6f},"
             "asetpts=PTS-STARTPTS[aout]"
         )
         command.extend([
@@ -453,7 +502,7 @@ class IntroOutroComposer:
             "-map",
             "[aout]",
             "-t",
-            f"{source_info.duration:.6f}",
+            f"{duration:.6f}",
             "-c:v",
             config.codec,
             "-preset",

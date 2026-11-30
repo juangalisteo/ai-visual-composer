@@ -35,6 +35,7 @@ from app.modules.video.intro_outro import (
     IntroOutroPlan,
     IntroOutroSelection,
 )
+from app.shared.media_probe import MediaInfo
 from app.shared.operational_error import OperationalError
 from app.shared.profile_identity import OperationalProfileKey
 from app.shared.profile_resolver import ProfileResolver
@@ -383,8 +384,16 @@ class StudioPhase5Test(unittest.TestCase):
                 runner=runner,
                 probe=Mock(
                     inspect=Mock(
-                        return_value=SimpleNamespace(
-                            duration=4.0, has_audio=True
+                        return_value=MediaInfo(
+                            duration=4.0,
+                            width=640,
+                            height=360,
+                            fps=24.0,
+                            pixel_format="yuv420p",
+                            video_codec="h264",
+                            audio_codec="aac",
+                            audio_sample_rate=48000,
+                            audio_channels=2,
                         )
                     )
                 ),
@@ -490,8 +499,16 @@ class StudioPhase5Test(unittest.TestCase):
                 runner=runner,
                 probe=Mock(
                     inspect=Mock(
-                        return_value=SimpleNamespace(
-                            duration=4.0, has_audio=True
+                        return_value=MediaInfo(
+                            duration=4.0,
+                            width=640,
+                            height=360,
+                            fps=24.0,
+                            pixel_format="yuv420p",
+                            video_codec="h264",
+                            audio_codec="aac",
+                            audio_sample_rate=48000,
+                            audio_channels=2,
                         )
                     )
                 ),

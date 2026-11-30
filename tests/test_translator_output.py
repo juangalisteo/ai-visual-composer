@@ -36,7 +36,14 @@ from app.modules.translator.settings import TranslatorFormat, TranslatorSettings
 from app.modules.translator.translation import TranslatedPhrase
 from app.modules.translator.video_input import TranslatorVideo
 from app.shared.operational_error import OperationalError, create_operational_error
-from tests.translator_fakes import DUBBING_RULES, PROFILES, VOICE_CONFIG, FakeDubber, FakeVideoMaker
+from tests.translator_fakes import (
+    DUBBING_RULES,
+    PROFILES,
+    VOICE_CONFIG,
+    FakeDubber,
+    FakeProbe,
+    FakeVideoMaker,
+)
 
 
 NAMES = TranslatorOutputNames(
@@ -179,7 +186,7 @@ class Settings:
         return self.root / "tmp" / "work"
 
 
-def _run(tmp_path, translate):
+def _run(tmp_path, translate, probe=None):
     words = (WordTiming("Hello", 0.0, 0.5), WordTiming("there.", 0.6, 1.5), WordTiming("Bye.", 2.0, 2.4))
     translator = SimpleNamespace(prepare=lambda: None, translate=translate)
     project = SimpleNamespace(
@@ -198,6 +205,7 @@ def _run(tmp_path, translate):
         voice_config=VOICE_CONFIG,
         video_maker=FakeVideoMaker(),
         profiles=PROFILES,
+        media_probe=probe or FakeProbe(video.duration),
     ).run(route=SimpleNamespace(video=video, voice_config_id="test_voice"), project=project), project
 
 

@@ -33,6 +33,20 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   `max_stream_duration_difference` de cada perfil (0,25 s); si no, error claro.
   Vale para el vídeo final de GUION, IMAGEN y VIDEO, para INTRO / OUTRO y para
   todo lo que publica STUDIO.
+- **STUDIO ya no se para con un vídeo cuyo sonido dura más o menos que la
+  imagen.** Con la validación de pistas, un vídeo descargado o de móvil con el
+  sonido más de 0,25 s más largo o más corto que la imagen acababa en error.
+  Ahora manda la imagen: si las pistas ya casi coinciden (dentro de
+  `max_stream_duration_difference` del perfil), el vídeo sale como antes; si
+  no, sale con la duración de la imagen, con silencio al final si falta sonido
+  y con el sonido cortado si sobra. La imagen y los tiempos del SRT no cambian.
+  Vale para SOLO VIDEO, SRT + VIDEO, INTRO / OUTRO (también para sus recursos),
+  MONTAJE VÍDEOS, VIDEO + AUDIO | SRT y el TRADUCTOR. La copia sin volver a
+  codificar solo se usa si las pistas ya coinciden.
+- **MONTAJE VÍDEOS con un vídeo de móvil delante.** Muchos vídeos de móvil
+  guardan el sonido antes que la imagen; si otro clip del montaje había que
+  normalizarlo, la unión sin recodificar mezclaba las pistas y el montaje
+  acababa en error. Ahora ese clip también se normaliza.
 
 ---
 

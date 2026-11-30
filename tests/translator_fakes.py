@@ -3,6 +3,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 
+from app.shared.media_probe import MediaInfo
 from app.modules.translator.dubbing import (
     DubbedPhrase,
     DubbingResult,
@@ -45,7 +46,36 @@ class FakeDubber:
         )
 
 
-PROFILES = SimpleNamespace(profile=SimpleNamespace(fps=30), subtitle_profile=None)
+PROFILES = SimpleNamespace(
+    profile=SimpleNamespace(fps=30, max_stream_duration_difference=0.25),
+    subtitle_profile=None,
+)
+
+
+class FakeProbe:
+    """FFprobe of a video of ``duration`` (picture and sound alike unless given)."""
+
+    def __init__(self, duration=1.0, video_duration=None, audio_duration=None):
+        self.duration = duration
+        self.video_duration = video_duration
+        self.audio_duration = audio_duration
+        self.paths = []
+
+    def inspect(self, path):
+        self.paths.append(Path(path))
+        return MediaInfo(
+            duration=self.duration,
+            width=720,
+            height=1280,
+            fps=30.0,
+            pixel_format="yuv420p",
+            video_codec="h264",
+            audio_codec="aac",
+            audio_sample_rate=48000,
+            audio_channels=2,
+            video_duration=self.video_duration,
+            audio_duration=self.audio_duration,
+        )
 
 
 class FakeVideoMaker:
