@@ -389,6 +389,33 @@ def test_video_audio_srt_lasts_the_picture_of_a_video_with_more_sound(tmp_path):
     assert audio_stream == pytest.approx(2.0, abs=STREAM_MARGIN)
 
 
+def test_the_audio_tail_question_measures_the_picture_like_the_render():
+    from unittest.mock import Mock
+
+    from app.controllers.interaction.studio.video_audio_srt_selection import (
+        StudioVideoAudioSrtSelection,
+    )
+
+    probe = Mock()
+    probe.inspect.return_value = _info(11.0, video_duration=10.0, audio_duration=11.0)
+    probe.get_duration.return_value = 10.5
+    selector = Mock()
+    selection = StudioVideoAudioSrtSelection(
+        Mock(), Mock(), probe, Mock(), audio_tail_margin=Mock(return_value=0.1)
+    )
+
+    plan = selection.select_audio_tail(
+        StudioVideoAudioSrtPlan(Path("v.mp4"), Path("a.mp3")),
+        _profile(),
+        writer=Mock(),
+        selector=selector,
+    )
+
+    # 10.5 s of new audio is not shorter than the 10 s of picture: no question.
+    selector.assert_not_called()
+    assert plan.video_duration == 10.0
+
+
 # TRADUCTOR: the dubbing starts from the same length.
 
 
