@@ -15,7 +15,7 @@ from app.modules.translator.settings import TranslatorSettings
 from app.modules.translator.transcription import TranslatorTranscriber
 from app.modules.translator.video_input import TranslatorVideo
 from app.shared.operational_error import OperationalError, create_operational_error
-from tests.translator_fakes import PROFILES, VOICE_CONFIG, FakeDubber, FakeVideoMaker
+from tests.translator_fakes import PROFILES, VOICE_CONFIG, FakeDubber, FakeProbe, FakeVideoMaker
 
 
 RULES = PhraseRules(
@@ -268,6 +268,7 @@ def test_the_coordinator_turns_the_transcription_into_phrases(tmp_path, monkeypa
         voice_config=VOICE_CONFIG,
         video_maker=FakeVideoMaker(),
         profiles=PROFILES,
+        media_probe=FakeProbe(video.duration),
     ).run(route=SimpleNamespace(video=video, voice_config_id="test_voice"), project=project)
     assert result.video == video
     assert result.word_count == 2

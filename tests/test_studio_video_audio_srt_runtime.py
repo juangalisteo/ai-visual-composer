@@ -391,7 +391,8 @@ def test_audio_tail_selection_only_prompts_when_audio_is_shorter(
     controller._select_from_list = Mock(return_value=choice)
 
     selected = controller.select_studio_video_audio_srt_audio_tail(
-        StudioVideoAudioSrtPlan(video, audio)
+        StudioVideoAudioSrtPlan(video, audio),
+        SimpleNamespace(max_stream_duration_difference=0.25),
     )
 
     assert selected.video_duration == 8.0

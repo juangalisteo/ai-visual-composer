@@ -27,6 +27,9 @@ from app.shared.screen_number import screen_decimal
 
 
 _MODE_LABEL = StudioInputMode.MONTAJE_VIDEOS.label
+# Stream order of a normalized clip (``build_normalize_command`` maps the
+# picture and then the sound).
+_NORMALIZED_STREAM_TYPES = ("video", "audio")
 
 
 class StudioMontageInputError(ValueError):
@@ -483,7 +486,7 @@ class StudioMontageService:
         if plan.transitions_enabled:
             self._require_transition_durations(inspected, profile)
 
-        if self._can_stream_copy(inspected):
+        if self._can_stream_copy(inspected, profile):
             prepared = tuple(
                 StudioMontagePreparedClip(clip, info)
                 for clip, info in inspected
@@ -496,7 +499,7 @@ class StudioMontageService:
         normalizations = tuple(
             (clip, info)
             for clip, info in inspected
-            if self._requires_normalization(info, contract)
+            if self._requires_normalization(info, contract, profile)
         )
         preparation_duration = time.perf_counter() - started
         prepared_by_clip = {
@@ -794,7 +797,18 @@ class StudioMontageService:
             )
         )
 
-    def _can_stream_copy(self, inspected):
+    def _can_stream_copy(self, inspected, profile):
+        # A clip whose sound lasts more or less than its picture is encoded
+        # to fill or cut its sound (S1): the concat copy cannot.
+        if not all(
+            info.streams_agree(profile.max_stream_duration_difference)
+            for _, info in inspected
+        ):
+            return False
+        # The concat copy joins the streams by their place in each file: a
+        # clip with its sound first cannot follow one with its picture first.
+        if len({info.stream_types for _, info in inspected}) > 1:
+            return False
         reference_clip, reference_info = inspected[0]
         try:
             self._require_complete_metadata(reference_clip, reference_info)
@@ -922,7 +936,17 @@ class StudioMontageService:
             audio_channel_layout=self._channel_layout(profile.audio_channels),
         )
 
-    def _requires_normalization(self, info, contract):
+    def _requires_normalization(self, info, contract, profile):
+        if not info.streams_agree(profile.max_stream_duration_difference):
+            return True
+        # A normalized clip has its picture first and its sound second; a
+        # clip kept as it is must have them in that order to be joined with
+        # it (a phone video often stores its sound first).
+        if (
+            info.stream_types is not None
+            and info.stream_types != _NORMALIZED_STREAM_TYPES
+        ):
+            return True
         if not self._has_complete_video_metadata(info):
             return True
         if not self._has_complete_audio_metadata(info):
@@ -961,7 +985,9 @@ class StudioMontageService:
             self.runner.run(command)
             self.validator.validate(
                 output_path=output_path,
-                expected_duration=source_info.duration,
+                expected_duration=source_info.output_duration(
+                    profile.max_stream_duration_difference
+                ),
                 max_duration_difference=profile.max_duration_difference,
             )
         except OperationalError:
@@ -1020,6 +1046,9 @@ class StudioMontageService:
             audio_source = "[1:a:0]"
 
         video_time_base = self._time_base_expression(contract.time_base)
+        duration = source_info.output_duration(
+            profile.max_stream_duration_difference
+        )
         filters = (
             "[0:v:0]"
             f"scale={contract.width}:{contract.height}:"
@@ -1035,13 +1064,13 @@ class StudioMontageService:
             f"sample_rates={contract.audio_sample_rate}:"
             f"channel_layouts={contract.audio_channel_layout},"
             "apad,"
-            f"atrim=duration={source_info.duration:.6f},"
+            f"atrim=duration={duration:.6f},"
             "asetpts=PTS-STARTPTS[aout]"
         )
         command.extend([
             "-filter_complex", filters,
             "-map", "[vout]", "-map", "[aout]",
-            "-t", f"{source_info.duration:.6f}",
+            "-t", f"{duration:.6f}",
             "-c:v", self._video_encoder(contract.video_codec, profile),
             "-preset", profile.preset,
             "-crf", str(profile.crf),

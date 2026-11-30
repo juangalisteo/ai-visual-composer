@@ -443,9 +443,10 @@ class RunController:
             select_subtitle=self.select_studio_video_audio_srt_subtitle,
         )
 
-    def select_studio_video_audio_srt_audio_tail(self, plan):
+    def select_studio_video_audio_srt_audio_tail(self, plan, profile):
         return self.studio_video_audio_srt_selection.select_audio_tail(
             plan,
+            profile,
             writer=self._print,
             selector=self._select_from_list,
         )
@@ -609,7 +610,7 @@ class RunController:
     def _run_studio(self):
         input_mode = self.select_studio_input_mode()
         if input_mode == StudioInputMode.VIDEO_AUDIO_SRT.value:
-            profile_key, _ = self._select_studio_operational_profile()
+            profile_key, profile = self._select_studio_operational_profile()
             video_path, audio_path = self.select_studio_video_audio_srt_inputs()
             self._print("\nSUBTÍTULOS\n")
             self._print("1. Sí")
@@ -630,7 +631,7 @@ class RunController:
                 audio_path=audio_path,
                 subtitle_path=subtitle_path,
             )
-            plan = self.select_studio_video_audio_srt_audio_tail(plan)
+            plan = self.select_studio_video_audio_srt_audio_tail(plan, profile)
             project_name, overwrite_project = self.ask_project()
             return ApplicationExecutionRequest(
                 project_name=project_name,

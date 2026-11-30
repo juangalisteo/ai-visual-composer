@@ -67,6 +67,7 @@ class StudioMontagePhase3ContractTest(unittest.TestCase):
             service._requires_normalization(
                 self._info(sample_aspect_ratio=None),
                 contract,
+                self.profile,
             )
         )
         self.assertIsNone(MediaProbe._optional_text("N/A"))
@@ -96,6 +97,7 @@ class StudioMontagePhase3ContractTest(unittest.TestCase):
                     service._requires_normalization(
                         self._info(**{field: value}),
                         contract,
+                        self.profile,
                     )
                 )
 
@@ -125,7 +127,7 @@ class StudioMontagePhase3ContractTest(unittest.TestCase):
             command[command.index("-filter_complex") + 1],
         )
         self.assertIn("-video_track_timescale", command)
-        self.assertTrue(service._requires_normalization(source, contract))
+        self.assertTrue(service._requires_normalization(source, contract, self.profile))
 
     def test_preparation_and_normalization_use_non_overlapping_clocks(self):
         with tempfile.TemporaryDirectory() as directory:

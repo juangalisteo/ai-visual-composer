@@ -8,6 +8,7 @@ on 23 s after the voice.
 import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -31,6 +32,10 @@ KEY = OperationalProfileKey("studio", "vertical", "studio_vertical")
 
 def _profile():
     return StudioProfileLoader().load(ProfileResolver().load_operational(KEY), KEY)
+
+
+# Only the stream tolerance of the chosen STUDIO profile is read (S1).
+_TOLERANCE_PROFILE = SimpleNamespace(max_stream_duration_difference=0.25)
 
 
 def _info(duration):
@@ -60,6 +65,7 @@ def test_the_menu_offers_the_three_options_and_keeps_the_old_ones():
 
     plan = selection.select_audio_tail(
         StudioVideoAudioSrtPlan(Path("PARIS.mp4"), Path("PARIS.mp3")),
+        _TOLERANCE_PROFILE,
         writer=messages.append,
         selector=selector,
     )

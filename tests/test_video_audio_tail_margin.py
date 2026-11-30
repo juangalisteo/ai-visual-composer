@@ -8,6 +8,7 @@ nothing is asked and nothing is added.
 import json
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -29,6 +30,10 @@ from app.shared.profile_resolver import ProfileResolver
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+
+
+# Only the stream tolerance of the chosen STUDIO profile is read (S1).
+_TOLERANCE_PROFILE = SimpleNamespace(max_stream_duration_difference=0.25)
 
 
 def _info(duration):
@@ -66,6 +71,7 @@ def test_no_question_when_the_audio_is_not_shorter_than_the_margin(audio_duratio
 
     plan = selection.select_audio_tail(
         StudioVideoAudioSrtPlan(Path("v.mp4"), Path("a.mp3")),
+        _TOLERANCE_PROFILE,
         writer=messages.append,
         selector=selector,
     )
@@ -89,6 +95,7 @@ def test_from_the_margin_on_the_question_is_asked(video_duration, audio_duration
 
     plan = selection.select_audio_tail(
         StudioVideoAudioSrtPlan(Path("v.mp4"), Path("a.mp3")),
+        _TOLERANCE_PROFILE,
         writer=messages.append,
         selector=Mock(return_value="silence"),
     )
@@ -103,6 +110,7 @@ def test_a_longer_audio_never_reads_the_margin():
 
     selection.select_audio_tail(
         StudioVideoAudioSrtPlan(Path("v.mp4"), Path("a.mp3")),
+        _TOLERANCE_PROFILE,
         writer=lambda message: None,
         selector=Mock(),
     )
@@ -116,6 +124,7 @@ def test_zero_margin_asks_for_any_difference():
 
     plan = selection.select_audio_tail(
         StudioVideoAudioSrtPlan(Path("v.mp4"), Path("a.mp3")),
+        _TOLERANCE_PROFILE,
         writer=lambda message: None,
         selector=selector,
     )
@@ -133,6 +142,7 @@ def test_the_default_margin_comes_from_config_studio(monkeypatch):
 
     plan = selection.select_audio_tail(
         StudioVideoAudioSrtPlan(Path("v.mp4"), Path("a.mp3")),
+        _TOLERANCE_PROFILE,
         writer=lambda message: None,
         selector=Mock(),
     )

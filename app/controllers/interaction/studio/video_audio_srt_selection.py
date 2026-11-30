@@ -100,8 +100,12 @@ class StudioVideoAudioSrtSelection:
         except StudioVideoAudioSrtInputError as error:
             raise _input_error(error, _MEDIA_INPUT_ACTION) from error
 
-    def select_audio_tail(self, plan, writer=None, selector=None):
-        video_duration = self._media_probe.inspect(plan.video_path).duration
+    def select_audio_tail(self, plan, profile, writer=None, selector=None):
+        # Measured as the render will (S1): ``profile`` is the chosen STUDIO
+        # profile, whose stream tolerance decides the video's length.
+        video_duration = self._media_probe.inspect(
+            plan.video_path
+        ).output_duration(profile.max_stream_duration_difference)
         audio_duration = self._media_probe.get_duration(plan.audio_path)
         if audio_duration >= video_duration:
             return replace(
