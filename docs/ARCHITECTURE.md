@@ -1222,7 +1222,7 @@ repetirlo.
 
 ## 24. Estado de versión
 
-- **Última versión cerrada:** `v3.0.0` (tag de Git; la anterior, `v2.0.0`).
+- **Última versión cerrada:** `v3.0.1` (tag de Git; la anterior, `v3.0.0`).
   Sus cambios están en [CHANGELOG.md](../CHANGELOG.md).
 - **Lo que venga después** se anota en el bloque [Unreleased] del CHANGELOG.
 
