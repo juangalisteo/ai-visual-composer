@@ -171,7 +171,7 @@ def test_typed_standard_injects_its_explicit_config_into_profile_consumers():
     config.get_ai_config.return_value = object()
     config.get_profile_config.return_value = profile
     telemetry = _telemetry()
-    request = _standard_request(pipeline_mode="full")
+    request = _standard_request(pipeline_mode="full", image_quality="rapida")
 
     with patch.object(start, "ProjectManager", return_value=project), patch.object(
         start, "ConfigManager", return_value=config
@@ -199,7 +199,9 @@ def test_typed_standard_injects_its_explicit_config_into_profile_consumers():
         config_manager=config,
         project=project,
     )
-    image_builder.assert_called_once_with(profile=profile, project=project)
+    image_builder.assert_called_once_with(
+        profile=profile, project=project, image_quality="rapida"
+    )
     assert video_builder.call_args.kwargs["config_manager"] is config
     assert video_builder.call_args.kwargs["project"] is project
     assert video_builder.call_args.kwargs["overlays_mode"] == "off"
@@ -502,7 +504,7 @@ def test_typed_design_image_dispatches_only_to_design_image():
         overwrite_project=False,
         operational_profile_key=_profile_key(ProfileComponent.IMAGEN),
         subtitle_profile_key=None,
-        route=DesignExecutionRequest(mode="design_image"),
+        route=DesignExecutionRequest(mode="design_image", image_quality="rapida"),
     )
 
     with patch.object(start, "ProjectManager", return_value=project) as projects, patch.object(
@@ -512,6 +514,7 @@ def test_typed_design_image_dispatches_only_to_design_image():
 
     assert result == Path("images.json")
     assert run_image.call_args.kwargs["project"] is project
+    assert run_image.call_args.kwargs["image_quality"] == "rapida"
     projects.assert_called_once_with(project_name=request.project_name)
     project.setup.assert_not_called()
     run_video.assert_not_called()
@@ -525,7 +528,7 @@ def test_typed_design_video_transports_the_existing_operational_key():
         overwrite_project=False,
         operational_profile_key=operational_profile_key,
         subtitle_profile_key=None,
-        route=DesignExecutionRequest(mode="design_video"),
+        route=DesignExecutionRequest(mode="design_video", image_quality="normal"),
     )
 
     with patch.object(start, "ProjectManager", return_value=project) as projects, patch.object(
@@ -535,6 +538,7 @@ def test_typed_design_video_transports_the_existing_operational_key():
 
     assert result == Path("scene_001.mkv")
     assert run_video.call_args.kwargs["profile_key"] is operational_profile_key
+    assert run_video.call_args.kwargs["image_quality"] == "normal"
     assert (
         run_video.call_args.kwargs["config_manager"]
         .get_operational_profile_key()

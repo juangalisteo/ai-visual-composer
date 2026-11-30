@@ -14,6 +14,7 @@ from app.modules.audio.music_selector import MusicSelector
 from app.modules.audio.tts_contracts import TtsVoiceConfigurationError
 from app.modules.audio.voice_builder import VoiceBuilder
 from app.modules.images.image_builder import ImageBuilder
+from app.modules.images.image_quality import add_image_quality_detail
 from app.modules.script import (
     ScriptAdjustment,
     ScriptOperation,
@@ -354,12 +355,14 @@ class StandardExecutionCoordinator:
             image_builder = ImageBuilder(
                 profile=profile,
                 project=project,
+                image_quality=route.image_quality,
             )
             images_manifest_path, images_elapsed = (
                 self._pipeline_telemetry.measure_stage(
                     image_builder.build
                 )
             )
+            add_image_quality_detail(summary, image_builder)
 
             stage_times["Imágenes"] = (
                 images_elapsed

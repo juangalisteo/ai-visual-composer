@@ -421,6 +421,9 @@ class StudioMontageService:
                             profile.max_duration_difference
                         ),
                         expected_info=expected_info,
+                        max_stream_duration_difference=(
+                            profile.max_stream_duration_difference
+                        ),
                     )
                 except OperationalError:
                     raise
@@ -1077,11 +1080,13 @@ class StudioMontageService:
         expected_duration,
         max_duration_difference,
         expected_info,
+        max_stream_duration_difference=None,
     ):
         generated_duration = self.validator.validate(
             output_path=output_path,
             expected_duration=expected_duration,
             max_duration_difference=max_duration_difference,
+            max_stream_duration_difference=max_stream_duration_difference,
         )
         generated_info = self.probe.inspect(output_path)
         self._require_complete_metadata(

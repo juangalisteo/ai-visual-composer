@@ -44,6 +44,7 @@ class StudioMontagePhase2Test(unittest.TestCase):
             audio_channels=2,
             movflags="+faststart",
             max_duration_difference=0.2,
+            max_stream_duration_difference=0.25,
             transition_duration=0.50,
         )
 
@@ -140,6 +141,11 @@ class StudioMontagePhase2Test(unittest.TestCase):
             self.assertEqual(3, result.clip_count)
             self.assertEqual(4.5, result.expected_duration)
             self.assertTrue(output_path.is_file())
+            final_check = service.validator.validate.call_args.kwargs
+            self.assertEqual(
+                self.output_profile.max_stream_duration_difference,
+                final_check["max_stream_duration_difference"],
+            )
             self.assertFalse(any(root.glob("**/*.ffconcat")))
 
     def test_manifest_escapes_paths_with_spaces_without_touching_sources(self):
@@ -404,6 +410,7 @@ class StudioMontagePhase2RealFFmpegTest(unittest.TestCase):
     profile = SimpleNamespace(
         movflags="+faststart",
         max_duration_difference=0.25,
+        max_stream_duration_difference=0.25,
     )
 
     @staticmethod

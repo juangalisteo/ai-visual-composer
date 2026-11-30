@@ -258,6 +258,7 @@ class RunController:
         music_category = None
         overlays_mode = "off"
         intro_outro_selection = None
+        image_quality = None
 
         if pipeline_mode not in {
             "design_image",
@@ -265,6 +266,13 @@ class RunController:
         }:
             voice_config = self.select_voice_config()
             music_category = self.select_music_category()
+
+        # Every route that generates images with Flux asks it.
+        if produces_final_video or pipeline_mode in {
+            "design_image",
+            "design_video"
+        }:
+            image_quality = self.select_image_quality()
 
         if produces_final_video:
             overlays_mode = self.select_overlays_mode()
@@ -279,7 +287,10 @@ class RunController:
             "design_image",
             "design_video"
         }:
-            route = DesignExecutionRequest(mode=pipeline_mode)
+            route = DesignExecutionRequest(
+                mode=pipeline_mode,
+                image_quality=image_quality,
+            )
         else:
             route = StandardExecutionRequest(
                 pipeline_mode=pipeline_mode,
@@ -289,6 +300,7 @@ class RunController:
                 music_category=music_category,
                 overlays_mode=overlays_mode,
                 intro_outro_plan=intro_outro_selection,
+                image_quality=image_quality,
             )
         return ApplicationExecutionRequest(
             project_name=project_name,
@@ -514,6 +526,12 @@ class RunController:
 
     def select_music_category(self):
         return self.common_options.select_music_category(
+            writer=self._print,
+            selector=self._select_from_list,
+        )
+
+    def select_image_quality(self):
+        return self.common_options.select_image_quality(
             writer=self._print,
             selector=self._select_from_list,
         )

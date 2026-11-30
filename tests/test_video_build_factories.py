@@ -747,7 +747,8 @@ class VideoBuildFactoriesTest(
                 output_path=Path("out.mp4")
             ),
             timeline=SimpleNamespace(
-                audio_duration=4.0
+                audio_duration=4.0,
+                image_duration=4.0
             )
         )
         components = VideoBuildComponents(
@@ -836,7 +837,10 @@ class VideoBuildFactoriesTest(
                 Path("effect.mov"),
             ),
             overlay_loop_file=True,
-            visual_effect_loop_file=False
+            visual_effect_loop_file=False,
+            scene_durations=(
+                4.0,
+            )
         )
 
     def test_overlay_mode_off_disables_overlays_in_memory(

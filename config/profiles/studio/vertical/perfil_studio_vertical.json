@@ -25,7 +25,8 @@
                 "channels": 2
             },
             "validation": {
-                "max_duration_difference": 0.2
+                "max_duration_difference": 0.2,
+                "max_stream_duration_difference": 0.25
             }
         },
         "montage": {

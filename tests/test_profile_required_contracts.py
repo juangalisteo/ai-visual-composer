@@ -186,6 +186,7 @@ class RequiredProfileContractsTest(unittest.TestCase):
             ("audio", "codec"),
             ("audio", "bitrate"),
             ("validation", "max_duration_difference"),
+            ("validation", "max_stream_duration_difference"),
         )
 
         for section, key in critical_paths:

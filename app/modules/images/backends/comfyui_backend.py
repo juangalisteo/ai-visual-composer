@@ -5,6 +5,7 @@ import urllib.parse
 import urllib.request
 import uuid
 
+from app.modules.images.image_quality import apply_image_quality
 from app.shared.comfyui_files import (
     ComfyUIJobFolder,
     load_comfyui_settings,
@@ -54,12 +55,20 @@ class ComfyUIBackend:
         comfyui_url="http://127.0.0.1:8188",
         workflow_path="config/comfyui_flux_workflow_api.json",
         comfyui_settings=None,
+        image_quality=None,
     ):
         self.comfyui_url = comfyui_url
         self.workflow_path = Path(
             workflow_path
         )
         self._comfyui_settings = comfyui_settings
+        # ImageQualityMode whose steps and LoRA every image takes; None
+        # sends the workflow file as it is.
+        self.image_quality = image_quality
+
+    def use_image_quality(self, image_quality):
+        """Generate the next images with ``image_quality`` (ImageQualityMode)."""
+        self.image_quality = image_quality
 
     @property
     def comfyui_settings(self):
@@ -128,6 +137,12 @@ class ComfyUIBackend:
             workflow = self.inject_seed(
                 workflow,
                 seed
+            )
+
+        if self.image_quality is not None:
+            workflow = apply_image_quality(
+                workflow,
+                self.image_quality
             )
 
         job_folder = None

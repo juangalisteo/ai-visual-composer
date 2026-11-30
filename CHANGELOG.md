@@ -6,6 +6,34 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ## [Unreleased]
 
+### Añadido
+
+- **CALIDAD DE IMAGEN**, pregunta nueva en toda ruta que genera imágenes con
+  Flux (GUION, IMAGEN y VIDEO en «Proyecto completo», con o sin subtítulos, y
+  DISEÑO): «1. Normal (mejor calidad)», Flux con 20 pasos, como hasta ahora, o
+  «2. Rápida (unas 2 veces más rápida)», Flux con la LoRA FLUX.1-Turbo-Alpha y
+  8 pasos (en un portátil de 8 GB, unos 41 s por imagen en vez de 93). La
+  semilla es la misma en los dos modos, pero la imagen rápida no es la misma que
+  la normal. El resumen dice el modo usado. Los modos están en `image_quality`
+  de `config/comfyui.json` (error CONFIG si falta una clave o la LoRA); la LoRA
+  va en `ComfyUI/ComfyUI/models/loras/` ([INSTALL.md](docs/INSTALL.md)). Los
+  clips de Wan no cambian.
+
+### Corregido
+
+- **El vídeo de la ruta de imágenes se cortaba.** Con escenas de distinta
+  duración (lo normal desde la 3.0.0), cada imagen entraba en FFmpeg con la
+  duración media y la pista de vídeo se acababa en la primera escena larga: en
+  un vídeo de 15,4 s, solo 5,6 s de imagen y el resto congelado o en negro.
+  Ahora cada imagen dura lo que su escena. Afectaba al vídeo final de IMAGEN y
+  de GUION → Imagen; no a los vídeos hechos con clips (VIDEO y GUION → Video).
+- **La validación del vídeo final mira también sus pistas.** Antes solo miraba
+  la duración del archivo, que es la del audio, y no vio el corte. Ahora la
+  pista de vídeo y la de audio deben durar lo esperado, con la tolerancia
+  `max_stream_duration_difference` de cada perfil (0,25 s); si no, error claro.
+  Vale para el vídeo final de GUION, IMAGEN y VIDEO, para INTRO / OUTRO y para
+  todo lo que publica STUDIO.
+
 ---
 
 ## [3.0.0] - 2026-11-29

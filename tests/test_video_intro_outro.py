@@ -72,6 +72,7 @@ class IntroOutroTest(unittest.TestCase):
             movflags="+faststart",
             validation=SimpleNamespace(
                 max_duration_difference=0.2,
+                max_stream_duration_difference=0.25,
             ),
         )
 
@@ -351,6 +352,7 @@ class IntroOutroTest(unittest.TestCase):
             output_path=result.output_path,
             expected_duration=6.0,
             max_duration_difference=0.2,
+            max_stream_duration_difference=0.25,
         )
 
     def test_outro_orders_main_before_asset(self):

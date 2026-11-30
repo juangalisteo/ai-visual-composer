@@ -506,6 +506,14 @@ class StudioPhase2Test(unittest.TestCase):
             runner=runner,
         ).validate("result.mp4", 2.0, self.profile)
         self.assertEqual(2.0, generated)
+        base_validator.validate.assert_called_once_with(
+            output_path="result.mp4",
+            expected_duration=2.0,
+            max_duration_difference=self.profile.max_duration_difference,
+            max_stream_duration_difference=(
+                self.profile.max_stream_duration_difference
+            ),
+        )
         decode = runner.run.call_args.args[0]
         self.assertEqual(2, decode.count("-map"))
         self.assertIn("0:v:0", decode)

@@ -269,6 +269,27 @@ class DesignExecutionCoordinatorTest(unittest.TestCase):
                 artifacts.images_manifest_path,
             )
 
+    def test_run_image_builds_images_with_the_chosen_quality(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = _Project(directory)
+            with patch(
+                "app.modules.design.execution_coordinator.ImageBuilder",
+                return_value=_ImageBuilder(),
+            ) as image_builder:
+                self._coordinator(_Telemetry()).run_image(
+                    project=project,
+                    input_design_path=Path(directory) / "design.txt",
+                    preparation_service=_PreparationService(object()),
+                    visual_truth_adapter=_VisualTruthAdapter([{"scene": 1}]),
+                    image_quality="rapida",
+                )
+
+        image_builder.assert_called_once_with(
+            profile=None,
+            project=project,
+            image_quality="rapida",
+        )
+
     def test_run_image_uses_the_existing_default_design_input(self):
         with tempfile.TemporaryDirectory() as directory:
             telemetry = _Telemetry()

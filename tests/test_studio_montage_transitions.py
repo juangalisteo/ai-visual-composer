@@ -57,6 +57,7 @@ class StudioMontageTransitionsContractTest(unittest.TestCase):
         audio_channels=2,
         movflags="+faststart",
         max_duration_difference=0.25,
+        max_stream_duration_difference=0.25,
         transition_duration=0.50,
     )
 

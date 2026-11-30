@@ -27,6 +27,9 @@ class MediaInfo:
     sample_aspect_ratio: str | None = None
     audio_channel_layout: str | None = None
     video_duration: float | None = None
+    # Duration of the first audio stream (the file's when FFprobe does not
+    # give it); None without audio.
+    audio_duration: float | None = None
 
     @property
     def has_audio(self):
@@ -133,6 +136,7 @@ class MediaProbe:
                 sample_aspect_ratio=MediaProbe._optional_text(video.get("sample_aspect_ratio")),
                 audio_channel_layout=(MediaProbe._optional_text(audio.get("channel_layout")) if audio is not None else None),
                 video_duration=MediaProbe._optional_duration(video.get("duration"), fallback=duration),
+                audio_duration=(MediaProbe._optional_duration(audio.get("duration"), fallback=duration) if audio is not None else None),
             )
         except (FileNotFoundError, subprocess.CalledProcessError, json.JSONDecodeError, RuntimeError) as error:
             MediaProbe._failure(

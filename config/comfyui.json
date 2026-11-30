@@ -1,5 +1,28 @@
 {
     "input_directory": "ComfyUI/ComfyUI/input",
     "output_directory": "ComfyUI/ComfyUI/output",
-    "cleanup_after_copy": true
+    "cleanup_after_copy": true,
+    "image_quality": {
+        "default": "normal",
+        "lora_directory": "ComfyUI/ComfyUI/models/loras",
+        "modes": [
+            {
+                "id": "normal",
+                "display_name": "Normal",
+                "menu_detail": "mejor calidad",
+                "steps": 20,
+                "lora": null
+            },
+            {
+                "id": "rapida",
+                "display_name": "Rápida",
+                "menu_detail": "unas 2 veces más rápida",
+                "steps": 8,
+                "lora": {
+                    "file": "FLUX.1-Turbo-Alpha.safetensors",
+                    "strength": 1.0
+                }
+            }
+        ]
+    }
 }

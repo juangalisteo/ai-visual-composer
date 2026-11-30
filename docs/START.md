@@ -167,12 +167,12 @@ DESTINO
 corresponden al modo elegido no salen):
 
 ```text
-MODO → FORMATO → SUBTÍTULOS (FAMILIA → PERFIL) → VOZ → MÚSICA → OVERLAYS → INTRO / OUTRO → PROYECTO
+MODO → FORMATO → SUBTÍTULOS (FAMILIA → PERFIL) → VOZ → MÚSICA → CALIDAD DE IMAGEN → OVERLAYS → INTRO / OUTRO → PROYECTO
 ```
 
 ### Modos
 
-| Modo (menú MODO) | Qué obtienes | Pide subtítulos | Pide OVERLAYS e INTRO / OUTRO |
+| Modo (menú MODO) | Qué obtienes | Pide subtítulos | Pide CALIDAD DE IMAGEN, OVERLAYS e INTRO / OUTRO |
 |---|---|---|---|
 | Proyecto completo | El vídeo final con subtítulos | Sí | Sí |
 | Solo audio | La locución y el audio con música | No | No |
@@ -192,6 +192,14 @@ Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#
   Dora (rápida, GPU)» ([VOICEOVER.md](VOICEOVER.md#1-voces)).
 - **MÚSICA:** «1. Aleatoria» (una pista al azar de `assets/music/`, por debajo
   de la voz) o «2. Sin música».
+- **CALIDAD DE IMAGEN:** «1. Normal (mejor calidad)», Flux con 20 pasos, como
+  siempre; o «2. Rápida (unas 2 veces más rápida)», Flux con la LoRA
+  FLUX.1-Turbo-Alpha y 8 pasos (en el portátil de 8 GB, unos 41 s por imagen en
+  vez de 93). La semilla de cada escena es la misma en los dos modos, pero la
+  imagen rápida **no es la misma** que la normal: la composición puede cambiar.
+  La rápida necesita la LoRA en `ComfyUI/ComfyUI/models/loras/`
+  ([ARCHITECTURE.md, apartado 16](ARCHITECTURE.md#16-imágenes)). Los clips de
+  Wan de VIDEO no cambian.
 - **OVERLAYS:** «1. Sí» superpone vídeos de `assets/videos/overlays/` sobre el
   vídeo final; «2. No», sin ellos.
 - La música y los overlays no vienen con el proyecto: pon los tuyos
@@ -211,7 +219,7 @@ Genera **una sola** imagen o **un solo** clip a partir de una descripción
 visual escrita por ti. No hace voz, música, subtítulos ni vídeo final.
 
 ```text
-Guion → DESTINO: Diseño → DISEÑO: Imagen o Video → FORMATO → PROYECTO
+Guion → DESTINO: Diseño → DISEÑO: Imagen o Video → FORMATO → CALIDAD DE IMAGEN → PROYECTO
 ```
 
 | Destino | Archivo | Resultado |

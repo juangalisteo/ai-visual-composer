@@ -380,6 +380,82 @@ class CommandBuilderTest(
                 transition_duration=0.4
             )
 
+    def test_each_still_image_enters_with_its_scene_duration(self):
+        command = self.build_command(
+            images=[
+                Path("a.png"),
+                Path("b.png"),
+                Path("c.png")
+            ],
+            audio_duration=15.4,
+            scene_durations=(
+                6.29,
+                6.18,
+                2.93
+            )
+        )
+
+        inputs = command[
+            :command.index("-filter_complex")
+        ]
+        self.assertEqual(
+            [
+                inputs[index + 1]
+                for index, value in enumerate(inputs)
+                if value == "-t"
+            ],
+            [
+                "6.690000",
+                "6.580000",
+                "2.930000"
+            ]
+        )
+        self.assertEqual(
+            command[
+                command.index("-filter_complex") + 7
+            ],
+            "15.400000"
+        )
+
+    def test_video_clips_ignore_the_scene_durations(self):
+        command = self.build_command(
+            images=[
+                Path("scene_001.mp4"),
+                Path("scene_002.mp4")
+            ],
+            media_types=(
+                "video",
+                "video",
+            ),
+            scene_durations=(
+                3.0,
+                1.0
+            )
+        )
+
+        self.assertEqual(
+            command[
+                2:6
+            ],
+            [
+                "-i",
+                "scene_001.mp4",
+                "-i",
+                "scene_002.mp4"
+            ]
+        )
+
+    def test_plan_builder_rejects_scene_durations_of_another_count(self):
+        with self.assertRaisesRegex(
+            ValueError,
+            "duraciones de escena"
+        ):
+            self.build_command(
+                scene_durations=(
+                    4.0,
+                )
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

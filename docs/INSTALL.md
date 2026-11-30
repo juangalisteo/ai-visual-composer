@@ -289,6 +289,22 @@ No subas archivos de modelo locales al repositorio público.
 La configuración de AI Visual Composer y la instalación real de ComfyUI
 deben apuntar a archivos de modelo compatibles entre sí.
 
+### LoRA de la calidad de imagen «Rápida»
+
+La CALIDAD DE IMAGEN «2. Rápida» usa la LoRA
+[FLUX.1-Turbo-Alpha](https://huggingface.co/alimama-creative/FLUX.1-Turbo-Alpha)
+(694 MB, misma licencia que Flux dev) sobre el Flux de siempre, con 8 pasos.
+Descárgala en:
+
+```text
+ComfyUI/ComfyUI/models/loras/FLUX.1-Turbo-Alpha.safetensors
+```
+
+Sin ella, «Normal» funciona igual y «Rápida» se para con un error CONFIG antes
+de generar la primera imagen. El archivo y la carpeta se cambian en
+`image_quality` de `config/comfyui.json`
+([ARCHITECTURE.md, apartado 19](ARCHITECTURE.md#19-perfiles-y-configuración)).
+
 ### Control de calidad de imagen (NudeNet)
 
 El control de calidad de las imágenes generadas incluye siempre un filtro de

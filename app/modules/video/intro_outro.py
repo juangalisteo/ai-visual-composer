@@ -352,6 +352,9 @@ class IntroOutroComposer:
                 max_duration_difference=(
                     self._max_duration_difference(config)
                 ),
+                max_stream_duration_difference=(
+                    self._max_stream_duration_difference(config)
+                ),
             )
         except Exception:
             self._remove_temporary(composition_path)
@@ -602,6 +605,13 @@ class IntroOutroComposer:
         if validation is not None:
             return validation.max_duration_difference
         return config.max_duration_difference
+
+    @staticmethod
+    def _max_stream_duration_difference(config):
+        validation = getattr(config, "validation", None)
+        if validation is not None:
+            return validation.max_stream_duration_difference
+        return config.max_stream_duration_difference
 
     def _composition_path(self, final_path):
         return final_path.with_name(

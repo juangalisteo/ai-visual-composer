@@ -101,6 +101,9 @@ class StudioOutputValidator:
             output_path=output_path,
             expected_duration=expected_duration,
             max_duration_difference=profile.max_duration_difference,
+            max_stream_duration_difference=(
+                profile.max_stream_duration_difference
+            ),
         )
         info = self.probe.inspect(output_path)
         mismatches = self.contract_mismatches(info, profile)

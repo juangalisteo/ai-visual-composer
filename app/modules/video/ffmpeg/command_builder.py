@@ -23,7 +23,8 @@ class CommandBuilder:
         overlay_inputs=(),
         visual_effect_inputs=(),
         overlay_loop_file=True,
-        visual_effect_loop_file=True
+        visual_effect_loop_file=True,
+        scene_durations=()
     ):
         plan = CommandPlanBuilder().build(
             images=images,
@@ -44,7 +45,8 @@ class CommandBuilder:
             overlay_inputs=overlay_inputs,
             visual_effect_inputs=visual_effect_inputs,
             overlay_loop_file=overlay_loop_file,
-            visual_effect_loop_file=visual_effect_loop_file
+            visual_effect_loop_file=visual_effect_loop_file,
+            scene_durations=scene_durations
         )
 
         return self._serialize(

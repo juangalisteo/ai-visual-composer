@@ -48,6 +48,9 @@ class StudioProfile:
     audio_sample_rate: int
     audio_channels: int
     max_duration_difference: float
+    # Largest difference, in seconds, between the expected duration and the
+    # video and audio streams of the final output.
+    max_stream_duration_difference: float
     transition_duration: float
     music: StudioMusicConfig
 
@@ -176,6 +179,11 @@ class StudioProfileLoader:
                 validation,
                 "max_duration_difference",
                 "studio.output.validation.max_duration_difference"
+            ),
+            max_stream_duration_difference=require_float(
+                validation,
+                "max_stream_duration_difference",
+                "studio.output.validation.max_stream_duration_difference"
             ),
             transition_duration=transition_duration,
             music=music_config,

@@ -28,7 +28,11 @@ class StudioMontagePhase4Test(unittest.TestCase):
 
     def setUp(self):
         self.profile_key = OperationalProfileKey("studio", "vertical", "studio_vertical")
-        self.profile = SimpleNamespace(fps=30, max_duration_difference=0.2)
+        self.profile = SimpleNamespace(
+            fps=30,
+            max_duration_difference=0.2,
+            max_stream_duration_difference=0.25,
+        )
 
     def _plan(self, root, transitions_enabled=False):
         clips = []

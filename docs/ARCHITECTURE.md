@@ -209,7 +209,7 @@ y se detiene en la última que pide el modo elegido ([apartado 6](#6-modos-de-ej
 | Voz y audio | Locución y mezcla con la música elegida | La voz del menú VOZ: Piper, Chatterbox o Kokoro ([VOICEOVER.md](VOICEOVER.md)), y FFmpeg |
 | Subtítulos | Transcribe la locución y ajusta el SRT al texto del guion y al perfil de subtítulos | Whisper ([SUBTITLES.md](SUBTITLES.md)) |
 | Storyboard | Divide el guion en escenas visuales que terminan al final de una frase, con la duración `scene_seconds` del formato | Ollama |
-| Imágenes | Una imagen por escena | ComfyUI + Flux |
+| Imágenes | Una imagen por escena, con la CALIDAD DE IMAGEN elegida ([apartado 16](#16-imágenes)) | ComfyUI + Flux |
 | Vídeo | IMAGEN compone el vídeo con las imágenes; VIDEO genera antes un clip por imagen | FFmpeg; VIDEO también ComfyUI + Wan |
 
 - **Qué perfil se usa.** Cada componente usa su perfil operacional del formato
@@ -230,7 +230,7 @@ y se detiene en la última que pide el modo elegido ([apartado 6](#6-modos-de-ej
 
 El menú MODO de la ruta estándar ofrece:
 
-| Modo (en el menú) | Id | Hasta qué etapa llega | Subtítulos | Pide OVERLAYS e INTRO / OUTRO |
+| Modo (en el menú) | Id | Hasta qué etapa llega | Subtítulos | Pide CALIDAD DE IMAGEN, OVERLAYS e INTRO / OUTRO |
 |---|---|---|---|---|
 | Proyecto completo | `full` | Vídeo | Sí | Sí |
 | Solo audio | `audio` | Voz y audio | No | No |
@@ -259,7 +259,8 @@ no de un guion narrado. Se entra por GUION → DESTINO → Diseño → Imagen o 
 - `DesignExecutionCoordinator` comprueba que la descripción produzca
   **exactamente una escena**, y después una sola imagen o un solo clip.
 - DISEÑO **no** genera voz, música ni subtítulos, y **no** compone un
-  vídeo final: por eso solo pregunta el FORMATO y el PROYECTO.
+  vídeo final: por eso solo pregunta el FORMATO, la CALIDAD DE IMAGEN y el
+  PROYECTO.
 - Reutiliza la generación de imágenes y de clips de la ruta estándar; no tiene
   una arquitectura de generación propia.
 
@@ -718,6 +719,25 @@ images/scene_*.png + images/images_manifest.json
 - **Semilla.** La escena N se genera la primera vez con `images.seed` del
   perfil + N: cada escena tiene la suya y el mismo perfil las repite. Los
   reintentos del control de calidad usan sus propias semillas.
+- **Calidad de imagen.** Toda ruta que genera imágenes (GUION, IMAGEN y VIDEO
+  en «Proyecto completo», con o sin subtítulos, y DISEÑO) pregunta CALIDAD DE
+  IMAGEN. Los modos están en `image_quality` de `config/comfyui.json`
+  ([apartado 19](#19-perfiles-y-configuración)) y la petición lleva su `id`
+  (`image_quality`). Antes de la primera imagen, `ImageBuilder` toma el modo
+  (sin elección, el de `default`), comprueba que exista su LoRA (si no, error
+  CONFIG antes de generar nada) y se lo pasa al backend. El backend pone en el
+  workflow los `steps` del modo y, si el modo lleva LoRA, añade un nodo
+  `LoraLoaderModelOnly` (viene con ComfyUI) entre `UNETLoader` y los nodos que
+  usaban su modelo (`ModelSamplingFlux`). **Normal** (20 pasos, sin LoRA)
+  manda a ComfyUI exactamente el mismo workflow que antes de J1. **Rápida**
+  (8 pasos, `FLUX.1-Turbo-Alpha` con fuerza 1, lo medido en J0a) tarda unas
+  2,2 veces menos por imagen en el portátil de 8 GB (41 s frente a 93). La
+  semilla no cambia entre modos, pero **la imagen rápida no es la misma que la
+  normal**: la composición puede cambiar (en J0a, una mujer pasó a ser un
+  hombre) y la LoRA sobre pesos fp8 no repite del todo la imagen (difiere en el
+  0,4 % de los píxeles entre dos ejecuciones). Turbo-Alpha tiene la misma
+  licencia que Flux dev. El resumen dice «Calidad de imagen» y el registro, los
+  pasos y la LoRA.
 
 - Ollama no interviene en estas etapas: la imagen parte solo de la Visual
   Truth del storyboard.
@@ -800,7 +820,11 @@ video_clips/scene_NNN.mkv + video_clips/video_clips_manifest.json
 FFmpeg. Usa `audio/audio_final.mp3`; cada escena dura lo que dice su
 `duration` del storyboard (la última acaba con el audio). Si alguna escena no
 la tiene o no suman la duración del audio (DISEÑO), el audio se reparte a
-partes iguales. El grafo de filtros se construye por etapas, siempre en este
+partes iguales. Las mismas duraciones (`scene_spans`) valen para todo: cada
+imagen fija entra en FFmpeg con la duración de su escena más su fundido (la
+última, sin fundido), y el movimiento, el recorte y los fundidos usan esas
+mismas. Hasta J1 la imagen entraba con la duración media y, con escenas
+desiguales, la pista de vídeo se acababa en la primera escena larga. El grafo de filtros se construye por etapas, siempre en este
 orden:
 
 | Etapa | Qué hace | Clave del perfil (`video_style`) |
@@ -834,8 +858,17 @@ orden:
   ruta.
 - **Validación.** El render se escribe primero en un archivo temporal; después
   `VideoValidator` comprueba que su duración no se aleje de la del audio más de
-  `validation.max_duration_difference` del perfil. Solo entonces se publica como
-  `video/<proyecto>.mp4`.
+  `validation.max_duration_difference` del perfil (0,2 s) y que **la pista de
+  vídeo y la de audio** tampoco se alejen más de
+  `validation.max_stream_duration_difference` (0,25 s): un MP4 dura lo que su
+  pista más larga, así que la duración del archivo sola no ve un vídeo que se
+  queda congelado o en negro. Si no cuadran, error claro («La pista de vídeo
+  del vídeo generado dura 5,60 s y debía durar 15,40 s.»). Solo entonces se
+  publica como `video/<proyecto>.mp4`. Lo mismo vale para el vídeo final de
+  INTRO / OUTRO y para todo lo que publica STUDIO (incluido MONTAJE VÍDEOS),
+  con `studio.output.validation.max_stream_duration_difference` de su perfil;
+  los vídeos intermedios (clips normalizados) solo miran la duración del
+  archivo. Las dos claves son obligatorias (error CONFIG si faltan).
 - **INTRO / OUTRO.** Si se eligió, `IntroOutroComposer` añade la intro y el
   outro al vídeo ya validado.
 - **Diagnóstico.** Cada render deja `video/ffmpeg_diagnostics.json` con el
@@ -857,7 +890,7 @@ Todo lo que cambia entre ejecuciones está en `config/` y `prompts/`:
 | `config/video.json` | Mezcla de los overlays y efectos visuales: `layer_blend.pixel_format` (`gbrp`) y `layer_blend.scale_flags` ([apartado 18](#18-composición-del-vídeo-final)). Obligatoria: si falta, error CONFIG que nombra el archivo |
 | `config/translator.json` | TRADUCTOR: carpetas, idioma de Whisper, formatos, frases, traducción y nombres de los archivos ([apartado 21](#21-traductor)). Todas las claves son obligatorias: si falta una o no vale, error CONFIG que nombra el archivo y la clave |
 | `config/studio.json` | STUDIO, común a los dos formatos: `video_audio_srt.audio_tail_margin_seconds` (0,1 s), diferencia por debajo de la cual el audio de VIDEO + AUDIO \| SRT cuenta como igual al vídeo ([apartado 8](#8-studio)). Obligatoria: si falta, error CONFIG que nombra el archivo |
-| `config/comfyui.json` | ComfyUI: sus carpetas `input/` y `output/` y si se borra lo que deja el programa una vez copiado al proyecto (ver abajo) |
+| `config/comfyui.json` | ComfyUI: sus carpetas `input/` y `output/`, si se borra lo que deja el programa una vez copiado al proyecto y los modos de CALIDAD DE IMAGEN (ver abajo) |
 | `config/voice_configs/*.json` | Una voz por documento ([apartado 13](#13-voz-y-música)) |
 | `config/comfyui_flux_workflow_api.json`, `config/comfyui_wan22_ti2v_i2v_workflow_api.json` | Workflows de ComfyUI para imágenes (Flux) y clips (Wan) |
 | `config/profiles/<componente>/<formato>/*.json` | Perfil operacional; en VIDEO, también el documento Wan |
@@ -945,6 +978,17 @@ el archivo y la clave:
 | `input_directory` | Carpeta `input/` de ComfyUI (`ComfyUI/ComfyUI/input`): ahí se copia la imagen de cada clip de Wan |
 | `output_directory` | Carpeta `output/` de ComfyUI (`ComfyUI/ComfyUI/output`): ahí guarda ComfyUI cada imagen y los fotogramas de cada clip |
 | `cleanup_after_copy` | `true` (por defecto): al terminar cada imagen o clip, una vez copiado al proyecto, se borra de ComfyUI solo lo que dejó ese trabajo (su carpeta, ver [apartado 17](#17-clips-de-vídeo-i2v)). `false`: se conserva todo, como antes |
+
+**Calidad de imagen** (sección `image_quality` del mismo archivo; la lee
+`app/modules/images/image_quality.py` al mostrar el menú y antes de la primera
+imagen). Todas las claves son obligatorias; si falta una o no es válida, error
+CONFIG con el archivo y la clave ([apartado 16](#16-imágenes)):
+
+| Clave | Para qué sirve |
+|---|---|
+| `default` | El `id` del modo que se usa si la ejecución no elige ninguno (`normal`) |
+| `lora_directory` | Carpeta `models/loras/` de ComfyUI (`ComfyUI/ComfyUI/models/loras`), donde se busca la LoRA de cada modo |
+| `modes` | Los modos, en el orden del menú. Cada uno: `id` (identidad técnica: `normal`, `rapida`), `display_name` (menú y resumen: «Normal», «Rápida»), `menu_detail` (entre paréntesis en el menú), `steps` (pasos de Flux: 20 y 8) y `lora` (`null`, o su `file` dentro de `lora_directory` y su `strength`: `FLUX.1-Turbo-Alpha.safetensors` con 1,0). Un modo nuevo con otra LoRA o con otros pasos no requiere tocar Python |
 
 **Cómo se cargan:**
 
