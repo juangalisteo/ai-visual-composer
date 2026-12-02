@@ -299,10 +299,16 @@ pregunta cada menú: [START.md, apartado 7](START.md#7-studio).
   mal una palabra, el usuario corrige el SRT y lo vuelve a pintar con SRT + VIDEO
   ([AGENTS.md](../AGENTS.md) §8). Los efectos por palabra reparten tiempos
   aproximados **dentro** de cada línea, sin tocar los tiempos del SRT
-  ([SUBTITLES.md](SUBTITLES.md#8-tiempos-por-palabra-de-los-efectos)).
-- **VIDEO + AUDIO | SRT** trata su SRT igual que SRT + VIDEO.
+  ([SUBTITLES.md](SUBTITLES.md#8-tiempos-por-palabra-de-los-efectos)). Si junto
+  al SRT está su archivo de palabras (`<SRT sin .srt>_palabras.json`, sufijo de
+  `config/studio.json`), la palabra que suena usa esos tiempos de Whisper en
+  cada línea cuyas palabras coinciden; las demás van por letras y la terminal
+  avisa de cuántas (`StudioWordTimes.for_srt_video`).
+- **VIDEO + AUDIO | SRT** trata su SRT igual que SRT + VIDEO (sin archivo de
+  palabras: siempre por letras).
 - **SOLO VIDEO** guarda el SRT de Whisper y genera otro adaptado al modo de cue
-  del perfil, que es el que se pinta.
+  del perfil, que es el que se pinta. Junto a cada uno guarda el tiempo de cada
+  palabra (`StudioWordTimes.save`); EXPORTAR SRT ➜ VIDEO: TRANSCRIBIR, también.
 
 Archivos de subtítulos que quedan en `output/<proyecto>/subtitles/`:
 
@@ -311,9 +317,12 @@ Archivos de subtítulos que quedan en `output/<proyecto>/subtitles/`:
 | `<proyecto>.srt` | Siempre que hay subtítulos: copia del SRT de partida (el de Whisper en SOLO VIDEO, el del usuario en SRT + VIDEO) |
 | `<proyecto>_<modo>.srt` | SOLO VIDEO: el SRT adaptado al modo de cue del perfil (`<modo>` es su `cue_policy.mode`, p. ej. `single_line`); **es el que se pinta** |
 | `<proyecto>_pintado.srt` | SRT + VIDEO y VIDEO + AUDIO \| SRT, siempre: el SRT tal cual, con las mayúsculas o minúsculas del perfil (`text_case`); **es el que se pinta** |
+| `<proyecto>_palabras.json` y `<proyecto>_<modo>_palabras.json` | SOLO VIDEO (y el primero, EXPORTAR SRT ➜ VIDEO: TRANSCRIBIR): el tiempo de cada palabra que oyó Whisper, junto a su SRT |
 
 Para corregir un vídeo de SOLO VIDEO se corrige `<proyecto>_<modo>.srt` (el que
-se pintó), no `<proyecto>.srt`, y se pinta con SRT + VIDEO.
+se pintó), no `<proyecto>.srt`, y se pinta con SRT + VIDEO junto con
+`<proyecto>_<modo>_palabras.json`, para que en las líneas no corregidas la
+palabra que suena siga a su tiempo.
 
 ### Cada modo por dentro
 
@@ -639,8 +648,17 @@ vídeo final                se pinta con el render_style del perfil (apartado 18
   CONFIG en español, `SubtitleStyleConfigError`): `shadow_blur` (cada diálogo
   lleva debajo una copia que solo deja ver su sombra, difuminada, en su propia
   capa) y `rule` (una línea encima de cada línea, con el texto colgado de
-  arriba). `AssSubtitleBuilder._decorated` las añade al final; sin ellas el ASS
-  no cambia: [SUBTITLES.md](SUBTITLES.md#5-render_style-cómo-se-ve).
+  arriba, colocada entre `margin_l` y `margin_r`, que exige).
+  `AssSubtitleBuilder._decorated` las añade al final; sin ellas el ASS no
+  cambia: [SUBTITLES.md](SUBTITLES.md#5-render_style-cómo-se-ve).
+- **Encoger hasta caber.** Capacidad genérica del pintado dinámico
+  (`render_style.shrink_to_fit`, error CONFIG): `ShrinkToFitLayout` mide cada
+  línea con `FontMetricsEngine.row_extent` (anchos como los dibuja libass, con
+  su contorno, su sombra y el difuminado) y, si no cabe en `max_lines` líneas,
+  dentro del vídeo y fuera de las zonas `keep_out`, la pinta al mayor tamaño
+  entero que cabe, no por debajo de `min_font_size` (`\fs` y el contorno en
+  proporción, en `AssSubtitleBuilder._with_font_size`). Las zonas son datos del
+  perfil: los PREMIUM declaran las zonas seguras del vídeo vertical.
 - **STUDIO** trata los subtítulos a su manera (SRT + VIDEO y VIDEO + AUDIO | SRT
   pintan el SRT tal cual): [apartado 8](#8-studio).
 - Un modo de cue nuevo es una capacidad nueva: una clase en
@@ -920,7 +938,7 @@ Todo lo que cambia entre ejecuciones está en `config/` y `prompts/`:
 | `config/voice.json` | Común a todas las voces: `workspace_dir`, la carpeta donde `VoiceBuilder` crea la carpeta de trabajo de cada síntesis (`tmp/voice`, dentro del proyecto e ignorada por Git; nunca el `%TEMP%` del sistema). Obligatoria: si falta o sale de la carpeta del proyecto, error CONFIG que nombra el archivo ([VOICEOVER.md §2](VOICEOVER.md#2-documento-de-voz)) |
 | `config/video.json` | Mezcla de los overlays y efectos visuales: `layer_blend.pixel_format` (`gbrp`) y `layer_blend.scale_flags` ([apartado 18](#18-composición-del-vídeo-final)). Obligatoria: si falta, error CONFIG que nombra el archivo |
 | `config/translator.json` | TRADUCTOR: carpetas, idioma de Whisper, formatos, frases, traducción y nombres de los archivos ([apartado 21](#21-traductor)). Todas las claves son obligatorias: si falta una o no vale, error CONFIG que nombra el archivo y la clave |
-| `config/studio.json` | STUDIO, común a los dos formatos: `video_audio_srt.audio_tail_margin_seconds` (0,1 s), diferencia por debajo de la cual el audio de VIDEO + AUDIO \| SRT cuenta como igual al vídeo ([apartado 8](#8-studio)). Obligatoria: si falta, error CONFIG que nombra el archivo |
+| `config/studio.json` | STUDIO, común a los dos formatos: `video_audio_srt.audio_tail_margin_seconds` (0,1 s), diferencia por debajo de la cual el audio de VIDEO + AUDIO \| SRT cuenta como igual al vídeo, y `word_times.file_suffix` (`_palabras.json`), final del nombre del archivo con el tiempo de cada palabra que se guarda junto a cada SRT de Whisper ([apartado 8](#8-studio)). Obligatorias: si falta una, error CONFIG que nombra el archivo |
 | `config/comfyui.json` | ComfyUI: sus carpetas `input/` y `output/`, si se borra lo que deja el programa una vez copiado al proyecto y los modos de CALIDAD DE IMAGEN (ver abajo) |
 | `config/voice_configs/*.json` | Una voz por documento ([apartado 13](#13-voz-y-música)) |
 | `config/comfyui_flux_workflow_api.json`, `config/comfyui_wan22_ti2v_i2v_workflow_api.json` | Workflows de ComfyUI para imágenes (Flux) y clips (Wan) |

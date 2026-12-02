@@ -11,6 +11,7 @@ from app.modules.subtitles.effects.typewriter import TypewriterInterpolator
 from app.modules.subtitles.nlp.syllabifier import SyllabifierPolicy
 from app.modules.subtitles.policies.timing import approximate_word_timings
 from app.modules.subtitles.rendering.font_metrics import FontMetricsEngine
+from app.modules.video.subtitles.shrink_to_fit import ShrinkToFitLayout
 
 
 class SubtitleRenderBackend(str, Enum):
@@ -47,11 +48,19 @@ class AssSubtitleBuilder:
         r"^(?P<hours>\d+):(?P<minutes>\d{2}):(?P<seconds>\d{2})[,.](?P<milliseconds>\d{3})$"
     )
 
-    def __init__(self, font_manager=None, font_metrics=None, typewriter=None, physics=None):
+    def __init__(
+        self,
+        font_manager=None,
+        font_metrics=None,
+        typewriter=None,
+        physics=None,
+        shrink_to_fit=None,
+    ):
         self.font_manager = font_manager or FontManager()
         self.font_metrics = font_metrics or FontMetricsEngine(
             font_manager=self.font_manager,
         )
+        self.shrink_to_fit = shrink_to_fit or ShrinkToFitLayout(self.font_metrics)
         self.typewriter = typewriter or TypewriterInterpolator()
         self.physics = physics or KineticPhysicsEngine()
 
@@ -159,18 +168,23 @@ class AssSubtitleBuilder:
         if dialogues is None:
             dialogues = []
             for start, end, text in cues:
-                dialogues.extend(
-                    self._cue_dialogues(
-                        start,
-                        end,
-                        text,
-                        style,
-                        timing,
-                        width,
-                        height,
-                        cue_policy,
-                    )
+                cue_dialogues = self._cue_dialogues(
+                    start,
+                    end,
+                    text,
+                    style,
+                    timing,
+                    width,
+                    height,
+                    cue_policy,
                 )
+                size = self.shrink_to_fit.font_size(text, style, width, height)
+                if size is not None:
+                    cue_dialogues = tuple(
+                        self._with_font_size(dialogue, size, style)
+                        for dialogue in cue_dialogues
+                    )
+                dialogues.extend(cue_dialogues)
         lines.extend(self._decorated(dialogues, cues, style, width))
         return "\n".join(lines) + "\n"
 
@@ -223,24 +237,42 @@ class AssSubtitleBuilder:
             return dialogues
         return self._with_soft_shadow(dialogues, style)
 
+    def _with_font_size(self, dialogue, size, style):
+        """The dialogue drawn at ``size`` (shrink_to_fit), with its outline,
+        and a plain shadow, made smaller in the same proportion.
+
+        A soft shadow keeps its own offset and blur: its copy sets them.
+        """
+        match = self._DIALOGUE.match(dialogue)
+        if match is None:
+            raise ValueError("Diálogo ASS inesperado al encoger el texto.")
+        scale = size / style.font_size
+        tags = f"\\fs{self._number(size)}"
+        if style.outline:
+            tags += f"\\bord{self._number(round(style.outline * scale, 2))}"
+        if style.shadow and style.shadow_blur is None:
+            tags += f"\\shad{self._number(round(style.shadow * scale, 2))}"
+        return (
+            f"Dialogue: {match['layer']},{match['fields']}"
+            f"{{{tags}}}{match['text']}"
+        )
+
     def _rule_dialogue(self, start, end, style, width):
         """A thin filled rectangle above the text while the line is shown.
 
         The text hangs from margin_v (alignment 7, 8 or 9, checked by the
         loader), so the rule ends gap above it whatever the number of lines.
+        Like the text, it is placed between the side margins, which the
+        loader requires with a rule.
         """
         rule = style.rule
         column = (style.alignment - 1) % 3
         if column == 0:
-            left = style.margin_l if style.margin_l is not None else 20
+            left = style.margin_l
         elif column == 1:
-            left = (width - rule.width) / 2
+            left = (style.margin_l + width - style.margin_r - rule.width) / 2
         else:
-            left = (
-                width
-                - (style.margin_r if style.margin_r is not None else 20)
-                - rule.width
-            )
+            left = width - style.margin_r - rule.width
         right = left + rule.width
         bottom = style.margin_v - rule.gap
         top = bottom - rule.thickness
@@ -611,6 +643,18 @@ class AssSubtitleBuilder:
             f"b {self._number(left)} {self._number(top + radius - curve)} "
             f"{self._number(left + radius - curve)} {self._number(top)} "
             f"{self._number(left + radius)} {self._number(top)}"
+        )
+
+    def cues_without_word_times(self, subtitle_path, timing):
+        """How many lines of the SRT the word times do not fit.
+
+        A line uses them when its words are the timed words inside its time
+        (``_words_for_cue``); the others split their time by letters.
+        """
+        return sum(
+            1
+            for start, end, text in self._read_srt(Path(subtitle_path))
+            if text.split() and not self._words_for_cue(start, end, text, timing)
         )
 
     def _words_for_cue(self, start, end, text, timing):

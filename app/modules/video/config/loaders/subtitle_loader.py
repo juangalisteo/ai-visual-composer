@@ -4,7 +4,9 @@ import re
 from app.modules.video.config.subtitle_config import (
     CueEffectConfig,
     SubtitleConfig,
+    SubtitleKeepOutArea,
     SubtitleRuleConfig,
+    SubtitleShrinkToFitConfig,
     WordEffectConfig,
 )
 from app.shared.config_contract import (
@@ -37,6 +39,10 @@ class SubtitleConfigLoader:
     # The rule sits above the text: only top-anchored lines (ASS 7, 8, 9)
     # keep it at a fixed place however many lines the text takes.
     RULE_ALIGNMENTS = (7, 8, 9)
+    SHRINK_TO_FIT_FIELDS = ("min_font_size", "max_lines", "keep_out")
+    KEEP_OUT_FIELDS = ("left", "top", "right", "bottom")
+    # Word effects that draw boxes measured at the profile's font size.
+    FIXED_SIZE_WORD_EFFECTS = {"active_pill"}
     DIRECT_CUE_EFFECTS = {"gravity_drop"}
     IN_SENTENCE_WORD_EFFECTS = {
         "highlight_in_sentence",
@@ -248,6 +254,11 @@ class SubtitleConfigLoader:
                 render_style,
                 profile_path=profile_path,
             ),
+
+            shrink_to_fit=self._optional_shrink_to_fit(
+                render_style,
+                profile_path=profile_path,
+            ),
         )
         self._validate_render_style(
             subtitle_config,
@@ -337,8 +348,140 @@ class SubtitleConfigLoader:
             )
         return SubtitleRuleConfig(colour=colour, **numbers)
 
+    def _optional_shrink_to_fit(self, render_style, *, profile_path):
+        if "shrink_to_fit" not in render_style:
+            return None
+        value = render_style["shrink_to_fit"]
+        name = "render_style.shrink_to_fit"
+        action = (
+            "Escriba «shrink_to_fit» como un objeto con «min_font_size» (el "
+            "tamaño más pequeño, mayor que 0 y menor que «font_size»), "
+            "«max_lines» (entero, 1 o más) y «keep_out» (lista de zonas con "
+            "«left», «top», «right» y «bottom» entre 0 y 1), o quite la clave."
+        )
+        self._require_exact_fields(
+            value, self.SHRINK_TO_FIT_FIELDS, name, action, profile_path
+        )
+        minimum = value["min_font_size"]
+        font_size = render_style.get("font_size")
+        if (
+            isinstance(minimum, bool)
+            or not isinstance(minimum, (int, float))
+            or not math.isfinite(minimum)
+            or minimum <= 0
+            or (
+                isinstance(font_size, (int, float))
+                and not isinstance(font_size, bool)
+                and minimum >= font_size
+            )
+        ):
+            raise SubtitleStyleConfigError(
+                f"{self._context(profile_path)}{name}.min_font_size debe ser "
+                "un número mayor que 0 y menor que render_style.font_size "
+                f"({font_size!r}). Valor recibido: {minimum!r}.",
+                action,
+            )
+        max_lines = value["max_lines"]
+        if isinstance(max_lines, bool) or not isinstance(max_lines, int) or max_lines < 1:
+            raise SubtitleStyleConfigError(
+                f"{self._context(profile_path)}{name}.max_lines debe ser un "
+                f"entero mayor o igual que 1. Valor recibido: {max_lines!r}.",
+                action,
+            )
+        areas = value["keep_out"]
+        if not isinstance(areas, list):
+            raise SubtitleStyleConfigError(
+                f"{self._context(profile_path)}{name}.keep_out debe ser una "
+                f"lista de zonas. Valor recibido: {areas!r}.",
+                action,
+            )
+        return SubtitleShrinkToFitConfig(
+            min_font_size=float(minimum),
+            max_lines=max_lines,
+            keep_out=tuple(
+                self._keep_out_area(area, f"{name}.keep_out[{index}]", action, profile_path)
+                for index, area in enumerate(areas)
+            ),
+        )
+
+    def _keep_out_area(self, area, name, action, profile_path):
+        self._require_exact_fields(area, self.KEEP_OUT_FIELDS, name, action, profile_path)
+        numbers = {}
+        for field in self.KEEP_OUT_FIELDS:
+            number = area[field]
+            if (
+                isinstance(number, bool)
+                or not isinstance(number, (int, float))
+                or not 0 <= number <= 1
+            ):
+                raise SubtitleStyleConfigError(
+                    f"{self._context(profile_path)}{name}.{field} debe ser un "
+                    f"número entre 0 y 1. Valor recibido: {number!r}.",
+                    action,
+                )
+            numbers[field] = float(number)
+        if numbers["left"] >= numbers["right"] or numbers["top"] >= numbers["bottom"]:
+            raise SubtitleStyleConfigError(
+                f"{self._context(profile_path)}{name} debe tener «left» menor "
+                "que «right» y «top» menor que «bottom». "
+                f"Valor recibido: {area!r}.",
+                action,
+            )
+        return SubtitleKeepOutArea(**numbers)
+
+    def _require_exact_fields(self, value, fields, name, action, profile_path):
+        if not isinstance(value, dict):
+            raise SubtitleStyleConfigError(
+                f"{self._context(profile_path)}{name} debe ser un objeto. "
+                f"Valor recibido: {value!r}.",
+                action,
+            )
+        missing = [field for field in fields if field not in value]
+        unknown = sorted(str(field) for field in value if field not in fields)
+        if missing or unknown:
+            details = []
+            if missing:
+                details.append("faltan " + ", ".join(missing))
+            if unknown:
+                details.append("sobran " + ", ".join(unknown))
+            raise SubtitleStyleConfigError(
+                f"{self._context(profile_path)}{name} debe declarar "
+                f"exactamente {', '.join(fields)} ({'; '.join(details)}).",
+                action,
+            )
+
+    def _require_side_margins(self, subtitle_config, key, context):
+        missing = [
+            field
+            for field in ("margin_l", "margin_r")
+            if getattr(subtitle_config, field) is None
+        ]
+        if missing:
+            raise SubtitleStyleConfigError(
+                f"{context}render_style.{key} requiere los márgenes laterales: "
+                f"falta {' y '.join(missing)}.",
+                f"Añada «margin_l» y «margin_r» al perfil o quite «{key}».",
+            )
+
     def _validate_decorations(self, subtitle_config, *, profile_path):
         context = self._context(profile_path)
+        shrink = subtitle_config.shrink_to_fit
+        if shrink is not None:
+            if not subtitle_config.dynamic:
+                raise SubtitleStyleConfigError(
+                    f"{context}render_style.shrink_to_fit requiere "
+                    "render_style.dynamic=true.",
+                    "Añada «dynamic»: true al perfil o quite «shrink_to_fit».",
+                )
+            self._require_side_margins(subtitle_config, "shrink_to_fit", context)
+            effect = subtitle_config.word_effect
+            if effect is not None and effect.name in self.FIXED_SIZE_WORD_EFFECTS:
+                raise SubtitleStyleConfigError(
+                    f"{context}render_style.shrink_to_fit no se puede combinar "
+                    f"con word_effect {effect.name} (sus cajas se miden con el "
+                    "tamaño del perfil).",
+                    "Quite «shrink_to_fit» o use otro «word_effect».",
+                )
         if subtitle_config.shadow_blur is not None:
             if not subtitle_config.dynamic:
                 raise SubtitleStyleConfigError(
@@ -375,6 +518,8 @@ class SubtitleConfigLoader:
                 "cue_effect (el texto se mueve y la línea no).",
                 "Quite «cue_effect» o «rule».",
             )
+        # The rule is placed from the same side margins the text uses.
+        self._require_side_margins(subtitle_config, "rule", context)
 
     def _validate_render_style(
         self,

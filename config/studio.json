@@ -1,5 +1,8 @@
 {
     "video_audio_srt": {
         "audio_tail_margin_seconds": 0.1
+    },
+    "word_times": {
+        "file_suffix": "_palabras.json"
     }
 }

@@ -8,6 +8,7 @@ from app.modules.studio.input_preparation import (
     StudioInputMode,
     StudioInputPreparationService,
 )
+from app.modules.studio.word_times import StudioWordTimes
 from app.modules.subtitles.io.external_media_subtitles import (
     ExternalMediaSubtitlePreparationService,
 )
@@ -60,6 +61,8 @@ class StudioSubtitleExportResult:
     output_path: Path
     subtitle_style: str | None
     operation_duration: float
+    # TRANSCRIBIR: the time of each word, beside the SRT (J3b).
+    word_times_path: Path | None = None
 
 
 class StudioSubtitleExportInputService:
@@ -170,11 +173,12 @@ class StudioSubtitleExportInputService:
 
 class StudioSubtitleExportService:
 
-    def __init__(self, subtitle_preparation_service=None):
+    def __init__(self, subtitle_preparation_service=None, word_times=None):
         self.subtitle_preparation_service = (
             subtitle_preparation_service
             or ExternalMediaSubtitlePreparationService()
         )
+        self.word_times = word_times or StudioWordTimes()
 
     def export(
         self,
@@ -205,6 +209,7 @@ class StudioSubtitleExportService:
             )
             output_path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(prepared.subtitle_path, output_path)
+            word_times_path = self.word_times.save(prepared.timing, output_path)
         elapsed = time.perf_counter() - start
         ProgressLogger.finish("SRT GENERADO", elapsed)
         return StudioSubtitleExportResult(
@@ -213,6 +218,7 @@ class StudioSubtitleExportService:
             output_path=output_path,
             subtitle_style=None,
             operation_duration=elapsed,
+            word_times_path=word_times_path,
         )
 
     def _convert(self, plan, project, profile, subtitle_profile):

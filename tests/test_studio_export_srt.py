@@ -20,6 +20,7 @@ from app.core.execution_request import (
     StudioExecutionRequest,
 )
 from app.modules.studio.execution_coordinator import StudioExecutionCoordinator
+from app.modules.studio.word_times import StudioWordTimes
 from app.managers.project_manager import ProjectManager
 from app.modules.studio import (
     StudioProfileLoader,
@@ -34,7 +35,12 @@ from app.modules.studio import (
 from app.modules.subtitles.io.external_media_subtitles import (
     ExternalMediaSubtitlePreparationService,
 )
-from app.modules.subtitles.policies.timing import whisper_timing_path
+from app.modules.subtitles.policies.timing import (
+    SpeechSegment,
+    SubtitleTiming,
+    WordTiming,
+    whisper_timing_path,
+)
 from app.shared.operational_error import OperationalError
 from app.shared.profile_identity import OperationalProfileKey, ProfileComponent
 from app.shared.profile_resolver import ProfileResolver
@@ -319,9 +325,20 @@ class StudioSubtitleExportServiceTest(unittest.TestCase):
             prepared = Mock()
             prepared.subtitle_path = root / "whisper.srt"
             prepared.subtitle_path.write_text(SRT_CONTENT, encoding="utf-8")
+            words = (
+                WordTiming("Hola", 0.0, 0.5),
+                WordTiming("mundo", 0.5, 1.25),
+                WordTiming("sereno.", 1.25, 2.0),
+            )
+            prepared.timing = SubtitleTiming(
+                source="whisper",
+                segments=(SpeechSegment(0.0, 2.0, words),),
+            )
             preparer = Mock()
             preparer.prepare.return_value = prepared
-            service = StudioSubtitleExportService(preparer)
+            service = StudioSubtitleExportService(
+                preparer, word_times=StudioWordTimes("_palabras.json")
+            )
 
             result = service.export(
                 StudioSubtitleExportPlan(
@@ -336,6 +353,20 @@ class StudioSubtitleExportServiceTest(unittest.TestCase):
                 result.output_path,
             )
             self.assertEqual(SRT_CONTENT, result.output_path.read_text(encoding="utf-8"))
+            # J3b: the time of each word, beside the SRT.
+            self.assertEqual(
+                project.subtitles_dir() / "exportacion_palabras.json",
+                result.word_times_path,
+            )
+            self.assertEqual(
+                [["Hola", 0.0, 0.5], ["mundo", 0.5, 1.25], ["sereno.", 1.25, 2.0]],
+                [
+                    [word["text"], word["start"], word["end"]]
+                    for word in json.loads(
+                        result.word_times_path.read_text(encoding="utf-8")
+                    )["words"]
+                ],
+            )
             preparer.prepare.assert_called_once()
             self.assertEqual(b"source", source.read_bytes())
 

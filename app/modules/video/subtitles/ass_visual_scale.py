@@ -75,6 +75,24 @@ class AssVisualScaleNormalizer:
                 horizontal_scale,
                 vertical_scale,
             ),
+            shrink_to_fit=self._normalize_shrink_to_fit(
+                style.shrink_to_fit,
+                vertical_scale,
+            ),
+        )
+
+    @classmethod
+    def _normalize_shrink_to_fit(cls, shrink, vertical_scale):
+        # The smallest size scales like font_size; the keep-out areas are
+        # fractions of the video and do not change.
+        if shrink is None:
+            return None
+        return replace(
+            shrink,
+            min_font_size=cls._scaled_positive_int(
+                shrink.min_font_size,
+                vertical_scale,
+            ),
         )
 
     @staticmethod

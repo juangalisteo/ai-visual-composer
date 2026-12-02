@@ -291,10 +291,11 @@ valida el bloque al descubrir el perfil.
 | `cue_effect`, `word_effect` | nombre del efecto o `none` | Efecto de la línea o de la palabra ([apartado 7](#7-efectos-cue_effect-y-word_effect)) |
 | `scroll_duration_ms` | entero (> 0) | Con `roll_up` y pintado dinámico: lo que tarda en subir una línea |
 | `shadow_blur` | número (> 0) | Sombra suave: la sombra (`shadow`, color `back_colour`) se difumina esta cantidad. Exige `dynamic: true` y `shadow` ≥ 1 |
-| `rule` | objeto `{width, thickness, gap, colour}` | Línea fina encima de cada línea mientras se ve: ancho, grosor, separación hasta el texto (números; `gap` puede ser 0) y color ASS. Exige `dynamic: true`, `alignment` 7, 8 o 9 (texto colgado de arriba: la línea no se mueve aunque el texto ocupe más líneas) y ningún `cue_effect` |
+| `rule` | objeto `{width, thickness, gap, colour}` | Línea fina encima de cada línea mientras se ve: ancho, grosor, separación hasta el texto (números; `gap` puede ser 0) y color ASS. Exige `dynamic: true`, `alignment` 7, 8 o 9 (texto colgado de arriba: la línea no se mueve aunque el texto ocupe más líneas), ningún `cue_effect` y `margin_l` y `margin_r` (la línea se coloca entre ellos, como el texto) |
+| `shrink_to_fit` | objeto `{min_font_size, max_lines, keep_out}` | Encoger hasta caber: una línea que no cabe se pinta más pequeña, como mucho hasta `min_font_size` (número, mayor que 0 y menor que `font_size`, en sus mismas unidades). Cabe si, partida entre los márgenes, ocupa como mucho `max_lines` líneas (entero ≥ 1), no se sale del vídeo y no toca ninguna zona de `keep_out` (lista de zonas `{left, top, right, bottom}`, fracciones del vídeo entre 0 y 1 desde la esquina de arriba a la izquierda). Exige `dynamic: true` y `margin_l` y `margin_r`; no se combina con `active_pill` |
 
-Un valor que no vale en `shadow_blur` o `rule` para con un error CONFIG en
-español que nombra el perfil, la clave y cómo arreglarlo.
+Un valor que no vale en `shadow_blur`, `rule` o `shrink_to_fit` para con un
+error CONFIG en español que nombra el perfil, la clave y cómo arreglarlo.
 
 **Cómo se pintan** (`AssSubtitleBuilder`): con `shadow_blur`, el estilo va sin
 sombra y cada diálogo tiene una copia debajo, en su propia capa, que solo deja
@@ -303,9 +304,23 @@ nítidos y suben por encima de todas las copias. libass no dibuja ni la sombra
 de un texto sin contorno cuyo relleno es del todo transparente, así que la
 copia deja el relleno a 1/255 de opacidad (`\1a&HFE&`), tapado por el texto.
 Con `rule`, cada línea lleva un rectángulo (`\p1`) `gap` por encima de
-`margin_v`, centrado o en el margen según `alignment`; con `shadow_blur`, la
-línea también tiene su sombra suave. Sin las dos claves el ASS sale igual que
-antes, byte a byte.
+`margin_v`, centrado entre los márgenes o en el margen según `alignment`; con
+`shadow_blur`, la línea también tiene su sombra suave. Sin las dos claves el
+ASS sale igual que antes, byte a byte.
+
+**Encoger hasta caber** (`ShrinkToFitLayout`,
+`app/modules/video/subtitles/shrink_to_fit.py`): para cada línea del SRT mide
+con la fuente de verdad (`FontMetricsEngine`, como la mide libass) dónde
+quedaría cada línea partida entre los márgenes, con su contorno, su sombra y
+el difuminado de la sombra. Si a su tamaño cabe, no cambia nada. Si no, prueba
+de mayor a menor y usa el mayor tamaño entero que cabe; si ni el mínimo cabe,
+usa el mínimo. A esa línea se le pone `\fs` con el tamaño nuevo y el contorno
+(y la sombra normal) en la misma proporción; la sombra suave y la línea fina no
+cambian. No se aplica con `roll_up`. Los perfiles PREMIUM lo llevan con las
+zonas seguras de TikTok e Instagram en vertical (12 % de arriba, 20 % de abajo y
+15 % de la derecha entre el 30 % y el 80 % de la altura) y como mucho 3 líneas:
+una palabra de 19 letras o una línea de SRT de 88 letras quedan dentro, y la
+Negrita no sube a tapar la cara.
 
 Los tamaños y márgenes se escriben en la rejilla de 384 × 288 que libass usa
 para un SRT (`shadow_blur`, el grosor y la separación de `rule`, en vertical;
@@ -377,8 +392,24 @@ los tiempos ni el texto de la línea.
 | Ruta | De dónde salen los tiempos por palabra |
 |---|---|
 | GUION, IMAGEN y VIDEO | Del JSON de Whisper (`subtitles/subtitulos_whisper.json`), fuera de las pausas de la voz, y con las palabras del guion, alineadas con Whisper igual que en el SRT: cada palabra del guion emparejada con una de Whisper lleva su tiempo, aunque Whisper la escriba distinta; un tramo en que Whisper oye más o menos palabras que el guion se reparte por letras dentro de su propio tiempo, entre sus vecinas, sin poner texto en las pausas de la voz que caigan dentro (las palabras hasta un final de frase del guion van antes de la pausa); las palabras que Whisper añade no salen |
-| STUDIO, SOLO VIDEO | De Whisper; una línea que no coincide se reparte por letras |
-| STUDIO, SRT + VIDEO y VIDEO + AUDIO \| SRT | No hay Whisper: siempre se reparte por letras dentro de cada línea del SRT, que se pinta tal cual |
+| STUDIO, SOLO VIDEO | De Whisper; una línea que no coincide se reparte por letras. Guarda además el tiempo de cada palabra junto a cada SRT que saca (ver abajo) |
+| STUDIO, SRT + VIDEO | Del archivo de palabras que esté junto al SRT, si lo hay; una línea que no coincide con él (el SRT se corrigió a mano) se reparte por letras, y la terminal avisa de cuántas. Sin archivo, por letras. El SRT se pinta tal cual |
+| STUDIO, VIDEO + AUDIO \| SRT | No hay Whisper: siempre se reparte por letras dentro de cada línea del SRT, que se pinta tal cual |
+
+**Archivo de palabras** (`StudioWordTimes`, `app/modules/studio/word_times.py`):
+SOLO VIDEO y EXPORTAR SRT ➜ VIDEO: TRANSCRIBIR guardan, junto a cada SRT que
+sacan, `<nombre del SRT sin .srt><word_times.file_suffix>` (en
+`config/studio.json`, hoy `_palabras.json`; si falta o no acaba en `.json`,
+error CONFIG): las palabras que oyó Whisper con su inicio y su fin, en
+segundos. Para que SRT + VIDEO lo use, se trae a su carpeta con el SRT y con el
+mismo nombre (`proyecto_three_two_words.srt` y
+`proyecto_three_two_words_palabras.json`). Solo cambia cuándo se enciende cada
+palabra dentro de la línea, en los perfiles que la encienden (`word_effect`):
+el texto y los tiempos de las líneas no cambian. Las palabras a las que Whisper
+no da tiempo (empiezan y acaban en el mismo instante) reciben el hueco hasta la
+siguiente; si la siguiente empieza en ese mismo instante, no llegan a
+encenderse y la siguiente se enciende a su hora. Un archivo que no se puede
+leer avisa y todo va por letras.
 
 Cómo se transcribe con Whisper y cómo se quitan las frases que inventa:
 [ARCHITECTURE.md, apartado 14](ARCHITECTURE.md#14-subtítulos).
@@ -390,5 +421,7 @@ Cómo se transcribe con Whisper y cómo se quitan las frases que inventa:
 SRT + VIDEO y VIDEO + AUDIO | SRT pintan el SRT tal cual: del perfil solo toman
 el aspecto (`render_style`) y `text_case`. SOLO VIDEO pinta un SRT adaptado al
 modo de cue del perfil, `<proyecto>_<modo>.srt`; para corregir una palabra se
-corrige ese archivo y se pinta con SRT + VIDEO. Qué archivo queda en cada caso:
+corrige ese archivo y se pinta con SRT + VIDEO, junto con su
+`<proyecto>_<modo>_palabras.json` para que la palabra que suena siga a su
+tiempo en las demás líneas ([apartado 8](#8-tiempos-por-palabra-de-los-efectos)). Qué archivo queda en cada caso:
 [ARCHITECTURE.md, apartado 8](ARCHITECTURE.md#cómo-se-tratan-los-subtítulos-en-studio).

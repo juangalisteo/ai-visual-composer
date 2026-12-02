@@ -51,6 +51,9 @@ class StudioRenderResult:
     subtitle_preparation_duration: float | None = None
     render_duration: float | None = None
     intro_outro_duration: float | None = None
+    # The time of each word, beside base_subtitle_path and
+    # generated_subtitle_path, when Whisper made them (J3b).
+    word_times_paths: tuple[Path, ...] = ()
 
 
 @dataclass(frozen=True)
