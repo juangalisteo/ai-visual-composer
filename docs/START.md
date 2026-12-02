@@ -363,7 +363,9 @@ VÍDEO DONDE ACABA EL AUDIO» (el vídeo dura lo que el audio; los subtítulos q
 caigan después no salen). Si es más corto por
 menos de `video_audio_srt.audio_tail_margin_seconds` de `config/studio.json`
 (0,1 s), cuenta como igual: no pregunta ni rellena nada. Con subtítulos, pinta
-el SRT **tal cual**, igual que [SRT + VIDEO](#72-srt--video).
+el SRT **tal cual**, igual que [SRT + VIDEO](#72-srt--video), también con su
+archivo de palabras: si pones junto al SRT su `<nombre del SRT>_palabras.json`,
+la palabra que suena se enciende a su tiempo en las líneas que no corregiste.
 
 <a id="76-exportar-srt---video"></a>
 

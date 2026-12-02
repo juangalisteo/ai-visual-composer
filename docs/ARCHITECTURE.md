@@ -304,8 +304,9 @@ pregunta cada menú: [START.md, apartado 7](START.md#7-studio).
   `config/studio.json`), la palabra que suena usa esos tiempos de Whisper en
   cada línea cuyas palabras coinciden; las demás van por letras y la terminal
   avisa de cuántas (`StudioWordTimes.for_srt_video`).
-- **VIDEO + AUDIO | SRT** trata su SRT igual que SRT + VIDEO (sin archivo de
-  palabras: siempre por letras).
+- **VIDEO + AUDIO | SRT** trata su SRT igual que SRT + VIDEO, también con su
+  archivo de palabras al lado (`run_video_audio_srt` pasa los tiempos a
+  `StudioVideoAudioSrtService.render` como `subtitle_timing`).
 - **SOLO VIDEO** guarda el SRT de Whisper y genera otro adaptado al modo de cue
   del perfil, que es el que se pinta. Junto a cada uno guarda el tiempo de cada
   palabra (`StudioWordTimes.save`); EXPORTAR SRT ➜ VIDEO: TRANSCRIBIR, también.
@@ -657,8 +658,14 @@ vídeo final                se pinta con el render_style del perfil (apartado 18
   su contorno, su sombra y el difuminado) y, si no cabe en `max_lines` líneas,
   dentro del vídeo y fuera de las zonas `keep_out`, la pinta al mayor tamaño
   entero que cabe, no por debajo de `min_font_size` (`\fs` y el contorno en
-  proporción, en `AssSubtitleBuilder._with_font_size`). Las zonas son datos del
-  perfil: los PREMIUM declaran las zonas seguras del vídeo vertical.
+  proporción, en `AssSubtitleBuilder._with_font_size`). Las zonas son datos: las
+  de cada formato en `config/subtitle_safe_areas.json`, que
+  `SubtitleProfileResolver.with_format_safe_areas` pone a un `shrink_to_fit` sin
+  `keep_out` (un perfil puede declarar las suyas).
+- **Palabras de 0 s de Whisper.** `AssSubtitleBuilder` pasa los tiempos de
+  cualquier ruta por `with_time_for_untimed_words` (`policies/timing.py`): la
+  palabra que empieza y acaba en el mismo instante recibe el hueco hasta la
+  siguiente (o 1 ms), y su línea usa los tiempos de Whisper en vez de letras.
 - **STUDIO** trata los subtítulos a su manera (SRT + VIDEO y VIDEO + AUDIO | SRT
   pintan el SRT tal cual): [apartado 8](#8-studio).
 - Un modo de cue nuevo es una capacidad nueva: una clase en
@@ -939,6 +946,7 @@ Todo lo que cambia entre ejecuciones está en `config/` y `prompts/`:
 | `config/video.json` | Mezcla de los overlays y efectos visuales: `layer_blend.pixel_format` (`gbrp`) y `layer_blend.scale_flags` ([apartado 18](#18-composición-del-vídeo-final)). Obligatoria: si falta, error CONFIG que nombra el archivo |
 | `config/translator.json` | TRADUCTOR: carpetas, idioma de Whisper, formatos, frases, traducción y nombres de los archivos ([apartado 21](#21-traductor)). Todas las claves son obligatorias: si falta una o no vale, error CONFIG que nombra el archivo y la clave |
 | `config/studio.json` | STUDIO, común a los dos formatos: `video_audio_srt.audio_tail_margin_seconds` (0,1 s), diferencia por debajo de la cual el audio de VIDEO + AUDIO \| SRT cuenta como igual al vídeo, y `word_times.file_suffix` (`_palabras.json`), final del nombre del archivo con el tiempo de cada palabra que se guarda junto a cada SRT de Whisper ([apartado 8](#8-studio)). Obligatorias: si falta una, error CONFIG que nombra el archivo |
+| `config/subtitle_safe_areas.json` | Zonas seguras de cada formato (`vertical.keep_out`: lista de zonas `{left, top, right, bottom}`, fracciones del vídeo) para los perfiles con `shrink_to_fit` sin `keep_out` ([SUBTITLES.md §5](SUBTITLES.md#5-render_style-cómo-se-ve)). Si falta o no vale, error CONFIG que nombra el archivo |
 | `config/comfyui.json` | ComfyUI: sus carpetas `input/` y `output/`, si se borra lo que deja el programa una vez copiado al proyecto y los modos de CALIDAD DE IMAGEN (ver abajo) |
 | `config/voice_configs/*.json` | Una voz por documento ([apartado 13](#13-voz-y-música)) |
 | `config/comfyui_flux_workflow_api.json`, `config/comfyui_wan22_ti2v_i2v_workflow_api.json` | Workflows de ComfyUI para imágenes (Flux) y clips (Wan) |
