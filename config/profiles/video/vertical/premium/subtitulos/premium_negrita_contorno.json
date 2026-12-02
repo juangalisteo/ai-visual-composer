@@ -50,27 +50,7 @@
     "word_effect": "highlight_in_sentence",
     "shrink_to_fit": {
       "min_font_size": 7,
-      "max_lines": 3,
-      "keep_out": [
-        {
-          "left": 0.0,
-          "top": 0.0,
-          "right": 1.0,
-          "bottom": 0.12
-        },
-        {
-          "left": 0.0,
-          "top": 0.8,
-          "right": 1.0,
-          "bottom": 1.0
-        },
-        {
-          "left": 0.85,
-          "top": 0.3,
-          "right": 1.0,
-          "bottom": 0.8
-        }
-      ]
+      "max_lines": 3
     }
   }
 }

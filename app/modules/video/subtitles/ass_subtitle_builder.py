@@ -9,7 +9,10 @@ from app.managers.font_manager import FontManager
 from app.modules.subtitles.effects.physics import KineticPhysicsEngine
 from app.modules.subtitles.effects.typewriter import TypewriterInterpolator
 from app.modules.subtitles.nlp.syllabifier import SyllabifierPolicy
-from app.modules.subtitles.policies.timing import approximate_word_timings
+from app.modules.subtitles.policies.timing import (
+    approximate_word_timings,
+    with_time_for_untimed_words,
+)
 from app.modules.subtitles.rendering.font_metrics import FontMetricsEngine
 from app.modules.video.subtitles.shrink_to_fit import ShrinkToFitLayout
 
@@ -122,6 +125,7 @@ class AssSubtitleBuilder:
     def _document(self, cues, style, width, height, timing=None, cue_policy=None):
         if width <= 0 or height <= 0:
             raise ValueError("La resolución ASS debe ser positiva.")
+        timing = with_time_for_untimed_words(timing)
         font = self.font_manager.resolve_name(style.font)
         secondary = style.secondary_colour or style.primary_colour
         values = (
@@ -651,6 +655,7 @@ class AssSubtitleBuilder:
         A line uses them when its words are the timed words inside its time
         (``_words_for_cue``); the others split their time by letters.
         """
+        timing = with_time_for_untimed_words(timing)
         return sum(
             1
             for start, end, text in self._read_srt(Path(subtitle_path))

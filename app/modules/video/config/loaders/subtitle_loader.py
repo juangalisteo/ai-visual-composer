@@ -356,8 +356,10 @@ class SubtitleConfigLoader:
         action = (
             "Escriba «shrink_to_fit» como un objeto con «min_font_size» (el "
             "tamaño más pequeño, mayor que 0 y menor que «font_size»), "
-            "«max_lines» (entero, 1 o más) y «keep_out» (lista de zonas con "
-            "«left», «top», «right» y «bottom» entre 0 y 1), o quite la clave."
+            "«max_lines» (entero, 1 o más) y, si las quiere distintas de las de "
+            "su formato en config/subtitle_safe_areas.json, «keep_out» (lista de "
+            "zonas con «left», «top», «right» y «bottom» entre 0 y 1), o quite "
+            "la clave."
         )
         self._require_exact_fields(
             value, self.SHRINK_TO_FIT_FIELDS, name, action, profile_path

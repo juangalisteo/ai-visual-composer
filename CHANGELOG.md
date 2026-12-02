@@ -30,7 +30,8 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   después). El texto y los tiempos de cada línea siguen tal cual. Si una línea
   se corrigió a mano y sus palabras ya no son las del archivo, esa línea va por
   letras, como antes, y la terminal avisa de cuántas. Sin el archivo, todo como
-  antes. Los SRT que saca Whisper no cambian. Ver
+  antes. VIDEO + AUDIO | SRT hace lo mismo con su SRT. Los SRT que saca Whisper
+  no cambian. Ver
   [SUBTITLES.md §8](docs/SUBTITLES.md#8-tiempos-por-palabra-de-los-efectos).
 - **Encoger hasta caber**: clave nueva y opcional `shrink_to_fit` en el
   `render_style` de cualquier perfil dinámico. Una línea que no cabe (en más
@@ -39,7 +40,9 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   las demás no cambian. Un valor que no vale es un error CONFIG en español. La
   llevan los 8 perfiles PREMIUM, con las zonas seguras del vídeo vertical: una
   palabra muy larga o una línea de SRT muy larga quedan dentro y la Negrita ya
-  no sube a tapar la cara. Ver
+  no sube a tapar la cara. Las zonas seguras de cada formato están en un solo
+  sitio, `config/subtitle_safe_areas.json` (hoy, las del vertical); un perfil
+  puede declarar las suyas. Ver
   [SUBTITLES.md §5](docs/SUBTITLES.md#5-render_style-cómo-se-ve).
 - **Dos fuentes nuevas** en `assets/fonts/`, archivos fijos oficiales con
   licencia SIL OFL 1.1: `Montserrat-Black.ttf` (repositorio de Montserrat) y
@@ -68,6 +71,12 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Corregido
 
+- **Una palabra de 0 s de Whisper devolvía su línea al reparto por letras.**
+  Whisper escribe a veces una palabra que empieza y acaba en el mismo instante;
+  en los perfiles que resaltan la palabra que suena, toda su línea se repartía
+  por letras (hasta 0,2 s de desfase). Ahora esa palabra recibe el hueco hasta
+  la siguiente, en todas las rutas (SOLO VIDEO, GUION, IMAGEN, VIDEO, SRT + VIDEO
+  y VIDEO + AUDIO | SRT), y la línea usa los tiempos de Whisper.
 - **Whisper guardaba sus modelos fuera del proyecto.** El programa no le decía
   dónde estaban, así que Whisper los leía y los descargaba en la carpeta de
   usuario (`~/.cache/whisper`). Ahora los busca en `models/whisper/weights/`

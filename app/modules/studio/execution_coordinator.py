@@ -381,8 +381,13 @@ class StudioExecutionCoordinator:
         profile_loader=None,
         output_path_resolver=None,
         service=None,
+        word_times=None,
     ):
-        """Run the structured STUDIO VIDEO + AUDIO + SRT route."""
+        """Run the structured STUDIO VIDEO + AUDIO + SRT route.
+
+        With its SRT's words file beside it, the word that sounds uses those
+        times, as in SRT + VIDEO (``StudioWordTimes``, J3c).
+        """
         if not isinstance(plan, StudioVideoAudioSrtPlan):
             raise TypeError(
                 f"{StudioInputMode.VIDEO_AUDIO_SRT.label} "
@@ -433,6 +438,7 @@ class StudioExecutionCoordinator:
         base_subtitle_path = None
         render_subtitle_path = None
         render_plan = plan
+        render_options = {}
         if plan.subtitle_path is not None:
             subtitle_profile_key = require_subtitle_profile_key(
                 subtitle_profile_key
@@ -455,6 +461,13 @@ class StudioExecutionCoordinator:
                 plan,
                 subtitle_path=render_subtitle_path,
             )
+            timing = (word_times or StudioWordTimes()).for_srt_video(
+                plan.subtitle_path,
+                render_subtitle_path,
+                subtitle_profile,
+            )
+            if timing is not None:
+                render_options["subtitle_timing"] = timing
 
         # It says what it is doing, like the other modes (PRUEBA-GS, fallo 14).
         ProgressLogger.start("RENDERIZANDO STUDIO")
@@ -467,6 +480,7 @@ class StudioExecutionCoordinator:
             output_path,
             profile,
             subtitle_profile=subtitle_profile,
+            **render_options,
         )
         render_duration = time.perf_counter() - render_start
         ProgressLogger.finish("RENDER STUDIO COMPLETADO", render_duration)

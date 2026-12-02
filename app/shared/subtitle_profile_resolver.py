@@ -15,6 +15,7 @@ from app.shared.profile_identity import (
     coerce_profile_format,
 )
 from app.shared.operational_error import create_operational_error
+from app.shared.subtitle_safe_areas import SAFE_AREAS_FILE_NAME, format_keep_out
 from app.shared.subtitle_profile_identity import (
     ResolvedSubtitleProfile,
     SubtitleProfileDescriptor,
@@ -29,8 +30,16 @@ class SubtitleProfileResolver:
     FAMILY_DOCUMENT = "familia.json"
     FAMILY_FIELDS = ("menu_order",)
 
-    def __init__(self, profiles_root=Path("config/profiles")):
+    def __init__(self, profiles_root=Path("config/profiles"), safe_areas_path=None):
         self.profiles_root = Path(profiles_root)
+        # The safe areas of each format live beside the profiles, in
+        # config/subtitle_safe_areas.json (J3c).
+        self.safe_areas_path = Path(
+            safe_areas_path
+            if safe_areas_path is not None
+            else self.profiles_root.parent / SAFE_AREAS_FILE_NAME
+        )
+        self._format_keep_out = {}
 
     def resolve(self, profile_key):
         profile_key = self._require_operational_key(profile_key)
@@ -81,7 +90,7 @@ class SubtitleProfileResolver:
     def load(self, profile_key):
         profile_key = self._require_operational_key(profile_key)
         path = self.resolve(profile_key)
-        data = self._load_json(path)
+        data = self.with_format_safe_areas(self._load_json(path), profile_key.format)
         self._validate_identity(data, profile_key, path)
         self._validate_profile_contract(data, path)
         return ResolvedSubtitleProfile(
@@ -281,8 +290,31 @@ class SubtitleProfileResolver:
         documents = []
         for path in sorted(directory.glob("*.json"), key=lambda item: item.name.casefold()):
             self._ensure_within_profiles_root(path)
-            documents.append((path, self._load_json(path)))
+            documents.append(
+                (path, self.with_format_safe_areas(self._load_json(path), profile_format))
+            )
         return tuple(documents)
+
+    def with_format_safe_areas(self, data, profile_format):
+        """The profile with its format's safe areas where it declares none.
+
+        A ``render_style.shrink_to_fit`` without ``keep_out`` takes the zones
+        of its format from config/subtitle_safe_areas.json; one with its own
+        ``keep_out`` keeps them. Any other profile is returned as it is.
+        """
+        render_style = data.get("render_style")
+        shrink = render_style.get("shrink_to_fit") if isinstance(render_style, dict) else None
+        if not isinstance(shrink, dict) or "keep_out" in shrink:
+            return data
+        if profile_format not in self._format_keep_out:
+            self._format_keep_out[profile_format] = format_keep_out(
+                self.safe_areas_path, profile_format
+            )
+        data = deepcopy(data)
+        data["render_style"]["shrink_to_fit"]["keep_out"] = deepcopy(
+            self._format_keep_out[profile_format]
+        )
+        return data
 
     def _load_json(self, path):
         path = Path(path)

@@ -424,47 +424,23 @@ def test_the_transcribe_summary_names_the_words_file():
 
 
 # --- words Whisper wrote without time -------------------------------------
+# The time they get is common to every route (test_untimed_words.py, J3c):
+# the file keeps Whisper's times as they are.
 
-def _loaded(tmp_path, words):
+def test_the_file_keeps_the_words_without_time_as_whisper_wrote_them(tmp_path):
     srt = _srt(tmp_path)
-    word_times = _word_times()
     (tmp_path / f"test_project_three_two_words{SUFFIX}").write_text(
-        json.dumps({"source": "whisper", "words": [
-            {"text": text, "start": start, "end": end} for text, start, end in words
+        json.dumps({"words": [
+            {"text": "las", "start": 4.52, "end": 4.52},
+            {"text": "metáforas,", "start": 4.52, "end": 5.24},
         ]}),
         encoding="utf-8",
     )
-    return [(word.text, word.start, word.end) for word in word_times.load(srt).words]
-
-
-def test_an_untimed_word_gets_the_gap_up_to_the_next_one(tmp_path):
-    assert _loaded(tmp_path, (("vale,", 10.92, 10.92), ("con", 11.08, 11.16))) == [
-        ("vale,", 10.92, 11.08),
-        ("con", 11.08, 11.16),
+    words = _word_times().load(srt).words
+    assert [(word.text, word.start, word.end) for word in words] == [
+        ("las", 4.52, 4.52),
+        ("metáforas,", 4.52, 5.24),
     ]
-
-
-def test_an_untimed_word_before_one_at_the_same_instant_gets_1_ms(tmp_path):
-    words = _loaded(
-        tmp_path,
-        (("las", 4.52, 4.52), ("metáforas,", 4.52, 5.24), ("Mateo", 5.36, 5.76)),
-    )
-    assert words[0] == ("las", 4.52, pytest.approx(4.521))
-    assert words[1] == ("metáforas,", pytest.approx(4.521), 5.24)
-    assert words[2] == ("Mateo", 5.36, 5.76)
-
-
-def test_several_untimed_words_in_a_row_and_at_the_end_keep_their_order(tmp_path):
-    words = _loaded(tmp_path, (("a", 1.0, 1.0), ("b", 1.0, 1.0), ("c", 1.0, 1.5), ("d", 2.0, 2.0)))
-    assert [text for text, _, _ in words] == ["a", "b", "c", "d"]
-    ends = [(start, end) for _, start, end in words]
-    assert all(end > start for start, end in ends)
-    assert all(a[1] <= b[0] for a, b in zip(ends, ends[1:]))
-    assert ends[2][1] == 1.5 and ends[3] == (2.0, pytest.approx(2.001))
-
-
-def test_timed_words_do_not_change(tmp_path):
-    assert _loaded(tmp_path, WORDS) == list(WORDS)
 
 
 def test_a_line_with_an_untimed_word_uses_the_file(tmp_path):
@@ -527,3 +503,97 @@ def test_solo_video_without_word_times_lists_no_words_file(tmp_path):
     )
     assert result.word_times_paths == ()
     assert not list((tmp_path / "output" / "subtitles").glob(f"*{SUFFIX}"))
+
+
+# --- VIDEO + AUDIO | SRT (J3c) --------------------------------------------
+
+@pytest.mark.parametrize(
+    ("with_file", "painted", "warnings_expected"),
+    (
+        (True, SRT, []),
+        (
+            True,
+            SRT.replace("LA BIBLIA", "LA BIBLIOTECA"),
+            [
+                "1 línea del SRT no coincide con «test_project_three_two_words"
+                f"{SUFFIX}»: en ella la palabra que suena se reparte por letras."
+            ],
+        ),
+        (False, SRT, []),
+    ),
+)
+def test_video_audio_srt_uses_the_words_file_beside_its_srt(
+    tmp_path, with_file, painted, warnings_expected
+):
+    from unittest.mock import Mock
+
+    from app.modules.studio import StudioVideoAudioSrtPlan
+    from app.shared.subtitle_profile_identity import SubtitleProfileKey
+
+    (tmp_path / "input").mkdir()
+    source = _srt(tmp_path / "input", painted)
+    video = tmp_path / "input" / "video.mp4"
+    audio = tmp_path / "input" / "audio.mp3"
+    for path in (video, audio):
+        path.write_bytes(b"x")
+    warnings = _Warnings()
+    word_times = _word_times(warnings)
+    if with_file:
+        word_times.save(_timing(), source)
+    output = tmp_path / "output" / "video" / "test_project.mp4"
+    config = Mock()
+    config.get_operational_profile_key.return_value = OperationalProfileKey(
+        ProfileComponent.STUDIO, "vertical", "studio_vertical"
+    )
+    config.get_profile_config.return_value = {}
+    config.get_subtitle_profile_by_key.return_value = _profile()
+    service = Mock()
+    service.render.return_value = (output, 2.0, ("ffmpeg",))
+    StudioExecutionCoordinator().run_video_audio_srt(
+        StudioVideoAudioSrtPlan(video, audio, source),
+        subtitle_profile_key=SubtitleProfileKey(
+            "studio", "vertical", "dummy_profile", "test_family"
+        ),
+        project=Mock(),
+        config_manager=config,
+        profile_loader=Mock(load=Mock(return_value=SimpleNamespace(fps=30))),
+        output_path_resolver=Mock(resolve=Mock(return_value=output)),
+        service=service,
+        word_times=word_times,
+    )
+    kwargs = service.render.call_args.kwargs
+    if with_file:
+        assert [word.text for word in kwargs["subtitle_timing"].words] == [
+            word[0] for word in WORDS
+        ]
+    else:
+        assert "subtitle_timing" not in kwargs
+    assert warnings == warnings_expected
+    painted_path = tmp_path / "output" / "subtitles" / "test_project_pintado.srt"
+    assert service.render.call_args.args[0].subtitle_path == painted_path
+    assert painted_path.read_text(encoding="utf-8") == painted
+
+
+def test_video_audio_srt_service_hands_the_times_to_the_subtitle_preparation(tmp_path, monkeypatch):
+    from app.modules.studio import video_audio_srt
+    from app.modules.studio.video_audio_srt import StudioVideoAudioSrtService
+
+    received = {}
+
+    class _Preparation:
+        def __init__(self, **_options):
+            pass
+
+        def prepare(self, **options):
+            received.update(options)
+            return "preparado"
+
+    monkeypatch.setattr(video_audio_srt, "SubtitleRenderPreparation", _Preparation)
+    srt = _srt(tmp_path)
+    profile = SimpleNamespace(width=1080, height=1920)
+    service = StudioVideoAudioSrtService()
+    timing = _timing()
+    assert service._prepare_subtitles(srt, _profile(), profile, timing) == "preparado"
+    assert received["timing"] is timing
+    service._prepare_subtitles(srt, _profile(), profile)
+    assert received["timing"] is None
