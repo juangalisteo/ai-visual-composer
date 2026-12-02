@@ -645,6 +645,18 @@ class AssSubtitleBuilder:
             f"{self._number(left + radius)} {self._number(top)}"
         )
 
+    def cues_without_word_times(self, subtitle_path, timing):
+        """How many lines of the SRT the word times do not fit.
+
+        A line uses them when its words are the timed words inside its time
+        (``_words_for_cue``); the others split their time by letters.
+        """
+        return sum(
+            1
+            for start, end, text in self._read_srt(Path(subtitle_path))
+            if text.split() and not self._words_for_cue(start, end, text, timing)
+        )
+
     def _words_for_cue(self, start, end, text, timing):
         if timing is None or not getattr(timing, "is_usable", lambda: False)():
             return ()

@@ -107,6 +107,11 @@ def _add_output_lines(summary, result, *, base_subtitle_path=None):
             summary.add_detail("SRT base", base_subtitle_path)
         if has_generated:
             summary.add_detail("SRT generado", generated_subtitle_path)
+    # J3b: the time of each word, beside each SRT Whisper made.
+    word_times_paths = getattr(result, "word_times_paths", None)
+    if isinstance(word_times_paths, tuple):
+        for path in word_times_paths:
+            summary.add_detail("Palabras", path)
     summary.add_detail("Video final", result.output_path)
 
 
@@ -268,6 +273,9 @@ def _print_subtitle_export_summary(
             "Largas, las de Whisper. Para pintarlo, pásalo antes por CONVERTIR.",
         )
     summary.add_detail("SRT generado", result.output_path)
+    word_times_path = getattr(result, "word_times_path", None)
+    if isinstance(word_times_path, (str, Path)):
+        summary.add_detail("Palabras", word_times_path)
     stage_label = (
         "Transcripción"
         if plan.mode is StudioSubtitleExportMode.TRANSCRIBIR

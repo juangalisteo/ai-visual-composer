@@ -119,6 +119,17 @@ class _ExternalSubtitlePreparation:
         )
 
 
+class _WordTimes:
+    """StudioWordTimes stand-in: records what SOLO VIDEO saves."""
+
+    def __init__(self):
+        self.saved = []
+
+    def save(self, timing, subtitle_path):
+        self.saved.append((timing, subtitle_path))
+        return subtitle_path.with_name(f"{subtitle_path.stem}_test_words.json")
+
+
 class StudioExecutionCoordinatorTest(unittest.TestCase):
 
     def setUp(self):
@@ -251,6 +262,7 @@ class StudioExecutionCoordinatorTest(unittest.TestCase):
             )
             renderer = _Renderer()
             external = _ExternalSubtitlePreparation()
+            word_times = _WordTimes()
             base = root / "subtitles" / "final.srt"
             derived = root / "subtitles" / "final_single_line.srt"
 
@@ -271,6 +283,7 @@ class StudioExecutionCoordinatorTest(unittest.TestCase):
                     output_path=output_path,
                     render_service=renderer,
                     external_subtitle_preparation_service=external,
+                    word_times=word_times,
                 )
 
         self.assertFalse(external.working_directory.exists())
@@ -278,6 +291,15 @@ class StudioExecutionCoordinatorTest(unittest.TestCase):
         self.assertEqual("timing", renderer.options["subtitle_timing"])
         self.assertEqual(base, result.base_subtitle_path)
         self.assertEqual(derived, result.generated_subtitle_path)
+        # J3b: the word times go beside both SRTs.
+        self.assertEqual([("timing", base), ("timing", derived)], word_times.saved)
+        self.assertEqual(
+            (
+                base.with_name("final_test_words.json"),
+                derived.with_name("final_single_line_test_words.json"),
+            ),
+            result.word_times_paths,
+        )
         self.assertIsNotNone(result.subtitle_preparation_duration)
 
     def test_persist_subtitle_base_keeps_human_source_unchanged(self):

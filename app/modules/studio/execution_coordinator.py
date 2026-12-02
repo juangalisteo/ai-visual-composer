@@ -35,6 +35,7 @@ from app.modules.studio.video_audio_srt import (
     StudioVideoAudioSrtPlan,
     StudioVideoAudioSrtService,
 )
+from app.modules.studio.word_times import StudioWordTimes
 from app.modules.subtitles.io.external_media_subtitles import (
     ExternalMediaSubtitlePreparationService,
 )
@@ -205,6 +206,7 @@ class StudioExecutionCoordinator:
         subtitle_path=None,
         subtitle_original=False,
         config_manager=None,
+        word_times=None,
     ):
         """Run the standard STUDIO route with existing collaborators."""
         if (
@@ -253,6 +255,7 @@ class StudioExecutionCoordinator:
             external_subtitle_preparation_service=(
                 external_subtitle_preparation_service
             ),
+            word_times=word_times,
         )
 
     def render_prepared(
@@ -264,8 +267,14 @@ class StudioExecutionCoordinator:
         output_path,
         render_service=None,
         external_subtitle_preparation_service=None,
+        word_times=None,
     ):
-        """Render one prepared standard STUDIO input unchanged."""
+        """Render one prepared standard STUDIO input unchanged.
+
+        SOLO VIDEO saves the time of each word beside its SRTs; SRT + VIDEO
+        lights up the word that sounds with them when they are beside its
+        SRT (``StudioWordTimes``, J3b).
+        """
         subtitles_enabled = getattr(
             preparation,
             "subtitles_enabled",
@@ -298,6 +307,13 @@ class StudioExecutionCoordinator:
                 original=getattr(preparation, "subtitle_original", False),
             )
             render_options["subtitle_path"] = render_subtitle_path
+            timing = (word_times or StudioWordTimes()).for_srt_video(
+                preparation.subtitle_path,
+                render_subtitle_path,
+                preparation.subtitle_profile,
+            )
+            if timing is not None:
+                render_options["subtitle_timing"] = timing
             rendered = renderer.render(**render_options)
             return self.with_subtitle_artifacts(
                 rendered,
@@ -339,6 +355,11 @@ class StudioExecutionCoordinator:
                 timing=subtitles.timing,
                 original=getattr(preparation, "subtitle_original", False),
             )
+            word_times = word_times or StudioWordTimes()
+            word_times_paths = tuple(
+                word_times.save(subtitles.timing, path)
+                for path in (base_subtitle_path, render_subtitle_path)
+            )
             render_options["subtitle_path"] = render_subtitle_path
             render_options["subtitle_timing"] = subtitles.timing
             rendered = renderer.render(**render_options)
@@ -347,6 +368,7 @@ class StudioExecutionCoordinator:
                 base_subtitle_path=base_subtitle_path,
                 render_subtitle_path=render_subtitle_path,
                 subtitle_preparation_duration=subtitle_preparation_duration,
+                word_times_paths=word_times_paths,
             )
 
     def run_video_audio_srt(
@@ -703,6 +725,7 @@ class StudioExecutionCoordinator:
         base_subtitle_path,
         render_subtitle_path,
         subtitle_preparation_duration=None,
+        word_times_paths=(),
     ):
         """Attach standard STUDIO subtitle artifacts to render results."""
         if not isinstance(rendered, StudioRenderResult):
@@ -712,4 +735,5 @@ class StudioExecutionCoordinator:
             generated_subtitle_path=Path(render_subtitle_path),
             base_subtitle_path=Path(base_subtitle_path),
             subtitle_preparation_duration=subtitle_preparation_duration,
+            word_times_paths=tuple(Path(path) for path in word_times_paths),
         )
