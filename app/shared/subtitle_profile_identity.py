@@ -72,6 +72,8 @@ class SubtitleProfileDescriptor:
     key: SubtitleProfileKey
     display_name: str
     mode: str
+    # Declared menu position (presentation only); None keeps today's order.
+    menu_order: int | None = None
 
     @property
     def profile_id(self):

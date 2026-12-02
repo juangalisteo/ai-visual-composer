@@ -5,7 +5,10 @@ from pathlib import Path
 from app.modules.subtitles.modes.registry import CueModelRegistry
 from app.modules.subtitles.nlp.syllabifier import SyllabifierPolicy
 from app.modules.subtitles.policies.text_case import TextCasePolicy
-from app.modules.video.config.loaders.subtitle_loader import SubtitleConfigLoader
+from app.modules.video.config.loaders.subtitle_loader import (
+    SubtitleConfigLoader,
+    SubtitleStyleConfigError,
+)
 from app.shared.profile_identity import (
     ProfileComponent,
     coerce_profile_family,
@@ -21,6 +24,10 @@ from app.shared.subtitle_profile_identity import (
 
 class SubtitleProfileResolver:
     """Resolve autonomous subtitle profiles from their physical hierarchy."""
+
+    # Optional presentation data of a family folder (its menu position).
+    FAMILY_DOCUMENT = "familia.json"
+    FAMILY_FIELDS = ("menu_order",)
 
     def __init__(self, profiles_root=Path("config/profiles")):
         self.profiles_root = Path(profiles_root)
@@ -180,14 +187,89 @@ class SubtitleProfileResolver:
                     key=key,
                     display_name=self._display_name(data, path),
                     mode=CueModelRegistry.mode_from(data["cue_policy"]),
+                    menu_order=self._menu_order(data, path),
                 )
             )
-        return tuple(sorted(
+        today = sorted(
             discovered,
             key=lambda descriptor: (
                 descriptor.display_name.casefold(), descriptor.profile_id,
             ),
-        ))
+        )
+        return self.menu_ordered(
+            today,
+            [descriptor.menu_order for descriptor in today],
+        )
+
+    def family_menu_order(self, component, profile_format, family):
+        """The menu position declared in the family's familia.json, or None.
+
+        Presentation only: it never decides identity or resolution.
+        """
+        component = ProfileComponent(component)
+        profile_format = coerce_profile_format(profile_format)
+        family = coerce_profile_family(family)
+        path = (
+            self.profiles_root / component.value / profile_format / family
+            / self.FAMILY_DOCUMENT
+        )
+        self._ensure_within_profiles_root(path)
+        if not path.is_file():
+            return None
+        data = self._load_json(path)
+        unknown = sorted(str(field) for field in data if field not in self.FAMILY_FIELDS)
+        if unknown:
+            raise self._menu_order_error(
+                path,
+                f"«{path.as_posix()}» solo admite «menu_order»; sobra "
+                + ", ".join(f"«{field}»" for field in unknown) + ".",
+                "Deje en el archivo solo «menu_order» (la posición de la "
+                "familia en el menú) o bórrelo para el orden de siempre.",
+            )
+        return self._menu_order(data, path)
+
+    @staticmethod
+    def menu_ordered(items, menu_orders):
+        """Order items (given in today's order) by their declared positions.
+
+        An item without menu_order keeps its position of today (1, 2, 3…);
+        an item with it takes that position. On a tie the declared item goes
+        first, then today's order. Without any declaration nothing moves.
+        """
+        ranked = sorted(
+            enumerate(zip(items, menu_orders), start=1),
+            key=lambda entry: (
+                entry[1][1] if entry[1][1] is not None else entry[0],
+                entry[1][1] is None,
+                entry[0],
+            ),
+        )
+        return tuple(item for _, (item, _) in ranked)
+
+    def _menu_order(self, data, path):
+        if "menu_order" not in data:
+            return None
+        value = data["menu_order"]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise self._menu_order_error(
+                path,
+                f"En «{Path(path).as_posix()}», «menu_order» debe ser un número "
+                "entero mayor que 0 (la posición en el menú); se recibió "
+                f"{value!r}.",
+                "Escriba en «menu_order» un entero desde 1 (1 = el primero) o "
+                "quite la clave para el orden de siempre.",
+            )
+        return value
+
+    @staticmethod
+    def _menu_order_error(path, message, action):
+        return create_operational_error(
+            family="CONFIG",
+            user_message=message,
+            recommended_action=action,
+            operation="Ordenar el menú de subtítulos",
+            resource=str(path),
+        )
 
     def _profile_documents(self, component, profile_format, family):
         directory = (
@@ -337,6 +419,14 @@ class SubtitleProfileResolver:
                 and subtitle_style.word_effect.name == "continuous_karaoke"
             ):
                 SyllabifierPolicy.from_cue_policy(cue_policy)
+        except SubtitleStyleConfigError as error:
+            raise create_operational_error(
+                family="CONFIG",
+                user_message=str(error),
+                recommended_action=error.recommended_action,
+                operation="Validar perfil de subtítulos",
+                resource=str(path),
+            ) from error
         except (KeyError, TypeError, ValueError) as error:
             raise create_operational_error(
                 family="VALIDATION",

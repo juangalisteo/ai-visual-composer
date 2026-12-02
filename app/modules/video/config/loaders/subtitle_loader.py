@@ -4,6 +4,7 @@ import re
 from app.modules.video.config.subtitle_config import (
     CueEffectConfig,
     SubtitleConfig,
+    SubtitleRuleConfig,
     WordEffectConfig,
 )
 from app.shared.config_contract import (
@@ -14,12 +15,28 @@ from app.shared.config_contract import (
 )
 
 
+class SubtitleStyleConfigError(ValueError):
+    """A render_style value the owner fixes in the profile (CONFIG error).
+
+    The message says what is wrong; recommended_action, how to fix it.
+    SubtitleProfileResolver turns it into a CONFIG operational error.
+    """
+
+    def __init__(self, message, recommended_action):
+        super().__init__(message)
+        self.recommended_action = recommended_action
+
+
 class SubtitleConfigLoader:
 
     ASS_COLOUR_PATTERN = re.compile(
         r"&H[0-9A-Fa-f]{8}"
     )
     SUPPORTED_BORDER_STYLES = (1, 3)
+    RULE_FIELDS = ("width", "thickness", "gap", "colour")
+    # The rule sits above the text: only top-anchored lines (ASS 7, 8, 9)
+    # keep it at a fixed place however many lines the text takes.
+    RULE_ALIGNMENTS = (7, 8, 9)
     DIRECT_CUE_EFFECTS = {"gravity_drop"}
     IN_SENTENCE_WORD_EFFECTS = {
         "highlight_in_sentence",
@@ -221,12 +238,143 @@ class SubtitleConfigLoader:
                 "scroll_duration_ms",
                 profile_path=profile_path,
             ),
+
+            shadow_blur=self._optional_shadow_blur(
+                render_style,
+                profile_path=profile_path,
+            ),
+
+            rule=self._optional_rule(
+                render_style,
+                profile_path=profile_path,
+            ),
         )
         self._validate_render_style(
             subtitle_config,
             profile_path=profile_path,
         )
+        self._validate_decorations(
+            subtitle_config,
+            profile_path=profile_path,
+        )
         return subtitle_config
+
+    def _optional_shadow_blur(self, render_style, *, profile_path):
+        if "shadow_blur" not in render_style:
+            return None
+        value = render_style["shadow_blur"]
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value <= 0
+        ):
+            raise SubtitleStyleConfigError(
+                f"{self._context(profile_path)}render_style.shadow_blur debe "
+                "ser un número mayor que 0 (cuánto se difumina la sombra). "
+                f"Valor recibido: {value!r}.",
+                "Escriba en «shadow_blur» un número mayor que 0, por ejemplo "
+                "1.5, o quite la clave para una sombra sin difuminar.",
+            )
+        return float(value)
+
+    def _optional_rule(self, render_style, *, profile_path):
+        if "rule" not in render_style:
+            return None
+        value = render_style["rule"]
+        action = (
+            "Escriba «rule» como un objeto con «width», «thickness» y «gap» "
+            "(números) y «colour» (color ASS &HAABBGGRR), o quite la clave."
+        )
+        if not isinstance(value, dict):
+            raise SubtitleStyleConfigError(
+                f"{self._context(profile_path)}render_style.rule debe ser un "
+                f"objeto. Valor recibido: {value!r}.",
+                action,
+            )
+        missing = [field for field in self.RULE_FIELDS if field not in value]
+        unknown = sorted(str(field) for field in value if field not in self.RULE_FIELDS)
+        if missing or unknown:
+            details = []
+            if missing:
+                details.append("faltan " + ", ".join(missing))
+            if unknown:
+                details.append("sobran " + ", ".join(unknown))
+            raise SubtitleStyleConfigError(
+                f"{self._context(profile_path)}render_style.rule debe declarar "
+                "exactamente width, thickness, gap y colour "
+                f"({'; '.join(details)}).",
+                action,
+            )
+        numbers = {}
+        for field, minimum_text, allows_zero in (
+            ("width", "mayor que 0", False),
+            ("thickness", "mayor que 0", False),
+            ("gap", "mayor o igual que 0", True),
+        ):
+            number = value[field]
+            if (
+                isinstance(number, bool)
+                or not isinstance(number, (int, float))
+                or not math.isfinite(number)
+                or number < 0
+                or (number == 0 and not allows_zero)
+            ):
+                raise SubtitleStyleConfigError(
+                    f"{self._context(profile_path)}render_style.rule.{field} "
+                    f"debe ser un número {minimum_text}. "
+                    f"Valor recibido: {number!r}.",
+                    action,
+                )
+            numbers[field] = float(number)
+        colour = value["colour"]
+        if not isinstance(colour, str) or not self.ASS_COLOUR_PATTERN.fullmatch(colour):
+            raise SubtitleStyleConfigError(
+                f"{self._context(profile_path)}render_style.rule.colour debe "
+                "usar el formato ASS &HAABBGGRR. "
+                f"Valor recibido: {colour!r}.",
+                action,
+            )
+        return SubtitleRuleConfig(colour=colour, **numbers)
+
+    def _validate_decorations(self, subtitle_config, *, profile_path):
+        context = self._context(profile_path)
+        if subtitle_config.shadow_blur is not None:
+            if not subtitle_config.dynamic:
+                raise SubtitleStyleConfigError(
+                    f"{context}render_style.shadow_blur requiere "
+                    "render_style.dynamic=true.",
+                    "Añada «dynamic»: true al perfil o quite «shadow_blur».",
+                )
+            if subtitle_config.shadow <= 0:
+                raise SubtitleStyleConfigError(
+                    f"{context}render_style.shadow_blur requiere una sombra: "
+                    "render_style.shadow debe ser mayor que 0. "
+                    f"Valor recibido: {subtitle_config.shadow!r}.",
+                    "Ponga «shadow» a 1 o más, o quite «shadow_blur».",
+                )
+        rule = subtitle_config.rule
+        if rule is None:
+            return
+        if not subtitle_config.dynamic:
+            raise SubtitleStyleConfigError(
+                f"{context}render_style.rule requiere render_style.dynamic=true.",
+                "Añada «dynamic»: true al perfil o quite «rule».",
+            )
+        if subtitle_config.alignment not in self.RULE_ALIGNMENTS:
+            raise SubtitleStyleConfigError(
+                f"{context}render_style.rule requiere el texto colgado de "
+                "arriba: render_style.alignment debe ser 7, 8 o 9. "
+                f"Valor recibido: {subtitle_config.alignment!r}.",
+                "Use «alignment» 7, 8 o 9 (izquierda, centro o derecha) o "
+                "quite «rule».",
+            )
+        if subtitle_config.cue_effect is not None:
+            raise SubtitleStyleConfigError(
+                f"{context}render_style.rule no se puede combinar con "
+                "cue_effect (el texto se mueve y la línea no).",
+                "Quite «cue_effect» o «rule».",
+            )
 
     def _validate_render_style(
         self,

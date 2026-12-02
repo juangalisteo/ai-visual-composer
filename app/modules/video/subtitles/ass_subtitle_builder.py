@@ -133,7 +133,8 @@ class AssSubtitleBuilder:
             0,
             style.border_style,
             style.outline,
-            style.shadow,
+            # With a soft shadow the text draws none; its blurred copy does.
+            0 if style.shadow_blur is not None else style.shadow,
             style.alignment,
             style.margin_l if style.margin_l is not None else 20,
             style.margin_r if style.margin_r is not None else 20,
@@ -154,43 +155,156 @@ class AssSubtitleBuilder:
             "[Events]",
             "Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text",
         ]
-        roll_up = self._roll_up_dialogues(cues, style, width, height, cue_policy)
-        if roll_up is not None:
-            lines.extend(roll_up)
-            return "\n".join(lines) + "\n"
-        for start, end, text in cues:
-            kinetic = self._kinetic_dialogues(
-                start,
-                end,
-                text,
-                style,
-                width,
-                height,
-            )
-            if kinetic:
-                lines.extend(kinetic)
-                continue
-            in_sentence = self._in_sentence_dialogues(
-                start,
-                end,
-                text,
-                style,
-                timing,
-                width,
-                height,
-                cue_policy,
-            )
-            if in_sentence:
-                lines.extend(in_sentence)
-                continue
-            lines.append(
-                "Dialogue: 0,"
-                f"{self._ass_time(start)},{self._ass_time(end)},Default,,0,0,0,,"
-                f"{self._effect_tags(style.cue_effect, start, end)}"
-                f"{self._word_effect_tags(style.word_effect)}"
-                f"{self._escape_text(text)}"
-            )
+        dialogues = self._roll_up_dialogues(cues, style, width, height, cue_policy)
+        if dialogues is None:
+            dialogues = []
+            for start, end, text in cues:
+                dialogues.extend(
+                    self._cue_dialogues(
+                        start,
+                        end,
+                        text,
+                        style,
+                        timing,
+                        width,
+                        height,
+                        cue_policy,
+                    )
+                )
+        lines.extend(self._decorated(dialogues, cues, style, width))
         return "\n".join(lines) + "\n"
+
+    def _cue_dialogues(
+        self, start, end, text, style, timing, width, height, cue_policy
+    ):
+        kinetic = self._kinetic_dialogues(
+            start,
+            end,
+            text,
+            style,
+            width,
+            height,
+        )
+        if kinetic:
+            return kinetic
+        in_sentence = self._in_sentence_dialogues(
+            start,
+            end,
+            text,
+            style,
+            timing,
+            width,
+            height,
+            cue_policy,
+        )
+        if in_sentence:
+            return in_sentence
+        return (
+            "Dialogue: 0,"
+            f"{self._ass_time(start)},{self._ass_time(end)},Default,,0,0,0,,"
+            f"{self._effect_tags(style.cue_effect, start, end)}"
+            f"{self._word_effect_tags(style.word_effect)}"
+            f"{self._escape_text(text)}",
+        )
+
+    def _decorated(self, dialogues, cues, style, width):
+        """Add the declared decorations (rule, soft shadow) to the dialogues.
+
+        Without them the dialogues come back unchanged, in the same order.
+        """
+        dialogues = list(dialogues)
+        if style.rule is not None:
+            dialogues.extend(
+                self._rule_dialogue(start, end, style, width)
+                for start, end, _ in cues
+                if end > start
+            )
+        if style.shadow_blur is None:
+            return dialogues
+        return self._with_soft_shadow(dialogues, style)
+
+    def _rule_dialogue(self, start, end, style, width):
+        """A thin filled rectangle above the text while the line is shown.
+
+        The text hangs from margin_v (alignment 7, 8 or 9, checked by the
+        loader), so the rule ends gap above it whatever the number of lines.
+        """
+        rule = style.rule
+        column = (style.alignment - 1) % 3
+        if column == 0:
+            left = style.margin_l if style.margin_l is not None else 20
+        elif column == 1:
+            left = (width - rule.width) / 2
+        else:
+            left = (
+                width
+                - (style.margin_r if style.margin_r is not None else 20)
+                - rule.width
+            )
+        right = left + rule.width
+        bottom = style.margin_v - rule.gap
+        top = bottom - rule.thickness
+        colour, alpha = self._colour_and_alpha(rule.colour)
+        drawing = "m " + " l ".join(
+            f"{self._number(round(x, 2))} {self._number(round(y, 2))}"
+            for x, y in ((left, top), (right, top), (right, bottom), (left, bottom))
+        )
+        return (
+            "Dialogue: 0,"
+            f"{self._ass_time(start)},{self._ass_time(end)},Default,,0,0,0,,"
+            f"{{\\an7\\pos(0,0)\\bord0\\1c{colour}\\1a{alpha}\\p1}}{drawing}"
+        )
+
+    _DIALOGUE = re.compile(
+        r"^Dialogue: (?P<layer>\d+),(?P<fields>(?:[^,]*,){8})(?P<text>.*)$"
+    )
+    _FILL_AND_BORDER_ALPHA = re.compile(r"\\([123])a&H[0-9A-Fa-f]{2}&")
+
+    def _with_soft_shadow(self, dialogues, style):
+        """Draw each dialogue's shadow blurred, in a layer under all the text.
+
+        Each dialogue gets a copy with invisible fill and border (also where
+        the dialogue itself sets their alpha) that keeps only the shadow,
+        blurred; the dialogues move up above every copy. The text, its
+        border and any drawing stay sharp.
+        """
+        matches = [self._DIALOGUE.match(dialogue) for dialogue in dialogues]
+        if not matches:
+            return []
+        if any(match is None for match in matches):
+            raise ValueError("Diálogo ASS inesperado al añadir la sombra suave.")
+        raised_by = max(int(match["layer"]) for match in matches) + 1
+        # libass draws no glyph, and so no shadow, when the fill is fully
+        # transparent and there is no border: the copy's fill keeps 1/255 of
+        # opacity, invisible and covered by the text drawn above it.
+        hidden = {"1": "&HFE&", "2": "&HFF&", "3": "&HFF&"}
+        prefix = (
+            "{"
+            + "".join(f"\\{index}a{alpha}" for index, alpha in hidden.items())
+            + f"\\shad{self._number(style.shadow)}"
+            f"\\blur{self._number(style.shadow_blur)}"
+            "}"
+        )
+        shadows = [
+            f"Dialogue: {match['layer']},{match['fields']}{prefix}"
+            + self._FILL_AND_BORDER_ALPHA.sub(
+                lambda tag: "\\" + tag[1] + "a" + hidden[tag[1]],
+                match["text"],
+            )
+            for match in matches
+        ]
+        texts = [
+            f"Dialogue: {int(match['layer']) + raised_by},"
+            f"{match['fields']}{match['text']}"
+            for match in matches
+        ]
+        return shadows + texts
+
+    @staticmethod
+    def _colour_and_alpha(ass_colour):
+        """Split &HAABBGGRR into the override tags' &HBBGGRR& and &HAA&."""
+        digits = ass_colour[2:]
+        return f"&H{digits[2:]}&", f"&H{digits[:2]}&"
 
     def _roll_up_dialogues(self, cues, style, width, height, cue_policy):
         if not isinstance(cue_policy, dict):
