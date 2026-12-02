@@ -141,3 +141,13 @@ def test_the_count_of_lines_without_times_does_not_count_words_of_0_s(tmp_path):
         (("vale,", 10.92, 10.92), ("con", 11.08, 11.16)),
     )
     assert AssSubtitleBuilder().cues_without_word_times(srt, timing) == 0
+
+
+def test_a_segment_keeps_its_own_end_when_it_goes_past_its_words():
+    words = (WordTiming("uno", 0.0, 0.0), WordTiming("dos", 0.4, 0.9))
+    timing = SubtitleTiming(
+        source="whisper", segments=(SpeechSegment(0.0, 1.3, words),)
+    )
+    (segment,) = with_time_for_untimed_words(timing).segments
+    assert (segment.start, segment.end) == (0.0, 1.3)
+    assert [(word.start, word.end) for word in segment.words] == [(0.0, 0.4), (0.4, 0.9)]

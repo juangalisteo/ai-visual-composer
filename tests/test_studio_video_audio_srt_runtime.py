@@ -761,3 +761,37 @@ def test_video_audio_srt_summary_identifies_all_required_inputs_and_durations():
     assert not any(name in {"SRT base", "SRT generado"} for name, _ in details)
     assert ("Video final", result.output_path) in details
     assert ("Estado final", "VIDEO + AUDIO | SRT COMPLETADO") in details
+
+
+@pytest.mark.parametrize("with_timing", (True, False))
+def test_render_hands_the_word_times_to_the_subtitle_preparation(with_timing, monkeypatch):
+    # J3c: the words file beside the SRT reaches the ASS of this mode.
+    _, profile, resolver = _profile_and_subtitles()
+    subtitle_profile = resolver.load(_standard_subtitle_key("single_line"))
+    received = []
+
+    def prepare(self, subtitle_path, subtitle_profile, profile, subtitle_timing=None):
+        received.append(subtitle_timing)
+        return None
+
+    monkeypatch.setattr(StudioVideoAudioSrtService, "_prepare_subtitles", prepare)
+    timing = object()
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        video, audio, subtitle = _write_sources(root, with_subtitle=True)
+        probe = Mock()
+        probe.inspect.return_value = _media_info(2.0)
+        probe.get_duration.return_value = 2.0
+        options = {"subtitle_timing": timing} if with_timing else {}
+        StudioVideoAudioSrtService(
+            probe=probe,
+            runner=RecordingRunner(),
+            validator=DurationValidator(),
+        ).render(
+            StudioVideoAudioSrtPlan(video, audio, subtitle),
+            root / "out.mp4",
+            profile,
+            subtitle_profile=subtitle_profile,
+            **options,
+        )
+    assert received == [timing if with_timing else None]

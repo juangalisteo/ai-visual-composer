@@ -227,3 +227,14 @@ def test_a_bad_safe_areas_file_is_a_config_error(tmp_path, document, detail):
     assert context.family == "CONFIG"
     assert detail in context.user_message
     assert context.resource.endswith("subtitle_safe_areas.json")
+
+
+def test_with_format_safe_areas_leaves_what_it_receives_untouched(tmp_path):
+    path = _write_areas(tmp_path, {"vertical": {"keep_out": J3B_ZONES}})
+    resolver = SubtitleProfileResolver(tmp_path / "profiles", safe_areas_path=path)
+    profile = {"render_style": _style()}
+    first = resolver.with_format_safe_areas(profile, "vertical")
+    assert "keep_out" not in profile["render_style"]["shrink_to_fit"]
+    first["render_style"]["shrink_to_fit"]["keep_out"][0]["left"] = 0.5
+    second = resolver.with_format_safe_areas(profile, "vertical")
+    assert second["render_style"]["shrink_to_fit"]["keep_out"] == J3B_ZONES

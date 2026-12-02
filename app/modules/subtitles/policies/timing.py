@@ -192,7 +192,8 @@ def with_time_for_untimed_words(timing):
         segments.append(
             SpeechSegment(
                 start=segment.start,
-                end=max(segment.end, segment_words[-1].end) if segment_words else segment.end,
+                # SpeechSegment stretches its end to its last word.
+                end=segment.end,
                 words=segment_words,
             )
         )
