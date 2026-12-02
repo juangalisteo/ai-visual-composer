@@ -6,6 +6,42 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ## [Unreleased]
 
+### Añadido
+
+- **Familia de subtítulos PREMIUM** (solo vertical, en GUION, IMAGEN, VIDEO y
+  STUDIO; la última del menú FAMILIA), con dos perfiles:
+  - **«Negrita con contorno»**: Montserrat Black en MAYÚSCULAS, blanca con
+    contorno negro grueso y sombra suave, 2–3 palabras cada vez, la palabra
+    que suena en amarillo (`#FFE14D`), centrada a ~66 % de la altura (por
+    debajo de la boca en los vídeos de cara).
+  - **«Cine documental»**: Playfair Display SemiBold cursiva, la frase en una
+    o dos líneas bajo una línea fina blanca, con sombra suave, a ~72 % de la
+    altura.
+  Con texto normal, los dos quedan fuera de las zonas seguras de TikTok e
+  Instagram. En SRT + VIDEO el SRT se sigue pintando tal cual, y la palabra
+  amarilla se reparte por letras dentro de cada línea. Ver
+  [SUBTITLES.md](docs/SUBTITLES.md#3-perfiles-por-componente-y-formato).
+- **Dos fuentes nuevas** en `assets/fonts/`, archivos fijos oficiales con
+  licencia SIL OFL 1.1: `Montserrat-Black.ttf` (repositorio de Montserrat) y
+  `PlayfairDisplay-SemiBoldItalic.ttf` (Google Fonts), declaradas en
+  `config/fonts.json`. Sus licencias, en `assets/licenses/`. Ver
+  [assets/README.md](assets/README.md).
+- **Sombra suave y línea fina en los subtítulos dinámicos**: claves nuevas y
+  opcionales `shadow_blur` (difumina la sombra sin difuminar el texto) y
+  `rule` (una línea fina encima de cada línea) en el `render_style` de
+  cualquier perfil. Un valor que no vale es un error CONFIG en español. Sin
+  ellas, los subtítulos salen igual que antes. Ver
+  [SUBTITLES.md §5](docs/SUBTITLES.md#5-render_style-cómo-se-ve).
+- **Orden del menú de subtítulos en la configuración**: `menu_order` en el
+  JSON de un perfil y en `<familia>/familia.json` para una familia. Sin él, el
+  orden de siempre; un valor que no vale es un error CONFIG.
+
+### Cambiado
+
+- **«Modo Conciencia | Palabra única» de STUDIO vertical** sube 13 px
+  (`margin_v` 55 → 57): pisaba hasta 8 px la franja de abajo que tapan TikTok e
+  Instagram. Los perfiles con ese nombre de GUION, IMAGEN y VIDEO no cambian.
+
 ### Corregido
 
 - **Whisper guardaba sus modelos fuera del proyecto.** El programa no le decía

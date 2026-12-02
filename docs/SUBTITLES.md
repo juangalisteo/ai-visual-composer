@@ -28,6 +28,7 @@ config/profiles/<componente>/<formato>/<familia>/subtitulos/<archivo>.json
 |---|---|
 | `component`, `format`, `family`, `profile_id` | Identidad (`SubtitleProfileKey`): tienen que coincidir con la carpeta |
 | `display_name` | Nombre del perfil en el menú PERFIL; es solo presentación |
+| `menu_order` (opcional) | Posición del perfil en el menú PERFIL (entero desde 1); es solo presentación |
 | `cue_policy` | Corte del texto en líneas ([apartado 4](#4-cue_policy-cómo-se-corta-el-texto)) |
 | `render_style` | Aspecto y efectos ([apartados 5 a 7](#5-render_style-cómo-se-ve)) |
 
@@ -56,7 +57,16 @@ config/profiles/<componente>/<formato>/<familia>/subtitulos/<archivo>.json
   Las familias salen en este orden: MODO CONCIENCIA, ESTILO ESTÁNDAR, MODO
   MINIMALISTA, ESTILO KARAOKE y PRIMADO NEGATIVO (`app/controllers/interaction/labels.py`);
   una familia nueva sale después, con el nombre de su carpeta en mayúsculas.
-  Los perfiles salen por orden alfabético de `display_name`. En VIDEO + AUDIO |
+  Los perfiles salen por orden alfabético de `display_name`.
+- **Orden del menú (`menu_order`).** Una familia puede declarar su posición en
+  `<familia>/familia.json` (`{"menu_order": 6}`, junto a la carpeta
+  `subtitulos/`; no admite otras claves) y un perfil, en su propio JSON
+  (`"menu_order": 1`). Es solo presentación: no cambia la identidad ni qué se
+  carga. Lo que no lo declara se queda en la posición de hoy (1, 2, 3…, con el
+  orden de arriba); lo que lo declara pasa a esa posición y, si coincide con
+  otro, va delante. Un valor que no sea un entero desde 1, o una clave de más en
+  `familia.json`, es un error CONFIG con el archivo. Así, PREMIUM sale la última
+  y «Negrita con contorno» antes que «Cine documental». En VIDEO + AUDIO |
   SRT, el menú SUBTÍTULOS pregunta antes «1. Sí / 2. No». Qué modos piden
   subtítulos: [ARCHITECTURE.md](ARCHITECTURE.md#6-modos-de-ejecución) (ruta
   estándar) y [ARCHITECTURE.md](ARCHITECTURE.md#8-studio) (STUDIO).
@@ -76,6 +86,7 @@ config/profiles/<componente>/<formato>/<familia>/subtitulos/<archivo>.json
 | `minimalista` | MODO MINIMALISTA | vertical |
 | `karaoke` | ESTILO KARAOKE | vertical |
 | `primado_negativo` | PRIMADO NEGATIVO | vertical, solo STUDIO |
+| `premium` | PREMIUM | vertical (la última del menú, `familia.json`) |
 
 La familia `design` (MODO CONCIENCIA) es solo una familia de subtítulos: no
 tiene nada que ver con DISEÑO
@@ -115,6 +126,8 @@ letras por línea…): manda el JSON de cada uno.
 | ESTILO KARAOKE | Ventana deslizante | `rolling_window` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
 | PRIMADO NEGATIVO | Primado Negativo \| Marco | `three_two_words` | — | estático | STUDIO |
 | PRIMADO NEGATIVO | Primado Negativo \| Tres palabras | `three_two_words` | — | estático | STUDIO |
+| PREMIUM | Cine documental | `two_lines` | — | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
+| PREMIUM | Negrita con contorno | `three_two_words` | `highlight_in_sentence` | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
 
 **horizontal**
 
@@ -124,7 +137,21 @@ letras por línea…): manda el JSON de cada uno.
 | ESTILO ESTÁNDAR | Línea única | `single_line` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
 | ESTILO ESTÁNDAR | Palabra por palabra | `word_by_word` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
 
-En total hay 83 perfiles: 71 verticales y 12 horizontales.
+En total hay 91 perfiles: 79 verticales y 12 horizontales.
+
+**PREMIUM** (vertical; en el menú, primero «Negrita con contorno» por su
+`menu_order`): «Negrita con contorno» es Montserrat Black en MAYÚSCULAS,
+blanca con contorno negro y sombra suave, 2–3 palabras (14 letras) centradas a
+~66 % de la altura, con la palabra que suena en amarillo `#FFE14D`.
+«Cine documental» es Playfair Display SemiBold cursiva, frase en una o dos
+líneas, con una línea fina encima (`rule`) y sombra suave, a ~72 % de la
+altura. Los dos quedan fuera de las zonas seguras de TikTok e Instagram (12 %
+de arriba, 20 % de abajo y 15 % derecho entre el 30 % y el 80 % de la altura)
+con texto normal; una palabra de más de ~15 letras en la Negrita, o una línea
+de SRT que ocupe tres líneas en Cine, sí entran. En SRT + VIDEO el SRT se pinta
+tal cual: para la Negrita conviene un SRT de 2–3 palabras por línea (como el
+que saca SOLO VIDEO), y la palabra amarilla se reparte por letras dentro de
+cada línea (no hay tiempos por palabra).
 
 **Perfiles iguales a propósito.** En STUDIO vertical, «Línea única» y «Tres
 palabras» (ESTILO ESTÁNDAR) tienen hoy la misma configuración, y también
@@ -241,7 +268,7 @@ valida el bloque al descubrir el perfil.
 
 | Clave | Valores | Para qué sirve |
 |---|---|---|
-| `font` | texto | Fuente. `FontManager` traduce los alias de `config/fonts.json` (`anton`, `gotham`, `oswald`, `unisans`…) a las fuentes de `assets/fonts/`; otro nombre se pasa tal cual. Si falta el archivo de una fuente con reserva declarada (`gotham` y `unisans`), se usa su reserva, Anton, y la terminal avisa |
+| `font` | texto | Fuente. `FontManager` traduce los alias de `config/fonts.json` (`anton`, `gotham`, `oswald`, `unisans`, `montserrat black`, `playfair display semibold`…) a las fuentes de `assets/fonts/`; otro nombre se pasa tal cual (y libass lo busca también entre las fuentes instaladas en el sistema). Una fuente variable no sirve para otro grosor: libass solo usa su instancia por defecto; hace falta el archivo fijo de ese grosor. Si falta el archivo de una fuente con reserva declarada (`gotham` y `unisans`), se usa su reserva, Anton, y la terminal avisa |
 | `font_size` | entero (> 0) | Tamaño de letra |
 | `bold` | booleano | Negrita |
 | `primary_colour`, `outline_colour`, `back_colour` | color ASS `&HAABBGGRR` | Texto, contorno y sombra o caja |
@@ -263,9 +290,26 @@ valida el bloque al descubrir el perfil.
 | `dynamic` | booleano | Pintado dinámico ([apartado 6](#6-pintado-estático-y-dinámico)) |
 | `cue_effect`, `word_effect` | nombre del efecto o `none` | Efecto de la línea o de la palabra ([apartado 7](#7-efectos-cue_effect-y-word_effect)) |
 | `scroll_duration_ms` | entero (> 0) | Con `roll_up` y pintado dinámico: lo que tarda en subir una línea |
+| `shadow_blur` | número (> 0) | Sombra suave: la sombra (`shadow`, color `back_colour`) se difumina esta cantidad. Exige `dynamic: true` y `shadow` ≥ 1 |
+| `rule` | objeto `{width, thickness, gap, colour}` | Línea fina encima de cada línea mientras se ve: ancho, grosor, separación hasta el texto (números; `gap` puede ser 0) y color ASS. Exige `dynamic: true`, `alignment` 7, 8 o 9 (texto colgado de arriba: la línea no se mueve aunque el texto ocupe más líneas) y ningún `cue_effect` |
+
+Un valor que no vale en `shadow_blur` o `rule` para con un error CONFIG en
+español que nombra el perfil, la clave y cómo arreglarlo.
+
+**Cómo se pintan** (`AssSubtitleBuilder`): con `shadow_blur`, el estilo va sin
+sombra y cada diálogo tiene una copia debajo, en su propia capa, que solo deja
+ver la sombra, difuminada (`\blur`); el texto, su contorno y los dibujos siguen
+nítidos y suben por encima de todas las copias. libass no dibuja ni la sombra
+de un texto sin contorno cuyo relleno es del todo transparente, así que la
+copia deja el relleno a 1/255 de opacidad (`\1a&HFE&`), tapado por el texto.
+Con `rule`, cada línea lleva un rectángulo (`\p1`) `gap` por encima de
+`margin_v`, centrado o en el margen según `alignment`; con `shadow_blur`, la
+línea también tiene su sombra suave. Sin las dos claves el ASS sale igual que
+antes, byte a byte.
 
 Los tamaños y márgenes se escriben en la rejilla de 384 × 288 que libass usa
-para un SRT. Con pintado dinámico se escalan a la resolución real del vídeo
+para un SRT (`shadow_blur`, el grosor y la separación de `rule`, en vertical;
+su ancho, en horizontal). Con pintado dinámico se escalan a la resolución real del vídeo
 (`AssVisualScaleNormalizer`), así que el mismo valor se ve igual con los dos
 pintados.
 

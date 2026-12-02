@@ -628,7 +628,19 @@ vídeo final                se pinta con el render_style del perfil (apartado 18
   con efectos, filtro `ass`):
   [SUBTITLES.md](SUBTITLES.md#6-pintado-estático-y-dinámico). Las fuentes salen
   de `assets/fonts/` y se declaran en `config/fonts.json` (nombre, alias,
-  archivo y reserva).
+  archivo y reserva). libass solo usa la instancia por defecto de una fuente
+  variable, así que cada grosor que no sea ese va en su archivo fijo
+  (Montserrat Black, Playfair Display SemiBold Italic); un nombre que no está en
+  `assets/fonts/` lo busca entre las fuentes del sistema. `assets/fonts/` solo
+  lleva fuentes (libass intenta abrir todo lo que hay): las licencias van en
+  `assets/licenses/`.
+- **Sombra suave y línea fina.** Dos capacidades genéricas del pintado
+  dinámico, leídas del perfil y validadas por `SubtitleConfigLoader` (error
+  CONFIG en español, `SubtitleStyleConfigError`): `shadow_blur` (cada diálogo
+  lleva debajo una copia que solo deja ver su sombra, difuminada, en su propia
+  capa) y `rule` (una línea encima de cada línea, con el texto colgado de
+  arriba). `AssSubtitleBuilder._decorated` las añade al final; sin ellas el ASS
+  no cambia: [SUBTITLES.md](SUBTITLES.md#5-render_style-cómo-se-ve).
 - **STUDIO** trata los subtítulos a su manera (SRT + VIDEO y VIDEO + AUDIO | SRT
   pintan el SRT tal cual): [apartado 8](#8-studio).
 - Un modo de cue nuevo es una capacidad nueva: una clase en
@@ -1021,7 +1033,11 @@ CONFIG con el archivo y la clave ([apartado 16](#16-imágenes)):
 - `SubtitleProfileResolver` (`app/shared/subtitle_profile_resolver.py`)
   descubre las familias como subcarpetas del formato (una familia sin perfiles no
   aparece) y valida cada perfil al descubrirlo: identidad, `cue_policy` con un
-  modo conocido y `render_style` completo.
+  modo conocido y `render_style` completo. También lee el orden del menú
+  (`menu_order`, solo presentación): el de cada perfil, en su JSON, y el de cada
+  familia, en `<familia>/familia.json`; lo que no lo declara se queda en su
+  posición de hoy (`SubtitleProfileResolver.menu_ordered`). Un valor que no vale
+  es un error CONFIG.
 - `ConfigManager` (`app/shared/config_manager.py`) recibe la clave
   operacional y la voz que viajan en la petición y da a cada etapa su
   configuración. No lee variables de entorno.
@@ -1180,7 +1196,7 @@ El modelo de Ollama está en la sección `translator` de `config/ai.json`
   la generación de imágenes) y `tools/`.
 - La configuración: `config/` y `prompts/`.
 - `tests/`.
-- `assets/`: las fuentes Anton y Oswald y `assets/README.md`.
+- `assets/`: las fuentes Anton, Oswald, Montserrat Black y Playfair Display SemiBold Italic, sus licencias (`assets/licenses/`) y `assets/README.md`.
 - Los `.txt` de `input/` (vacíos), las carpetas de `input/studio/` (con su
   `.gitkeep`) y el README de `input/traductor/`.
 - La documentación (`docs/`, README, CHANGELOG, LICENSE), `requirements.txt`,

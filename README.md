@@ -74,7 +74,7 @@ Qué pregunta cada menú, qué archivo va en cada carpeta de `input/` y dónde s
 ```
 AI_VISUAL_COMPOSER
 ├── app/              Código de la aplicación: menús, coordinadores, builders y servicios
-├── assets/           Fuentes Anton y Oswald; la música y los overlays los pone cada persona
+├── assets/           Fuentes Anton, Oswald, Montserrat y Playfair; la música y los overlays los pone cada persona
 ├── certification/    Comprobaciones de certificación real de imagen y vídeo
 ├── config/           Formatos, perfiles operacionales y de subtítulos, workflows de ComfyUI
 ├── docs/             Toda la documentación del proyecto
