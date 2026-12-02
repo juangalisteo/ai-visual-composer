@@ -424,6 +424,53 @@ def test_an_unexpected_dialogue_is_an_error():
         AssSubtitleBuilder(font_manager=_Fonts())._with_font_size("texto", 50, _scaled())
 
 
+# --- PREMIUM profiles -----------------------------------------------------
+
+PREMIUM = ("premium_negrita_contorno", "premium_cine_documental")
+COMPONENTS = ("guion", "imagen", "video", "studio")
+# The extremes of J3a: a word of 19 letters and an SRT line of 88.
+LONG_WORD = "Extraordinariamente"
+LONG_LINE = (
+    "La conciencia se expresa a través del lenguaje simbólico, las "
+    "metáforas y las parábolas."
+)
+
+
+def _premium_style(component, profile_id):
+    resolver = SubtitleProfileResolver()
+    key = SubtitleProfileKey(component, "vertical", profile_id, "premium")
+    profile = resolver.load(key)
+    style = SubtitleConfigLoader().load_render_style(profile.render_style)
+    upper = profile.cue_policy.get("text_case") == "uppercase"
+    return AssVisualScaleNormalizer().normalize(style, WIDTH, HEIGHT), upper
+
+
+@pytest.mark.parametrize("component", COMPONENTS)
+@pytest.mark.parametrize("profile_id", PREMIUM)
+def test_premium_profiles_shrink_inside_the_safe_zones(component, profile_id):
+    style, _ = _premium_style(component, profile_id)
+    shrink = style.shrink_to_fit
+    assert shrink is not None and shrink.max_lines == 3
+    assert shrink.keep_out == tuple(SubtitleKeepOutArea(**zone) for zone in SAFE_ZONES)
+
+
+@pytest.mark.parametrize("profile_id", PREMIUM)
+def test_the_extremes_of_j3a_now_fit_and_ordinary_lines_keep_their_size(profile_id):
+    style, upper = _premium_style("studio", profile_id)
+    layout = ShrinkToFitLayout(FontMetricsEngine())
+
+    def text(value):
+        return value.upper() if upper else value
+
+    for extreme in (LONG_LINE, LONG_WORD):
+        size = layout.font_size(text(extreme), style, WIDTH, HEIGHT) or style.font_size
+        rows = [text(extreme).split()]
+        assert layout._fits(rows, style, size, WIDTH, HEIGHT), extreme
+    assert layout.font_size(text(LONG_LINE), style, WIDTH, HEIGHT) is not None
+    for ordinary in ("que se expresa", "¿Qué pasó? Pingüino", "a través de las parábolas."):
+        assert layout.font_size(text(ordinary), style, WIDTH, HEIGHT) is None
+
+
 def test_a_centred_line_sits_between_its_margins():
     # libass centres the text between margin_l and margin_r: with a wide left
     # margin the line moves right and reaches the right zone sooner.
