@@ -18,9 +18,29 @@ Aquí se registran los cambios importantes de AI Visual Composer.
     o dos líneas bajo una línea fina blanca, con sombra suave, a ~72 % de la
     altura.
   Con texto normal, los dos quedan fuera de las zonas seguras de TikTok e
-  Instagram. En SRT + VIDEO el SRT se sigue pintando tal cual, y la palabra
-  amarilla se reparte por letras dentro de cada línea. Ver
+  Instagram, y una línea que no cabe se encoge (ver más abajo). En SRT + VIDEO
+  el SRT se sigue pintando tal cual. Ver
   [SUBTITLES.md](docs/SUBTITLES.md#3-perfiles-por-componente-y-formato).
+- **La palabra que suena, a su tiempo en STUDIO SRT + VIDEO.** SOLO VIDEO y
+  EXPORTAR SRT → TRANSCRIBIR guardan junto a cada SRT un archivo con el tiempo
+  de cada palabra que oyó Whisper (`<nombre>_palabras.json`; el final del
+  nombre, en `config/studio.json`). Si SRT + VIDEO lo encuentra junto a su SRT,
+  la palabra resaltada (como el amarillo de «Negrita con contorno») se enciende
+  cuando suena, en vez de repartirse por letras (antes, hasta 0,4 s antes o
+  después). El texto y los tiempos de cada línea siguen tal cual. Si una línea
+  se corrigió a mano y sus palabras ya no son las del archivo, esa línea va por
+  letras, como antes, y la terminal avisa de cuántas. Sin el archivo, todo como
+  antes. Los SRT que saca Whisper no cambian. Ver
+  [SUBTITLES.md §8](docs/SUBTITLES.md#8-tiempos-por-palabra-de-los-efectos).
+- **Encoger hasta caber**: clave nueva y opcional `shrink_to_fit` en el
+  `render_style` de cualquier perfil dinámico. Una línea que no cabe (en más
+  líneas de las permitidas, fuera del vídeo o encima de una zona que el perfil
+  declara prohibida) se pinta más pequeña, hasta un tamaño mínimo del perfil;
+  las demás no cambian. Un valor que no vale es un error CONFIG en español. La
+  llevan los 8 perfiles PREMIUM, con las zonas seguras del vídeo vertical: una
+  palabra muy larga o una línea de SRT muy larga quedan dentro y la Negrita ya
+  no sube a tapar la cara. Ver
+  [SUBTITLES.md §5](docs/SUBTITLES.md#5-render_style-cómo-se-ve).
 - **Dos fuentes nuevas** en `assets/fonts/`, archivos fijos oficiales con
   licencia SIL OFL 1.1: `Montserrat-Black.ttf` (repositorio de Montserrat) y
   `PlayfairDisplay-SemiBoldItalic.ttf` (Google Fonts), declaradas en
@@ -38,9 +58,13 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Cambiado
 
-- **«Modo Conciencia | Palabra única» de STUDIO vertical** sube 13 px
-  (`margin_v` 55 → 57): pisaba hasta 8 px la franja de abajo que tapan TikTok e
-  Instagram. Los perfiles con ese nombre de GUION, IMAGEN y VIDEO no cambian.
+- **«Modo Conciencia | Palabra única» vertical** sube 13 px (`margin_v`
+  55 → 57) en GUION, IMAGEN, VIDEO y STUDIO: pisaba hasta 9 px la franja de
+  abajo que tapan TikTok e Instagram.
+- **La línea fina (`rule`) exige `margin_l` y `margin_r`** y se coloca entre
+  ellos, como el texto: antes, sin márgenes en el perfil, usaba 20 px escritos
+  en el código, y centrada no tenía en cuenta unos márgenes distintos. «Cine
+  documental» no cambia.
 
 ### Corregido
 

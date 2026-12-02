@@ -292,6 +292,9 @@ Whisper transcribe el audio del vídeo y el texto se corta en líneas según el
 perfil de subtítulos elegido antes de pintarlo. El vídeo tiene que tener audio.
 MÚSICA («1. Sí», «2. No») añade una pista al azar por debajo del audio
 original. INTRO / OUTRO funciona como en el [apartado 5](#qué-pregunta-cada-menú).
+Junto a cada SRT deja un archivo con el tiempo de cada palabra
+(`<nombre del SRT>_palabras.json`), que sirve para corregir el vídeo con
+SRT + VIDEO (apartado 7.2).
 
 ### 7.2 SRT + VIDEO
 
@@ -312,8 +315,16 @@ escribió mal una palabra:
    `<proyecto>_single_line.srt`). **No** corrijas `<proyecto>.srt`: es la
    transcripción de Whisper antes de cortarla en líneas.
 2. Corrige la palabra y guarda en UTF-8.
-3. Pon ese `.srt` y el vídeo original en `input/studio/srt_video/`.
+3. Pon ese `.srt`, su `<proyecto>_<modo>_palabras.json` y el vídeo original en
+   `input/studio/srt_video/` (el archivo de palabras, con el mismo nombre que el
+   SRT).
 4. Lanza SRT + VIDEO con el mismo perfil de subtítulos.
+
+Con el archivo de palabras al lado, en los perfiles que resaltan la palabra que
+suena (como «Negrita con contorno») cada palabra se enciende cuando se oye. La
+línea que corregiste ya no coincide con el archivo: en ella la palabra se
+reparte por letras, y la terminal avisa («1 línea del SRT no coincide…»). Sin
+el archivo, todas las líneas van por letras.
 
 ### 7.3 INTRO / OUTRO
 
@@ -362,7 +373,7 @@ No hace ningún vídeo: solo un SRT. El menú MODO ofrece:
 
 | Modo | Menús | Qué hace | Resultado |
 |---|---|---|---|
-| TRANSCRIBIR | MEDIA (si hay varios) → PROYECTO | Whisper transcribe el `.mp4` o el `.mp3` | `output/<proyecto>/subtitles/<proyecto>.srt` |
+| TRANSCRIBIR | MEDIA (si hay varios) → PROYECTO | Whisper transcribe el `.mp4` o el `.mp3` | `output/<proyecto>/subtitles/<proyecto>.srt` y, al lado, el tiempo de cada palabra (`<proyecto>_palabras.json`) |
 | CONVERTIR | SRT (si hay varios) → FORMATO → SUBTÍTULOS (FAMILIA → PERFIL) → PROYECTO | Corta tu SRT en líneas según el perfil elegido | `output/<proyecto>/subtitles/<proyecto>_<modo>.srt` |
 
 TRANSCRIBIR deja las frases de Whisper tal cual: líneas largas (hasta unos 80
