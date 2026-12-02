@@ -153,4 +153,3 @@ class StudioWordTimes:
             duration=words[-1].end,
             reliability="secondary",
         )
-
