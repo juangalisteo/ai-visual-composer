@@ -17,3 +17,6 @@
 *.mov binary
 *.otf binary
 *.ttf binary
+
+# Official SIL OFL texts of the fonts, kept verbatim (one line ends in a space).
+assets/licenses/OFL_*.txt -whitespace

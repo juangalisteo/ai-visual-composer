@@ -10,9 +10,15 @@ equipo lo conserva, y nunca se sube.
 | --- | --- | --- |
 | `assets/fonts/Anton-Regular.ttf` | Fuente de subtítulos y fuente de reserva | SIL Open Font License 1.1 (en los metadatos del archivo). Del proyecto Anton de Google Fonts (`fonts.google.com/specimen/Anton`). Se puede repartir. |
 | `assets/fonts/Oswald-VariableFont_wght.ttf` | Fuente de subtítulos | SIL Open Font License 1.1 (en los metadatos del archivo). Del proyecto Oswald de Google Fonts (`fonts.google.com/specimen/Oswald`). Se puede repartir. |
+| `assets/fonts/Montserrat-Black.ttf` | Fuente de subtítulos (PREMIUM, «Negrita con contorno») | SIL Open Font License 1.1, texto en `assets/licenses/OFL_Montserrat.txt` (© 2011 The Montserrat Project Authors; sin nombre reservado). Archivo fijo oficial, versión 9.000, del repositorio de la autora: `github.com/JulietaUla/Montserrat`, `fonts/ttf/Montserrat-Black.ttf` (commit `555facf`). Se puede repartir. |
+| `assets/fonts/PlayfairDisplay-SemiBoldItalic.ttf` | Fuente de subtítulos (PREMIUM, «Cine documental») | SIL Open Font License 1.1, texto en `assets/licenses/OFL_PlayfairDisplay.txt` (© 2017 The Playfair Display Project Authors, con nombre reservado «Playfair Display»: el archivo va sin modificar). Archivo fijo oficial, versión 1.203, del paquete de Google Fonts (`fonts.google.com/specimen/Playfair+Display`, `static/PlayfairDisplay-SemiBoldItalic.ttf`). Se puede repartir. |
+| `assets/licenses/` | Textos oficiales de las licencias de las fuentes, sin tocar | Van aquí y no en `assets/fonts/`, que solo puede tener fuentes: libass intenta abrir como fuente todo lo que hay en esa carpeta. |
 
 El catálogo de fuentes (nombre, alias, archivo y reserva) está en
-`config/fonts.json`.
+`config/fonts.json`. El programa pinta siempre con las fuentes de
+`assets/fonts/`, también si hay otra con el mismo nombre instalada en el
+sistema; una fuente variable solo sirve en su grosor por defecto (para otro
+grosor hace falta su archivo fijo).
 
 ## Qué no viene y pone cada persona
 

@@ -38,6 +38,23 @@
         "anton-regular",
         "anton-regular.ttf"
       ]
+    },
+    "Montserrat Black": {
+      "file": "Montserrat-Black.ttf",
+      "aliases": [
+        "montserrat black",
+        "montserrat-black",
+        "montserrat-black.ttf"
+      ]
+    },
+    "Playfair Display SemiBold": {
+      "file": "PlayfairDisplay-SemiBoldItalic.ttf",
+      "aliases": [
+        "playfair display semibold",
+        "playfair display semibold italic",
+        "playfairdisplay-semibolditalic",
+        "playfairdisplay-semibolditalic.ttf"
+      ]
     }
   }
 }
