@@ -5,7 +5,10 @@ from pathlib import Path
 from app.modules.subtitles.modes.registry import CueModelRegistry
 from app.modules.subtitles.nlp.syllabifier import SyllabifierPolicy
 from app.modules.subtitles.policies.text_case import TextCasePolicy
-from app.modules.video.config.loaders.subtitle_loader import SubtitleConfigLoader
+from app.modules.video.config.loaders.subtitle_loader import (
+    SubtitleConfigLoader,
+    SubtitleStyleConfigError,
+)
 from app.shared.profile_identity import (
     ProfileComponent,
     coerce_profile_family,
@@ -337,6 +340,14 @@ class SubtitleProfileResolver:
                 and subtitle_style.word_effect.name == "continuous_karaoke"
             ):
                 SyllabifierPolicy.from_cue_policy(cue_policy)
+        except SubtitleStyleConfigError as error:
+            raise create_operational_error(
+                family="CONFIG",
+                user_message=str(error),
+                recommended_action=error.recommended_action,
+                operation="Validar perfil de subtítulos",
+                resource=str(path),
+            ) from error
         except (KeyError, TypeError, ValueError) as error:
             raise create_operational_error(
                 family="VALIDATION",

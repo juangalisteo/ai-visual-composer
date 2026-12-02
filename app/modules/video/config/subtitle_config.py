@@ -16,6 +16,20 @@ class WordEffectConfig:
 
 
 @dataclass(frozen=True)
+class SubtitleRuleConfig:
+    """A thin line drawn above each subtitle line (render_style.rule).
+
+    width is horizontal; thickness and gap (space between the line and the
+    top of the text) are vertical. colour is an ASS &HAABBGGRR colour.
+    """
+
+    width: float
+    thickness: float
+    gap: float
+    colour: str
+
+
+@dataclass(frozen=True)
 class SubtitleConfig:
 
     font: str
@@ -67,3 +81,9 @@ class SubtitleConfig:
     word_effect: WordEffectConfig | None = None
 
     scroll_duration_ms: int | None = None
+
+    # Soft shadow: the shadow is drawn blurred by this amount, in its own
+    # layer under the text, so the text itself stays sharp.
+    shadow_blur: float | None = None
+
+    rule: SubtitleRuleConfig | None = None

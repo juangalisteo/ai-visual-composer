@@ -66,6 +66,37 @@ class AssVisualScaleNormalizer:
                 style.word_effect,
                 vertical_scale,
             ),
+            shadow_blur=self._scaled_optional_measure(
+                style.shadow_blur,
+                vertical_scale,
+            ),
+            rule=self._normalize_rule(
+                style.rule,
+                horizontal_scale,
+                vertical_scale,
+            ),
+        )
+
+    @staticmethod
+    def _scaled_measure(value, scale):
+        # Two decimals: enough for ASS drawing and blur, and a stable text.
+        return round(value * scale, 2)
+
+    @classmethod
+    def _scaled_optional_measure(cls, value, scale):
+        if value is None:
+            return None
+        return cls._scaled_measure(value, scale)
+
+    @classmethod
+    def _normalize_rule(cls, rule, horizontal_scale, vertical_scale):
+        if rule is None:
+            return None
+        return replace(
+            rule,
+            width=cls._scaled_measure(rule.width, horizontal_scale),
+            thickness=cls._scaled_measure(rule.thickness, vertical_scale),
+            gap=cls._scaled_measure(rule.gap, vertical_scale),
         )
 
     @staticmethod
