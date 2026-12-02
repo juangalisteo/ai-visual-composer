@@ -419,3 +419,59 @@ def test_the_transcribe_summary_names_the_words_file():
             assert all(name != "Palabras" for name, _ in details)
         else:
             assert details[position + 1] == ("Palabras", words)
+
+
+# --- words Whisper wrote without time -------------------------------------
+
+def _loaded(tmp_path, words):
+    srt = _srt(tmp_path)
+    word_times = _word_times()
+    (tmp_path / f"test_project_three_two_words{SUFFIX}").write_text(
+        json.dumps({"source": "whisper", "words": [
+            {"text": text, "start": start, "end": end} for text, start, end in words
+        ]}),
+        encoding="utf-8",
+    )
+    return [(word.text, word.start, word.end) for word in word_times.load(srt).words]
+
+
+def test_an_untimed_word_gets_the_gap_up_to_the_next_one(tmp_path):
+    assert _loaded(tmp_path, (("vale,", 10.92, 10.92), ("con", 11.08, 11.16))) == [
+        ("vale,", 10.92, 11.08),
+        ("con", 11.08, 11.16),
+    ]
+
+
+def test_an_untimed_word_before_one_at_the_same_instant_gets_1_ms(tmp_path):
+    words = _loaded(
+        tmp_path,
+        (("las", 4.52, 4.52), ("metáforas,", 4.52, 5.24), ("Mateo", 5.36, 5.76)),
+    )
+    assert words[0] == ("las", 4.52, pytest.approx(4.521))
+    assert words[1] == ("metáforas,", pytest.approx(4.521), 5.24)
+    assert words[2] == ("Mateo", 5.36, 5.76)
+
+
+def test_several_untimed_words_in_a_row_and_at_the_end_keep_their_order(tmp_path):
+    words = _loaded(tmp_path, (("a", 1.0, 1.0), ("b", 1.0, 1.0), ("c", 1.0, 1.5), ("d", 2.0, 2.0)))
+    assert [text for text, _, _ in words] == ["a", "b", "c", "d"]
+    ends = [(start, end) for _, start, end in words]
+    assert all(end > start for start, end in ends)
+    assert all(a[1] <= b[0] for a, b in zip(ends, ends[1:]))
+    assert ends[2][1] == 1.5 and ends[3] == (2.0, pytest.approx(2.001))
+
+
+def test_timed_words_do_not_change(tmp_path):
+    assert _loaded(tmp_path, WORDS) == list(WORDS)
+
+
+def test_a_line_with_an_untimed_word_uses_the_file(tmp_path):
+    srt = _srt(tmp_path, "1\n00:00:04,520 --> 00:00:05,240\nLAS METÁFORAS\n")
+    warnings = _Warnings()
+    word_times = _word_times(warnings)
+    word_times.path_for(srt).write_text(json.dumps({"words": [
+        {"text": "las", "start": 4.52, "end": 4.52},
+        {"text": "metáforas,", "start": 4.52, "end": 5.24},
+    ]}), encoding="utf-8")
+    assert word_times.for_srt_video(srt, srt, _profile()) is not None
+    assert warnings == []

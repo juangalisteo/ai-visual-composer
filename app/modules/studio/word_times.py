@@ -13,6 +13,7 @@ changes.
 """
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from app.modules.studio.studio_settings import word_times_file_suffix
@@ -133,6 +134,9 @@ class StudioWordTimes:
         )
         if not words:
             raise ValueError("Archivo de palabras vacío.")
+        # Checked as Whisper wrote them (SpeechSegment), then given time.
+        SpeechSegment(start=words[0].start, end=words[-1].end, words=words)
+        words = _with_time_for_untimed_words(words)
         return SubtitleTiming(
             source="whisper",
             segments=(
@@ -145,3 +149,32 @@ class StudioWordTimes:
             duration=words[-1].end,
             reliability="secondary",
         )
+
+
+# How long a word Whisper gave no time gets when the next one starts at the
+# same instant: too short to be lit; the next word lights up at its time.
+_UNTIMED_WORD_SECONDS = 0.001
+
+
+def _with_time_for_untimed_words(words):
+    """Give a time to the words Whisper wrote with ``start == end``.
+
+    Without it the line they are in could not use the file and would go
+    back to the split by letters (``AssSubtitleBuilder._words_for_cue``
+    leaves such words out). The word gets the gap up to the next word; if
+    the next one starts at the same instant, 1 ms, and the next one starts
+    1 ms later. The words keep their order and never overlap.
+    """
+    timed = []
+    for index, word in enumerate(words):
+        start = max(word.start, timed[-1].end) if timed else word.start
+        end = max(word.end, start)
+        if end <= start:
+            following = words[index + 1].start if index + 1 < len(words) else None
+            end = (
+                following
+                if following is not None and following > start
+                else start + _UNTIMED_WORD_SECONDS
+            )
+        timed.append(replace(word, start=start, end=end))
+    return tuple(timed)
