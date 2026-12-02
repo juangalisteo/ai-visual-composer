@@ -11,6 +11,7 @@ from app.modules.subtitles.effects.typewriter import TypewriterInterpolator
 from app.modules.subtitles.nlp.syllabifier import SyllabifierPolicy
 from app.modules.subtitles.policies.timing import approximate_word_timings
 from app.modules.subtitles.rendering.font_metrics import FontMetricsEngine
+from app.modules.video.subtitles.shrink_to_fit import ShrinkToFitLayout
 
 
 class SubtitleRenderBackend(str, Enum):
@@ -47,11 +48,19 @@ class AssSubtitleBuilder:
         r"^(?P<hours>\d+):(?P<minutes>\d{2}):(?P<seconds>\d{2})[,.](?P<milliseconds>\d{3})$"
     )
 
-    def __init__(self, font_manager=None, font_metrics=None, typewriter=None, physics=None):
+    def __init__(
+        self,
+        font_manager=None,
+        font_metrics=None,
+        typewriter=None,
+        physics=None,
+        shrink_to_fit=None,
+    ):
         self.font_manager = font_manager or FontManager()
         self.font_metrics = font_metrics or FontMetricsEngine(
             font_manager=self.font_manager,
         )
+        self.shrink_to_fit = shrink_to_fit or ShrinkToFitLayout(self.font_metrics)
         self.typewriter = typewriter or TypewriterInterpolator()
         self.physics = physics or KineticPhysicsEngine()
 
@@ -159,18 +168,23 @@ class AssSubtitleBuilder:
         if dialogues is None:
             dialogues = []
             for start, end, text in cues:
-                dialogues.extend(
-                    self._cue_dialogues(
-                        start,
-                        end,
-                        text,
-                        style,
-                        timing,
-                        width,
-                        height,
-                        cue_policy,
-                    )
+                cue_dialogues = self._cue_dialogues(
+                    start,
+                    end,
+                    text,
+                    style,
+                    timing,
+                    width,
+                    height,
+                    cue_policy,
                 )
+                size = self.shrink_to_fit.font_size(text, style, width, height)
+                if size is not None:
+                    cue_dialogues = tuple(
+                        self._with_font_size(dialogue, size, style)
+                        for dialogue in cue_dialogues
+                    )
+                dialogues.extend(cue_dialogues)
         lines.extend(self._decorated(dialogues, cues, style, width))
         return "\n".join(lines) + "\n"
 
@@ -222,6 +236,26 @@ class AssSubtitleBuilder:
         if style.shadow_blur is None:
             return dialogues
         return self._with_soft_shadow(dialogues, style)
+
+    def _with_font_size(self, dialogue, size, style):
+        """The dialogue drawn at ``size`` (shrink_to_fit), with its outline,
+        and a plain shadow, made smaller in the same proportion.
+
+        A soft shadow keeps its own offset and blur: its copy sets them.
+        """
+        match = self._DIALOGUE.match(dialogue)
+        if match is None:
+            raise ValueError("Diálogo ASS inesperado al encoger el texto.")
+        scale = size / style.font_size
+        tags = f"\\fs{self._number(size)}"
+        if style.outline:
+            tags += f"\\bord{self._number(round(style.outline * scale, 2))}"
+        if style.shadow and style.shadow_blur is None:
+            tags += f"\\shad{self._number(round(style.shadow * scale, 2))}"
+        return (
+            f"Dialogue: {match['layer']},{match['fields']}"
+            f"{{{tags}}}{match['text']}"
+        )
 
     def _rule_dialogue(self, start, end, style, width):
         """A thin filled rectangle above the text while the line is shown.

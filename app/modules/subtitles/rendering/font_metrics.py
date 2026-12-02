@@ -36,6 +36,11 @@ def em_per_win_height(font_path):
     return units_per_em / (win_ascent + win_descent)
 
 
+@lru_cache(maxsize=256)
+def _font(font_path, size):
+    return ImageFont.truetype(font_path, size)
+
+
 class FontMetricsEngine:
     """Resolves word bounding boxes in ASS script coordinates."""
 
@@ -71,6 +76,22 @@ class FontMetricsEngine:
             boxes.append(WordBox(x, y, x + word_width, y + line_height))
             x += word_width + space_width
         return tuple(boxes)
+
+    def row_extent(self, text, style, font_size):
+        """Measure one row of text as libass draws it at ``font_size``.
+
+        Returns ``(advance, ink_left, ink_right)``: the width libass lines the
+        row up with, and where its glyphs really start and end, from the
+        row's origin (a slanted glyph may pass its advance).
+        """
+        font_path = str(self.font_manager.resolve_path(style.font))
+        font = _font(font_path, font_size * em_per_win_height(font_path))
+        scale_x = (style.scale_x if style.scale_x is not None else 100.0) / 100.0
+        spacing = style.spacing if style.spacing is not None else 0.0
+        advance = self._text_width(font, text, scale_x, spacing)
+        left, _, right, _ = font.getbbox(text)
+        extra = max(0, len(text) - 1) * spacing
+        return advance, left * scale_x, right * scale_x + extra
 
     def line_height(self, style):
         font = ImageFont.truetype(

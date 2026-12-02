@@ -30,6 +30,35 @@ class SubtitleRuleConfig:
 
 
 @dataclass(frozen=True)
+class SubtitleKeepOutArea:
+    """A part of the video the subtitle must not touch (shrink_to_fit).
+
+    left, top, right and bottom are fractions of the video's width and
+    height, from its top left corner: 0 is one edge and 1 the other.
+    """
+
+    left: float
+    top: float
+    right: float
+    bottom: float
+
+
+@dataclass(frozen=True)
+class SubtitleShrinkToFitConfig:
+    """Make a line smaller when it does not fit (render_style.shrink_to_fit).
+
+    A line fits when, wrapped between the side margins, it takes at most
+    max_lines lines, stays inside the video and touches none of the
+    keep_out areas. If it does not fit, its font size goes down, at most to
+    min_font_size (in the same units as font_size).
+    """
+
+    min_font_size: float
+    max_lines: int
+    keep_out: tuple[SubtitleKeepOutArea, ...]
+
+
+@dataclass(frozen=True)
 class SubtitleConfig:
 
     font: str
@@ -87,3 +116,5 @@ class SubtitleConfig:
     shadow_blur: float | None = None
 
     rule: SubtitleRuleConfig | None = None
+
+    shrink_to_fit: SubtitleShrinkToFitConfig | None = None
