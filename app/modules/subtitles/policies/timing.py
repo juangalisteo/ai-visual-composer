@@ -149,6 +149,56 @@ class SubtitleTiming:
         return self.word_count > 0
 
 
+# How long a word Whisper gave no time gets when the next one starts at the
+# same instant: too short to be lit; the next word lights up at its time.
+_UNTIMED_WORD_SECONDS = 0.001
+
+
+def with_time_for_untimed_words(timing):
+    """``timing`` with a time for the words Whisper wrote with ``start == end``.
+
+    A line whose words are timed is drawn with those times only if all its
+    words last something (``AssSubtitleBuilder._words_for_cue``): without
+    this, one word of 0 s sent its whole line back to the split by letters.
+    The word gets the gap up to the next word; if the next one starts at the
+    same instant, 1 ms, and the next one starts 1 ms later. The words keep
+    their order and never overlap, and every segment still spans its words.
+    Anything that is not a ``SubtitleTiming``, or one without such words, is
+    returned unchanged. Used for every route by ``AssSubtitleBuilder`` (J3c).
+    """
+    if not isinstance(timing, SubtitleTiming):
+        return timing
+    words = timing.words
+    timed = []
+    for index, word in enumerate(words):
+        start = max(word.start, timed[-1].end) if timed else word.start
+        end = max(word.end, start)
+        if end <= start:
+            following = words[index + 1].start if index + 1 < len(words) else None
+            end = (
+                following
+                if following is not None and following > start
+                else start + _UNTIMED_WORD_SECONDS
+            )
+        timed.append(replace(word, start=start, end=end))
+    if tuple(timed) == words:
+        return timing
+    segments = []
+    position = 0
+    for segment in timing.segments:
+        count = len(segment.words)
+        segment_words = tuple(timed[position:position + count])
+        position += count
+        segments.append(
+            SpeechSegment(
+                start=segment.start,
+                end=max(segment.end, segment_words[-1].end) if segment_words else segment.end,
+                words=segment_words,
+            )
+        )
+    return replace(timing, segments=tuple(segments))
+
+
 def stretch_zero_duration_cues(
     cues,
     max_extension: float,
