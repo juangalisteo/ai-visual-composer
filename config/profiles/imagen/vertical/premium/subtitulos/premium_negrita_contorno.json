@@ -1,0 +1,52 @@
+{
+  "component": "imagen",
+  "format": "vertical",
+  "family": "premium",
+  "profile_id": "premium_negrita_contorno",
+  "display_name": "Negrita con contorno",
+  "menu_order": 1,
+  "cue_policy": {
+    "mode": "three_two_words",
+    "max_chars_per_line": 14,
+    "min_duration": 1.0,
+    "max_duration": 3.0,
+    "significant_gap_threshold": 0.35,
+    "text_case": "uppercase",
+    "punctuation": {
+      "remove_commas": true,
+      "remove_periods": true,
+      "remove_colons": false,
+      "remove_semicolons": true,
+      "remove_question_marks": false,
+      "remove_exclamation_marks": false,
+      "remove_ellipsis": false,
+      "remove_hyphens": false,
+      "remove_em_dashes": false,
+      "remove_double_quotes": false,
+      "remove_single_quotes": false,
+      "remove_parentheses": false
+    }
+  },
+  "render_style": {
+    "font": "montserrat black",
+    "font_size": 15,
+    "bold": false,
+    "italic": false,
+    "primary_colour": "&H004DE1FF",
+    "secondary_colour": "&H00FFFFFF",
+    "outline_colour": "&H00000000",
+    "back_colour": "&H60000000",
+    "border_style": 1,
+    "outline": 1,
+    "shadow": 1,
+    "shadow_blur": 1.5,
+    "alignment": 2,
+    "margin_v": 90,
+    "margin_l": 58,
+    "margin_r": 58,
+    "offset": 0.0,
+    "dynamic": true,
+    "cue_effect": "none",
+    "word_effect": "highlight_in_sentence"
+  }
+}
