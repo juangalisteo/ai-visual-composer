@@ -3,6 +3,7 @@
 from app.controllers.interaction import labels
 from app.modules.studio import StudioInputMode
 from app.shared.profile_identity import ProfileComponent
+from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 
 
 class SubtitleSelection:
@@ -21,6 +22,23 @@ class SubtitleSelection:
             return selector(items)
         return self._terminal.select_from_list(items, self._on_cancel)
 
+    def _families(self, component, profile_format, presentation_families):
+        """Families in menu order: today's order, moved by their menu_order."""
+        families = presentation_families(
+            self._subtitle_profile_resolver.discover_families(component, profile_format),
+        )
+        return SubtitleProfileResolver.menu_ordered(
+            families,
+            [
+                self._subtitle_profile_resolver.family_menu_order(
+                    component,
+                    profile_format,
+                    family,
+                )
+                for family in families
+            ],
+        )
+
     def select_profile_subtitle_profile(
         self,
         component,
@@ -34,8 +52,10 @@ class SubtitleSelection:
         presentation_families = (
             presentation_families or labels.presentation_families
         )
-        families = presentation_families(
-            self._subtitle_profile_resolver.discover_families(component, profile_format),
+        families = self._families(
+            component,
+            profile_format,
+            presentation_families,
         )
         if not families:
             raise FileNotFoundError(
@@ -89,8 +109,10 @@ class SubtitleSelection:
 
         self._write("\nSUBTÍTULOS\n", writer)
         self._write("FAMILIA\n", writer)
-        families = presentation_families(
-            self._subtitle_profile_resolver.discover_families(component, profile_format),
+        families = self._families(
+            component,
+            profile_format,
+            presentation_families,
         )
         for index, family in enumerate(families, start=1):
             self._write(f"{index}. {family_label(family)}", writer)
@@ -125,11 +147,10 @@ class SubtitleSelection:
             presentation_families or labels.presentation_families
         )
         self._write("\nFAMILIA\n", writer)
-        families = presentation_families(
-            self._subtitle_profile_resolver.discover_families(
-                component,
-                profile_format,
-            ),
+        families = self._families(
+            component,
+            profile_format,
+            presentation_families,
         )
         if not families:
             raise FileNotFoundError(
