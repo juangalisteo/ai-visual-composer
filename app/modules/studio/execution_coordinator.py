@@ -356,10 +356,11 @@ class StudioExecutionCoordinator:
                 original=getattr(preparation, "subtitle_original", False),
             )
             word_times = word_times or StudioWordTimes()
-            word_times_paths = tuple(
+            saved = (
                 word_times.save(subtitles.timing, path)
                 for path in (base_subtitle_path, render_subtitle_path)
             )
+            word_times_paths = tuple(path for path in saved if path is not None)
             render_options["subtitle_path"] = render_subtitle_path
             render_options["subtitle_timing"] = subtitles.timing
             rendered = renderer.render(**render_options)

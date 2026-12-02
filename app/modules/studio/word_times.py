@@ -45,7 +45,12 @@ class StudioWordTimes:
         return subtitle_path.with_name(f"{subtitle_path.stem}{self.file_suffix}")
 
     def save(self, timing, subtitle_path):
-        """Write the words of ``timing`` beside ``subtitle_path``."""
+        """Write the words of ``timing`` beside ``subtitle_path``.
+
+        Without usable word times nothing is written and None is returned.
+        """
+        if timing is None or not timing.is_usable():
+            return None
         target = self.path_for(subtitle_path)
         document = {
             "source": timing.source,

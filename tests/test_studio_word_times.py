@@ -6,6 +6,7 @@ a line whose words changed keeps the split by letters, with a warning.
 """
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,6 +15,7 @@ import pytest
 from app.modules.studio.execution_coordinator import StudioExecutionCoordinator
 from app.modules.studio.input_preparation import StudioInputMode
 from app.modules.studio.profile import StudioPreparation
+from app.modules.studio.render_service import StudioRenderResult
 from app.modules.studio.studio_settings import word_times_file_suffix
 from app.modules.studio.word_times import StudioWordTimes
 from app.modules.subtitles.policies.timing import (
@@ -475,3 +477,53 @@ def test_a_line_with_an_untimed_word_uses_the_file(tmp_path):
     ]}), encoding="utf-8")
     assert word_times.for_srt_video(srt, srt, _profile()) is not None
     assert warnings == []
+
+
+def test_without_usable_word_times_nothing_is_saved(tmp_path):
+    srt = _srt(tmp_path)
+    word_times = _word_times()
+    assert word_times.save(None, srt) is None
+    assert word_times.save(SubtitleTiming(source="whisper", segments=()), srt) is None
+    assert [path.name for path in tmp_path.iterdir()] == [srt.name]
+
+
+def test_solo_video_without_word_times_lists_no_words_file(tmp_path):
+    # V4 found it: a Whisper preparation without times (a stand-in) made
+    # SOLO VIDEO fail while saving the words file.
+    class _Prepared:
+        def prepare(self, video_path, working_directory):
+            path = Path(working_directory) / "whisper.srt"
+            path.write_text(SRT, encoding="utf-8")
+            return SimpleNamespace(subtitle_path=path, timing=None)
+
+    renderer = _Renderer()
+    renderer.render = lambda **options: StudioRenderResult(
+        source_video_path=Path("video.mp4"), source_subtitle_path=None,
+        output_path=Path(options["output_path"]), command=(), expected_duration=1.0,
+        generated_duration=1.0, source_had_audio=True, silence_added=False, music_path=None,
+    )
+    from app.shared.subtitle_profile_identity import SubtitleProfileKey
+    from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
+
+    profile = SubtitleProfileResolver().load(
+        SubtitleProfileKey("studio", "vertical", "premium_negrita_contorno", "premium")
+    )
+    preparation = replace(
+        _srt_video_preparation(None, profile),
+        input_mode=StudioInputMode.VIDEO.value,
+        subtitle_original=False,
+    )
+    coordinator = StudioExecutionCoordinator()
+    output = tmp_path / "output" / "video" / "test_project.mp4"
+    result = coordinator.render_prepared(
+        preparation=preparation,
+        project=object(),
+        music_path=None,
+        intro_outro_selection=None,
+        output_path=output,
+        render_service=renderer,
+        external_subtitle_preparation_service=_Prepared(),
+        word_times=_word_times(),
+    )
+    assert result.word_times_paths == ()
+    assert not list((tmp_path / "output" / "subtitles").glob(f"*{SUFFIX}"))
