@@ -92,7 +92,8 @@ class StudioWordTimes:
             return None
 
     def for_srt_video(self, source_subtitle_path, painted_subtitle_path, subtitle_profile):
-        """Word times for painting an SRT + VIDEO, or None.
+        """Word times for painting an SRT as it is (SRT + VIDEO and
+        VIDEO + AUDIO | SRT), or None.
 
         Only for profiles that light up the word that sounds; the warning
         counts the lines of the painted SRT that keep the split by letters.

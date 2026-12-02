@@ -171,7 +171,16 @@ class StudioVideoAudioSrtService:
         )
         self.style_builder = style_builder or SubtitleStyleBuilder()
 
-    def render(self, plan, output_path, profile, subtitle_profile=None):
+    def render(
+        self,
+        plan,
+        output_path,
+        profile,
+        subtitle_profile=None,
+        subtitle_timing=None,
+    ):
+        """Render the plan; ``subtitle_timing`` lights up the word that sounds
+        with real word times (the words file beside the SRT, J3c)."""
         if not isinstance(plan, StudioVideoAudioSrtPlan):
             raise TypeError(f"{_MODE_LABEL} requiere un plan estructurado.")
         if not plan.video_path.is_file():
@@ -220,6 +229,7 @@ class StudioVideoAudioSrtService:
             plan.subtitle_path,
             subtitle_profile,
             profile,
+            subtitle_timing,
         )
         hold = (
             f"tpad=stop_mode=clone:stop_duration={audio_duration - video_duration:.6f},"
@@ -330,7 +340,9 @@ class StudioVideoAudioSrtService:
             )
         return music_path
 
-    def _prepare_subtitles(self, subtitle_path, subtitle_profile, profile):
+    def _prepare_subtitles(
+        self, subtitle_path, subtitle_profile, profile, subtitle_timing=None
+    ):
         if subtitle_path is None:
             if subtitle_profile is not None:
                 raise ValueError(
@@ -364,6 +376,7 @@ class StudioVideoAudioSrtService:
             width=profile.width,
             height=profile.height,
             style_source=subtitle_profile.render_style,
+            timing=subtitle_timing,
             cue_policy=getattr(subtitle_profile, "cue_policy", None),
         )
 
