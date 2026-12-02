@@ -228,19 +228,17 @@ class AssSubtitleBuilder:
 
         The text hangs from margin_v (alignment 7, 8 or 9, checked by the
         loader), so the rule ends gap above it whatever the number of lines.
+        Like the text, it is placed between the side margins, which the
+        loader requires with a rule.
         """
         rule = style.rule
         column = (style.alignment - 1) % 3
         if column == 0:
-            left = style.margin_l if style.margin_l is not None else 20
+            left = style.margin_l
         elif column == 1:
-            left = (width - rule.width) / 2
+            left = (style.margin_l + width - style.margin_r - rule.width) / 2
         else:
-            left = (
-                width
-                - (style.margin_r if style.margin_r is not None else 20)
-                - rule.width
-            )
+            left = width - style.margin_r - rule.width
         right = left + rule.width
         bottom = style.margin_v - rule.gap
         top = bottom - rule.thickness

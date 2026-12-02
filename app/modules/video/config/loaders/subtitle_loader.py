@@ -337,6 +337,19 @@ class SubtitleConfigLoader:
             )
         return SubtitleRuleConfig(colour=colour, **numbers)
 
+    def _require_side_margins(self, subtitle_config, key, context):
+        missing = [
+            field
+            for field in ("margin_l", "margin_r")
+            if getattr(subtitle_config, field) is None
+        ]
+        if missing:
+            raise SubtitleStyleConfigError(
+                f"{context}render_style.{key} requiere los márgenes laterales: "
+                f"falta {' y '.join(missing)}.",
+                f"Añada «margin_l» y «margin_r» al perfil o quite «{key}».",
+            )
+
     def _validate_decorations(self, subtitle_config, *, profile_path):
         context = self._context(profile_path)
         if subtitle_config.shadow_blur is not None:
@@ -375,6 +388,8 @@ class SubtitleConfigLoader:
                 "cue_effect (el texto se mueve y la línea no).",
                 "Quite «cue_effect» o «rule».",
             )
+        # The rule is placed from the same side margins the text uses.
+        self._require_side_margins(subtitle_config, "rule", context)
 
     def _validate_render_style(
         self,

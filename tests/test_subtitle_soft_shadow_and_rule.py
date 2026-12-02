@@ -39,6 +39,8 @@ def _style(**overrides):
         "shadow": 3,
         "alignment": 8,
         "margin_v": 100,
+        "margin_l": 20,
+        "margin_r": 20,
         "offset": 0.0,
         "dynamic": True,
     }
@@ -162,6 +164,23 @@ def test_rule_requires_dynamic_and_no_cue_effect():
         _load(rule=RULE, dynamic=False)
     with pytest.raises(SubtitleStyleConfigError, match="cue_effect"):
         _load(rule=RULE, cue_effect="gravity_drop")
+
+
+@pytest.mark.parametrize(
+    ("missing", "detail"),
+    (
+        (("margin_l",), "falta margin_l."),
+        (("margin_r",), "falta margin_r."),
+        (("margin_l", "margin_r"), "falta margin_l y margin_r."),
+    ),
+)
+def test_rule_requires_both_side_margins(missing, detail):
+    # J3b: no margin of 20 px written in the code; the rule uses the profile's.
+    with pytest.raises(SubtitleStyleConfigError) as captured:
+        _load(rule=RULE, **{field: None for field in missing})
+    assert "render_style.rule requiere los márgenes laterales" in str(captured.value)
+    assert str(captured.value).endswith(detail)
+    assert "«margin_l» y «margin_r»" in captured.value.recommended_action
 
 
 def test_a_bad_value_in_a_profile_is_a_config_error(tmp_path):
@@ -297,7 +316,7 @@ def test_rule_draws_one_rectangle_per_line_above_the_text(alignment, left, right
     style = AssVisualScaleNormalizer().normalize(
         _load(rule=RULE, alignment=alignment, margin_v=150), 1080, 1920
     )
-    style = replace(style, margin_l=None, margin_r=None)
+    style = replace(style, margin_l=20, margin_r=20)
     events = _events(_document(style, cues=((0, 1000, "uno"), (1500, 2500, "dos"), (3000, 3000, "x"))))
     rules = [event for event in events if "\\p1" in event]
     assert rules == [
@@ -310,7 +329,9 @@ def test_rule_draws_one_rectangle_per_line_above_the_text(alignment, left, right
 
 @pytest.mark.parametrize(
     ("alignment", "left", "right"),
-    ((7, 100, 244), (8, 468, 612), (9, 736, 880)),
+    # Centred, it sits between the margins, as libass centres the text
+    # there: (100 + 1080 - 200 - 144) / 2 = 418.
+    ((7, 100, 244), (8, 418, 562), (9, 736, 880)),
 )
 def test_rule_follows_its_own_side_margin(alignment, left, right):
     style = AssVisualScaleNormalizer().normalize(
