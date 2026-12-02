@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from PIL import ImageFont
 
+from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 from app.managers.font_manager import FontManager
 from app.modules.subtitles.rendering.font_metrics import em_per_win_height
 from app.modules.subtitles.policies.text_case import TextCasePolicy
@@ -122,7 +123,11 @@ def _effect_extra(style, font, line):
 
 
 def _widest_line(path):
-    profile = json.loads(path.read_text(encoding="utf-8"))
+    # Read as the program reads it: with its format's safe areas (J3c).
+    profile = SubtitleProfileResolver().with_format_safe_areas(
+        json.loads(path.read_text(encoding="utf-8")),
+        json.loads(path.read_text(encoding="utf-8"))["format"],
+    )
     width, height = _frame_size(profile["component"], profile["format"])
     style = SubtitleConfigLoader().load_render_style(profile["render_style"])
     if SubtitleRenderBackendResolver().resolve(style) is SubtitleRenderBackend.DYNAMIC:

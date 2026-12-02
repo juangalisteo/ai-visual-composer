@@ -186,7 +186,11 @@ def _static_scaled_profiles():
         path
         for path in sorted(Path("config/profiles").glob("*/*/*/subtitulos/*.json"))
         if not SubtitleConfigLoader().load_render_style(
-            json.loads(path.read_text(encoding="utf-8"))["render_style"]
+            # As the program reads it: with its format's safe areas (J3c).
+            SubtitleProfileResolver().with_format_safe_areas(
+                json.loads(path.read_text(encoding="utf-8")),
+                json.loads(path.read_text(encoding="utf-8"))["format"],
+            )["render_style"]
         ).dynamic
         and {"scale_x", "scale_y"}
         & json.loads(path.read_text(encoding="utf-8"))["render_style"].keys()
