@@ -353,10 +353,22 @@ def test_the_render_summary_names_each_words_file_after_the_srts():
     assert _details(summary) == [
         ("SRT base", base),
         ("SRT generado", generated),
-        ("Palabras", words[0]),
-        ("Palabras", words[1]),
+        ("Palabras base", words[0]),
+        ("Palabras generado", words[1]),
         ("Video final", result.output_path),
     ]
+    # The real summary keeps details by name: both lines are printed.
+    from app.managers.pipeline_summary import PipelineSummary
+
+    printed = PipelineSummary.__new__(PipelineSummary)
+    printed.details = {}
+    studio_summary._add_output_lines(printed, result, base_subtitle_path=base)
+    assert printed.details["Palabras base"] == str(words[0])
+    assert printed.details["Palabras generado"] == str(words[1])
+    single = SimpleNamespace(output_path=result.output_path, word_times_paths=words[:1])
+    summary = Mock()
+    studio_summary._add_output_lines(summary, single)
+    assert ("Palabras", words[0]) in _details(summary)
     for missing in (SimpleNamespace(), SimpleNamespace(word_times_paths=None)):
         summary = Mock()
         missing.output_path = result.output_path
