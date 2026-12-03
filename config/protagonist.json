@@ -1,0 +1,20 @@
+{
+    "kontext": {
+        "workflow": "config/comfyui_flux_kontext_workflow_api.json",
+        "model": "flux1-kontext-dev-Q4_K_M.gguf",
+        "model_directory": "ComfyUI/ComfyUI/models/unet",
+        "steps": 20,
+        "guidance": 2.5
+    },
+    "characters": [
+        {
+            "id": "character_1",
+            "display_name": "Mujer de unos 30 años",
+            "subject": "woman",
+            "description": "a woman in her early 30s with an oval face, olive skin, light freckles across the nose, hazel-green eyes, thick straight dark eyebrows, shoulder-length wavy chestnut-brown hair with a middle part, small silver hoop earrings and a mustard-yellow knit sweater",
+            "identity": "same face, facial features, freckles, hazel-green eyes, eyebrows, wavy chestnut-brown hair and small silver hoop earrings",
+            "reference_image": null,
+            "reference_seed": 521431369277982
+        }
+    ]
+}
