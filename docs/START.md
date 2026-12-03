@@ -167,12 +167,12 @@ DESTINO
 corresponden al modo elegido no salen):
 
 ```text
-MODO → FORMATO → SUBTÍTULOS (FAMILIA → PERFIL) → VOZ → MÚSICA → CALIDAD DE IMAGEN → OVERLAYS → INTRO / OUTRO → PROYECTO
+MODO → FORMATO → SUBTÍTULOS (FAMILIA → PERFIL) → VOZ → MÚSICA → CALIDAD DE IMAGEN → PROTAGONISTA → OVERLAYS → INTRO / OUTRO → PROYECTO
 ```
 
 ### Modos
 
-| Modo (menú MODO) | Qué obtienes | Pide subtítulos | Pide CALIDAD DE IMAGEN, OVERLAYS e INTRO / OUTRO |
+| Modo (menú MODO) | Qué obtienes | Pide subtítulos | Pide CALIDAD DE IMAGEN, PROTAGONISTA, OVERLAYS e INTRO / OUTRO |
 |---|---|---|---|
 | Proyecto completo | El vídeo final con subtítulos | Sí | Sí |
 | Solo audio | La locución y el audio con música | No | No |
@@ -200,6 +200,18 @@ Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#
   La rápida necesita la LoRA en `ComfyUI/ComfyUI/models/loras/`
   ([ARCHITECTURE.md, apartado 16](ARCHITECTURE.md#16-imágenes)). Los clips de
   Wan de VIDEO no cambian.
+- **PROTAGONISTA:** «1. No (cada escena con sus propias personas)», como
+  siempre; o «2. Sí (la misma persona en las escenas donde salga)». Con «Sí»,
+  el storyboard marca las escenas en las que sale el personaje de
+  `config/protagonist.json` (si hay más de uno, el menú PERSONAJE pregunta
+  cuál); el programa hace primero su retrato de referencia con Flux
+  (`images/protagonista.png`) y esas escenas las genera **Flux Kontext** a
+  partir del retrato: la misma cara en todas. Cada una tarda unos 3 min en el
+  portátil de 8 GB (el doble que una Normal, también en «Rápida»). Necesita el
+  modelo de Kontext y el nodo GGUF de ComfyUI
+  ([INSTALL.md](INSTALL.md#flux-kontext-protagonista)); sin ellos, «Sí» se
+  para con un error antes de empezar
+  ([ARCHITECTURE.md, apartado 16](ARCHITECTURE.md#16-imágenes)).
 - **OVERLAYS:** «1. Sí» superpone vídeos de `assets/videos/overlays/` sobre el
   vídeo final; «2. No», sin ellos.
 - La música y los overlays no vienen con el proyecto: pon los tuyos

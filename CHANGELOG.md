@@ -8,6 +8,22 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Añadido
 
+- **PROTAGONISTA: la misma persona en todas sus escenas** (GUION, IMAGEN y VIDEO
+  en «Proyecto completo», con o sin subtítulos; menú nuevo después de CALIDAD
+  DE IMAGEN, «1. No» como siempre). Con «2. Sí», el storyboard marca las
+  escenas en las que sale el personaje de `config/protagonist.json`; el
+  programa hace su retrato de referencia con Flux y esas escenas las genera
+  **Flux Kontext** (GGUF Q4_K_M) a partir del retrato, pidiendo que no mire a
+  cámara ni copie la pose del retrato. Cada escena de Kontext tarda ~170 s en
+  el portátil de 8 GB. Necesita el modelo y el nodo GGUF de ComfyUI
+  ([INSTALL.md](docs/INSTALL.md#flux-kontext-protagonista)); sin ellos, «Sí»
+  se para con un error CONFIG antes de empezar.
+- **Clips con personas a más tamaño en VIDEO (vertical).** Las escenas con
+  personas se generan con Wan a 576×1024 en vez de 448×800: la cara ya no
+  cambia a lo largo del clip (unos 240 s por clip en vez de 135). Si a ese
+  tamaño Wan se queda sin memoria, esa escena va con su imagen y un zoom suave
+  en vez de parar el vídeo. Se declara en `people` del documento Wan
+  ([ARCHITECTURE.md §17](docs/ARCHITECTURE.md#17-clips-de-vídeo-i2v)).
 - **Familia de subtítulos PREMIUM** (solo vertical, en GUION, IMAGEN, VIDEO y
   STUDIO; la última del menú FAMILIA), con dos perfiles:
   - **«Negrita con contorno»**: Montserrat Black en MAYÚSCULAS, blanca con
