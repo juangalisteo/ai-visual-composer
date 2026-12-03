@@ -93,6 +93,32 @@ class ImagePromptTexts:
         )
 
 
+def load_human_subject_cues(prompts=None):
+    """``human_subject_cues`` of prompts/image/rules.json (lowercase words)."""
+    prompts = prompts or PromptLibrary()
+    return require_prompt_texts(
+        prompts.mapping(IMAGE_RULES),
+        "human_subject_cues",
+        prompts,
+        IMAGE_RULES,
+    )
+
+
+def mentions_human_subject(value, cues):
+    """True when ``value`` (lowercase text) has one of ``cues`` as a word."""
+    normalized = "".join(
+        character
+        if character.isalnum()
+        else " "
+        for character in value
+    )
+    padded = f" {normalized} "
+    return any(
+        f" {cue} " in padded
+        for cue in cues
+    )
+
+
 def _non_human_scene_policies(rules, prompts):
     directions = rules.get("non_human_directions")
     if not isinstance(directions, list) or not directions:
@@ -436,17 +462,9 @@ class ImagePromptSystem:
         self,
         value
     ):
-        normalized = "".join(
-            character
-            if character.isalnum()
-            else " "
-            for character in value
-        )
-        padded = f" {normalized} "
-
-        return any(
-            f" {cue} " in padded
-            for cue in self.texts.human_subject_cues
+        return mentions_human_subject(
+            value,
+            self.texts.human_subject_cues,
         )
 
     def dedupe_prompt_parts(
