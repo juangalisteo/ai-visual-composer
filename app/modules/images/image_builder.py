@@ -290,17 +290,11 @@ class ImageBuilder:
                 )
             }
 
-            kontext_instruction = None
-            if (
-                self.protagonist_images is not None
-                and uses_protagonist(scene)
-            ):
-                kontext_instruction = (
-                    self.protagonist_images.instruction(scene)
-                )
-                self._kontext_instructions[
-                    scene_number
-                ] = kontext_instruction
+            kontext_instruction = self._register_kontext_scene(
+                scene=scene,
+                scene_number=scene_number,
+            )
+            if kontext_instruction is not None:
                 prompt_metadata["positive_prompt"] = kontext_instruction
                 prompt_metadata["protagonist"] = {
                     "character": (
@@ -957,6 +951,25 @@ class ImageBuilder:
         ProgressLogger.detail(
             f"Retrato de referencia: {reference.name}"
         )
+
+    def _register_kontext_scene(
+        self,
+        scene,
+        scene_number,
+    ):
+        """Kontext instruction of a scene marked with the protagonist.
+
+        None (the scene goes to Flux) without PROTAGONISTA: Sí or without
+        the mark.
+        """
+        if (
+            self.protagonist_images is None
+            or not uses_protagonist(scene)
+        ):
+            return None
+        instruction = self.protagonist_images.instruction(scene)
+        self._kontext_instructions[scene_number] = instruction
+        return instruction
 
     def _use_image_quality(self):
         catalog = self.image_quality_loader()

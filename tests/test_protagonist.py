@@ -611,3 +611,92 @@ def test_the_storyboard_without_protagonist_is_the_one_of_always(tmp_path):
     assert _RecordingStoryboardAI.calls == [{}]
     assert "uses_protagonist" not in _RecordingStoryboardAI.prompts[0]
     assert "uses_protagonist" not in scenes[0]
+
+
+# --- scenes that go to Kontext, manifest and menu request ----------------------
+
+
+def test_only_marked_scenes_get_a_kontext_instruction():
+    builder = ImageBuilder(backend=Mock())
+    builder.protagonist_images = Mock()
+    builder.protagonist_images.instruction.side_effect = lambda scene: f"instruction {scene['scene']}"
+
+    marked = builder._register_kontext_scene({"scene": 1, "uses_protagonist": True}, 1)
+    unmarked = builder._register_kontext_scene({"scene": 2, "uses_protagonist": False}, 2)
+
+    assert (marked, unmarked) == ("instruction 1", None)
+    assert builder._kontext_instructions == {1: "instruction 1"}
+
+
+def test_without_protagonist_a_marked_scene_goes_to_flux():
+    builder = ImageBuilder(backend=Mock())
+
+    assert builder._register_kontext_scene({"scene": 1, "uses_protagonist": True}, 1) is None
+    assert builder._kontext_instructions == {}
+
+
+def test_the_image_manifest_keeps_the_protagonist_only_in_its_scenes():
+    from app.modules.images.manifest_writer import ImageManifestWriter
+
+    result = Mock(scene_number=1, width=8, height=16, duration=2.0)
+    metadata = {"positive_prompt": "p", "negative_prompt": "", "visual_director": {}}
+    writer = ImageManifestWriter()
+
+    plain = writer.build_entry(result, "p", dict(metadata), "scene_001.png")
+    marked = writer.build_entry(
+        result,
+        "instruction",
+        {**metadata, "protagonist": {"character": "dummy_character"}},
+        "scene_001.png",
+    )
+
+    assert "protagonist" not in plain
+    assert marked["protagonist"] == {"character": "dummy_character"}
+    assert marked["prompt"] == "instruction"
+
+
+def test_the_menu_answer_reaches_the_request():
+    from app.controllers.run_controller import RunController
+    from app.shared.profile_identity import OperationalProfileKey, ProfileComponent
+
+    controller = RunController()
+    controller.select_visual_pipeline = Mock(return_value="video")
+    controller.select_pipeline_mode = Mock(return_value="full")
+    controller.select_profile = Mock(return_value={
+        "profile_key": OperationalProfileKey(ProfileComponent.VIDEO, "vertical", "dummy_profile"),
+        "subtitle_profile_key": None,
+    })
+    controller.select_voice_config = Mock(return_value="dummy_voice")
+    controller.select_music_category = Mock(return_value=None)
+    controller.select_image_quality = Mock(return_value="normal")
+    controller.select_protagonist = Mock(return_value="dummy_character")
+    controller.select_overlays_mode = Mock(return_value="off")
+    controller.select_intro_outro = Mock(return_value=None)
+    controller.ask_project = Mock(return_value=("Proyecto", False))
+
+    request = controller.run()
+
+    controller.select_protagonist.assert_called_once_with()
+    assert request.route.protagonist == "dummy_character"
+
+
+def test_routes_without_a_final_video_do_not_ask_the_protagonist():
+    from app.controllers.run_controller import RunController
+    from app.shared.profile_identity import OperationalProfileKey, ProfileComponent
+
+    controller = RunController()
+    controller.select_visual_pipeline = Mock(return_value="video")
+    controller.select_pipeline_mode = Mock(return_value="storyboard")
+    controller.select_profile = Mock(return_value={
+        "profile_key": OperationalProfileKey(ProfileComponent.VIDEO, "vertical", "dummy_profile"),
+        "subtitle_profile_key": None,
+    })
+    controller.select_voice_config = Mock(return_value="dummy_voice")
+    controller.select_music_category = Mock(return_value=None)
+    controller.select_protagonist = Mock(return_value="dummy_character")
+    controller.ask_project = Mock(return_value=("Proyecto", False))
+
+    request = controller.run()
+
+    controller.select_protagonist.assert_not_called()
+    assert request.route.protagonist is None
