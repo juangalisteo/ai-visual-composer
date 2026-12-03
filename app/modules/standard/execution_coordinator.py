@@ -15,6 +15,7 @@ from app.modules.audio.tts_contracts import TtsVoiceConfigurationError
 from app.modules.audio.voice_builder import VoiceBuilder
 from app.modules.images.image_builder import ImageBuilder
 from app.modules.images.image_quality import add_image_quality_detail
+from app.modules.images.protagonist import load_protagonist
 from app.modules.script import (
     ScriptAdjustment,
     ScriptOperation,
@@ -96,6 +97,18 @@ class StandardExecutionCoordinator:
         intro_outro_selection = route.intro_outro_plan
         stages = _stages_for(
             pipeline_mode
+        )
+        # PROTAGONISTA: Sí, checked before anything is generated. With «No»
+        # the builders are created with the arguments of always.
+        protagonist = (
+            None
+            if route.protagonist is None
+            else load_protagonist().choose(route.protagonist)
+        )
+        protagonist_options = (
+            {}
+            if protagonist is None
+            else {"protagonist": protagonist}
         )
 
         project.setup()
@@ -330,6 +343,7 @@ class StandardExecutionCoordinator:
             storyboard_builder = StoryboardBuilder(
                 config_manager=config_manager,
                 project=project,
+                **protagonist_options,
             )
             storyboard_path, storyboard_elapsed = (
                 self._pipeline_telemetry.measure_stage(
@@ -356,6 +370,7 @@ class StandardExecutionCoordinator:
                 profile=profile,
                 project=project,
                 image_quality=route.image_quality,
+                **protagonist_options,
             )
             images_manifest_path, images_elapsed = (
                 self._pipeline_telemetry.measure_stage(
@@ -363,6 +378,11 @@ class StandardExecutionCoordinator:
                 )
             )
             add_image_quality_detail(summary, image_builder)
+            if protagonist is not None:
+                summary.add_detail(
+                    "Protagonista",
+                    protagonist.character.display_name,
+                )
 
             stage_times["Imágenes"] = (
                 images_elapsed

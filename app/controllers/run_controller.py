@@ -259,6 +259,7 @@ class RunController:
         overlays_mode = "off"
         intro_outro_selection = None
         image_quality = None
+        protagonist = None
 
         if pipeline_mode not in {
             "design_image",
@@ -273,6 +274,10 @@ class RunController:
             "design_video"
         }:
             image_quality = self.select_image_quality()
+
+        # Only a storyboard with its images can keep the same person.
+        if produces_final_video:
+            protagonist = self.select_protagonist()
 
         if produces_final_video:
             overlays_mode = self.select_overlays_mode()
@@ -301,6 +306,7 @@ class RunController:
                 overlays_mode=overlays_mode,
                 intro_outro_plan=intro_outro_selection,
                 image_quality=image_quality,
+                protagonist=protagonist,
             )
         return ApplicationExecutionRequest(
             project_name=project_name,
@@ -533,6 +539,12 @@ class RunController:
 
     def select_image_quality(self):
         return self.common_options.select_image_quality(
+            writer=self._print,
+            selector=self._select_from_list,
+        )
+
+    def select_protagonist(self):
+        return self.common_options.select_protagonist(
             writer=self._print,
             selector=self._select_from_list,
         )

@@ -6,6 +6,7 @@ from pathlib import Path
 from app.modules.audio.tts_contracts import TtsVoiceConfigurationError
 from app.modules.audio.voice_configuration import load_tts_voice_configuration
 from app.modules.images.image_quality import load_image_quality
+from app.modules.images.protagonist import load_protagonist
 from app.shared.operational_error import create_operational_error
 
 
@@ -18,11 +19,13 @@ class CommonOptions:
         on_cancel,
         voice_configs_path=Path("config/voice_configs"),
         image_quality_loader=load_image_quality,
+        protagonist_loader=load_protagonist,
     ):
         self._terminal = terminal
         self._on_cancel = on_cancel
         self._voice_configs_path = voice_configs_path
         self._image_quality_loader = image_quality_loader
+        self._protagonist_loader = protagonist_loader
 
     def _write(self, message, writer):
         (writer or self._terminal.write)(message)
@@ -91,6 +94,28 @@ class CommonOptions:
         for index, mode in enumerate(modes, start=1):
             self._write(f"{index}. {mode.menu_label}", writer)
         return self._select(tuple(mode.mode_id for mode in modes), selector)
+
+    def select_protagonist(self, writer=None, selector=None):
+        """Technical id of the PROTAGONISTA character; None with «No».
+
+        config/protagonist.json is read only after «Sí»; with one character
+        it is not asked which.
+        """
+        self._write("\nPROTAGONISTA\n", writer)
+        self._write("1. No (cada escena con sus propias personas)", writer)
+        self._write("2. Sí (la misma persona en las escenas donde salga)", writer)
+        if not self._select((False, True), selector):
+            return None
+        characters = self._protagonist_loader().characters
+        if len(characters) == 1:
+            return characters[0].character_id
+        self._write("\nPERSONAJE\n", writer)
+        for index, character in enumerate(characters, start=1):
+            self._write(f"{index}. {character.display_name}", writer)
+        return self._select(
+            tuple(character.character_id for character in characters),
+            selector,
+        )
 
     def select_overlays_mode(self, writer=None, selector=None):
         options = ["on", "off"]

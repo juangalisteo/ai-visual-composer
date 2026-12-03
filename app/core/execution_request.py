@@ -67,6 +67,9 @@ class StandardExecutionRequest:
     # Technical id of the CALIDAD DE IMAGEN mode (config/comfyui.json);
     # None: the default one.
     image_quality: str | None = None
+    # Technical id of the PROTAGONISTA character (config/protagonist.json);
+    # None: «No», every scene with its own people.
+    protagonist: str | None = None
 
     def __post_init__(self):
         pipeline_mode = _require_non_empty_text(self.pipeline_mode, "pipeline_mode")
@@ -105,6 +108,11 @@ class StandardExecutionRequest:
             self,
             "image_quality",
             _coerce_technical_id(self.image_quality, "image_quality"),
+        )
+        object.__setattr__(
+            self,
+            "protagonist",
+            _coerce_technical_id(self.protagonist, "protagonist"),
         )
         if (
             self.intro_outro_plan is not None
