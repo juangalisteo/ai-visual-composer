@@ -200,6 +200,19 @@ def test_only_the_first_segment_of_each_later_text_restores_the_random_state(
     )
 
 
+def test_the_second_segment_of_a_later_text_keeps_the_random_state_running(tmp_path):
+    root = _project(tmp_path)
+    worker = FakeWorker(frames=FRAMES)
+
+    # The second text is two segments: only its first restores the state.
+    _backend(root, worker).synthesize_many(_batch(root, texts=(TEXTS[1], TEXTS[0]), seed=5))
+
+    assert [
+        segment.get("restore_random", False)
+        for segment in worker.calls[0]["request"]["segments"]
+    ] == [False, True, False]
+
+
 def test_one_text_alone_never_asks_to_restore_the_random_state(tmp_path):
     root = _project(tmp_path)
     worker = FakeWorker(frames=FRAMES)
@@ -490,6 +503,7 @@ def _fake_engine(monkeypatch, events):
             torch_state["value"] += 1
             numpy_state["value"] += 1
             events.append(("generate", text, value))
+            events.append(("python", text, random.random()))
             return _FakeWav(value[0])
 
     mtl_tts = types.ModuleType("chatterbox.mtl_tts")
@@ -542,8 +556,12 @@ def test_with_a_seed_each_text_starts_from_the_state_after_loading(tmp_path, mon
     ]
     assert events.count(("torch", 1334)) == 2
     assert events.count(("numpy", 1334)) == 2
-    # Python's own random source goes back too.
+    python_draws = {event[1]: event[2] for event in events if event[0] == "python"}
+    assert python_draws["a1"] == python_draws["b1"] == python_draws["c1"]
+    assert python_draws["a2"] != python_draws["a1"]
+    # Python's own random source goes back too: c1 drew the second number.
     reference = random.Random(1234)
+    reference.random()
     reference.random()
     assert after_python == reference.random()
     assert rate == RATE
@@ -565,6 +583,8 @@ def test_without_a_seed_the_random_state_is_never_touched(tmp_path, monkeypatch)
     assert [event for event in events if event[0] in ("torch", "numpy")] == []
     generated = [event[2] for event in events if event[0] == "generate"]
     assert generated == [(100, 100), (101, 101), (102, 102), (103, 103)]
+    draws = [event[2] for event in events if event[0] == "python"]
+    assert len(set(draws)) == 4
 
 
 def test_the_cuda_state_is_kept_and_restored_when_there_is_a_gpu():
