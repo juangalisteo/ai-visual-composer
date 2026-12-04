@@ -162,6 +162,31 @@ class TtsSynthesisRequest:
 
 
 @dataclass(frozen=True)
+class TtsBatchSynthesisRequest:
+    """Several texts read with one voice, in order, in one workspace.
+
+    A backend that offers ``synthesize_many`` loads its model once for all of
+    them and returns one result per text, in the same order.
+    """
+
+    texts: tuple[str, ...]
+    voice: ResolvedTtsVoice
+    workspace: TtsSynthesisWorkspace
+
+    def __post_init__(self):
+        if isinstance(self.texts, str):
+            raise TypeError("texts must be a sequence of texts.")
+        texts = tuple(_required_text(text, "text") for text in self.texts)
+        if not texts:
+            raise ValueError("texts must not be empty.")
+        object.__setattr__(self, "texts", texts)
+        if not isinstance(self.voice, ResolvedTtsVoice):
+            raise TypeError("voice must be a ResolvedTtsVoice.")
+        if not isinstance(self.workspace, TtsSynthesisWorkspace):
+            raise TypeError("workspace must be a TtsSynthesisWorkspace.")
+
+
+@dataclass(frozen=True)
 class TtsAudioArtifact:
     """Validated staging audio returned by a backend to VoiceBuilder."""
 
