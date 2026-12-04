@@ -10,6 +10,7 @@ import wave
 
 import pytest
 
+from app.modules.translator import dubbing
 from app.modules.translator.dubbing import (
     DubbedPhrase,
     Dubber,
@@ -192,6 +193,14 @@ class FakeVoiceBuilder:
             )
         return _tone(Path(output_path), self.seconds_by_text[text])
 
+    def build_many(self, texts, output_paths, on_text_read=None):
+        self.batches = getattr(self, "batches", 0) + 1
+        paths = []
+        for number, (text, path) in enumerate(zip(texts, output_paths), start=1):
+            paths.append(self.build(text, output_path=path, announce=False))
+            on_text_read(number)
+        return tuple(paths)
+
 
 def _video(tmp_path, seconds, audio=True):
     path = tmp_path / "source.mp4"
@@ -327,6 +336,50 @@ def test_the_original_audio_stays_under_the_voice_at_its_volume(tmp_path):
     assert low_level == pytest.approx(full_level * 0.1, rel=0.05)
     # Where the voice is, the background is under it.
     assert _rms(low_mix, rate, 0.7, 1.3) > _rms(low_mix, rate, 2.0, 2.9) * 5
+
+
+@needs_ffmpeg
+def test_every_phrase_is_read_in_one_call_and_each_is_announced(tmp_path, capsys):
+    video = _video(tmp_path, 3.0)
+    translated = (_phrase(1, 0.0, "uno"), _phrase(2, 1.0, "dos"), _phrase(3, 2.0, "tres"))
+    builder = FakeVoiceBuilder({"uno": 0.5, "dos": 0.5, "tres": 0.5})
+    work = tmp_path / "work"
+    work.mkdir()
+
+    result = Dubber(DubbingRules(1.25, 0.0, WORK_RATE), builder).dub(
+        translated, video, 3.0, work, tmp_path / "voz.mp3"
+    )
+
+    assert builder.batches == 1
+    assert [call[:2] for call in builder.calls] == [
+        ("uno", "voz_001.wav"),
+        ("dos", "voz_002.wav"),
+        ("tres", "voz_003.wav"),
+    ]
+    screen = capsys.readouterr().out
+    assert "LEYENDO EL ESPAÑOL (3 frases)..." in screen
+    for number in (1, 2, 3):
+        assert f"Frase {number} de 3 leída (" in screen
+    assert "VOZ EN ESPAÑOL TERMINADA (" in screen
+    assert result.voice_seconds > 0
+
+
+def test_each_phrase_shows_its_own_reading_time_and_its_number(tmp_path, capsys, monkeypatch):
+    ticks = iter(range(100))
+    monkeypatch.setattr(dubbing.time, "perf_counter", lambda: float(next(ticks)))
+    translated = (_phrase(7, 0.0, "uno"), _phrase(8, 1.0, "dos"))
+    builder = FakeVoiceBuilder({"uno": 0.1, "dos": 0.1})
+
+    paths, elapsed = Dubber(DubbingRules(1.25, 0.0, WORK_RATE), builder)._read(
+        translated, tmp_path
+    )
+
+    screen = capsys.readouterr().out.splitlines()
+    # Clock: start 0, phrase 7 read at 1, phrase 8 read at 2, end at 3.
+    assert "Frase 7 de 2 leída (1,00 s)" in screen
+    assert "Frase 8 de 2 leída (1,00 s)" in screen
+    assert elapsed == 3.0
+    assert [path.name for path in paths] == ["voz_007.wav", "voz_008.wav"]
 
 
 @needs_ffmpeg

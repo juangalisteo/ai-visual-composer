@@ -11,6 +11,7 @@ from app.modules.audio import PUBLISHED_MP3_SAMPLE_RATE_HZ
 from app.modules.audio.tts_contracts import (
     TtsAudioArtifact,
     TtsBackendError,
+    TtsBatchSynthesisRequest,
     TtsSynthesisRequest,
     TtsSynthesisResult,
     TtsSynthesisWorkspace,
@@ -120,6 +121,81 @@ class VoiceBuilder:
         if announce:
             ProgressLogger.finish("Finalizado", elapsed)
         return output_path
+
+    def build_many(self, texts, output_paths, on_text_read=None):
+        """Read several texts with the chosen voice and publish one file each.
+
+        A backend that offers ``synthesize_many`` (one process, one load of
+        the model for every text) reads them all at once; any other backend
+        reads them one by one with ``build``, as before. ``on_text_read``
+        is called with the number of each text (from 1) as soon as it is
+        read. The start and end lines are the caller's. If the voice fails,
+        the error says why and the voice is never changed.
+        """
+        texts = tuple(texts)
+        output_paths = tuple(Path(path) for path in output_paths)
+        if len(texts) != len(output_paths):
+            raise ValueError("Cada texto necesita su archivo de voz.")
+        if not texts or any(not str(text).strip() for text in texts):
+            raise ValueError(
+                "No se puede generar voz a partir de un texto vacío."
+            )
+        self.last_pauses = ()
+
+        workspace_path = None
+        voice = None
+        display_name = None
+        output_path = output_paths[0]
+        try:
+            configuration = self._config_manager.get_tts_voice_configuration()
+            voice = configuration.voice
+            display_name = configuration.display_name
+            backend = self._backend_registry.resolve(voice.backend_key)
+            if not callable(getattr(backend, "synthesize_many", None)):
+                return self._build_one_by_one(texts, output_paths, on_text_read)
+            workspace_path = self._create_workspace()
+            request = TtsBatchSynthesisRequest(
+                texts=texts,
+                voice=voice,
+                workspace=TtsSynthesisWorkspace(
+                    workspace_id=workspace_path.name,
+                    path=workspace_path,
+                ),
+            )
+            results = tuple(
+                backend.synthesize_many(request, on_text_read=on_text_read)
+            )
+            if len(results) != len(texts):
+                raise ValueError(
+                    "La voz devolvió un número de audios distinto del de textos."
+                )
+            for result, path in zip(results, output_paths):
+                output_path = path
+                self._validate_result(result, request.workspace)
+                self._timing_adapter.adapt(result.word_timings)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                self._publish_audio(result.staged_audio, path)
+        except OperationalError:
+            raise
+        except Exception as error:
+            raise self._operational_error(
+                error=error,
+                output_path=output_path,
+                voice=voice,
+                display_name=display_name,
+            ) from error
+        finally:
+            if workspace_path is not None:
+                self._cleanup_workspace(workspace_path)
+        return output_paths
+
+    def _build_one_by_one(self, texts, output_paths, on_text_read):
+        paths = []
+        for number, (text, path) in enumerate(zip(texts, output_paths), start=1):
+            paths.append(Path(self.build(text, output_path=path, announce=False)))
+            if on_text_read is not None:
+                on_text_read(number)
+        return tuple(paths)
 
     def _create_workspace(self) -> Path:
         """New private folder for one synthesis, never in the system TEMP.

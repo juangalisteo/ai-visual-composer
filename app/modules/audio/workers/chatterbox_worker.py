@@ -7,7 +7,10 @@
 
 It loads the model from the declared checkpoint folder, writes one 16-bit
 mono WAV per segment and the result document, and exits, so the GPU memory
-is released. Only the standard library is imported at module level: the
+is released. The segments may belong to several texts (the TRADUCTOR's
+phrases): the model is loaded once for all of them, and with a seed each
+segment marked ``restore_random`` starts from the random state of right after
+loading. Only the standard library is imported at module level: the
 project's tests import this file without torch. It must run on Python 3.11.
 """
 
@@ -94,8 +97,11 @@ def synthesize(request):
     start = time.perf_counter()
     model = ChatterboxMultilingualTTS.from_local(request["checkpoint_dir"], device)
     loaded = time.perf_counter()
+    after_load = capture_random_state(np, torch) if seed is not None else None
     segments = request["segments"]
     for index, segment in enumerate(segments, start=1):
+        if after_load is not None and segment.get("restore_random"):
+            restore_random_state(after_load, np, torch)
         wav = model.generate(
             segment["text"],
             language_id=request["language_id"],
@@ -118,6 +124,29 @@ def fix_seed(seed, np, torch):
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
+
+
+def capture_random_state(np, torch):
+    """The state of every random source Chatterbox samples from."""
+    return {
+        "python": random.getstate(),
+        "numpy": np.random.get_state(),
+        "torch": torch.get_rng_state(),
+        "cuda": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
+    }
+
+
+def restore_random_state(state, np, torch):
+    """Put every random source back to ``state`` (several texts, one load).
+
+    With a seed, each text then starts from the state it had right after
+    loading, as when it was read alone in its own process.
+    """
+    random.setstate(state["python"])
+    np.random.set_state(state["numpy"])
+    torch.set_rng_state(state["torch"])
+    if state["cuda"] is not None:
+        torch.cuda.set_rng_state_all(state["cuda"])
 
 
 def write_result(path, document):

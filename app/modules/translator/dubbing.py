@@ -1,8 +1,11 @@
 """The Spanish voice, phrase by phrase, where each English phrase starts.
 
 1. Each Spanish phrase is read with the chosen voice (``VoiceBuilder``, the
-   backends of the VOZ menu with their own edge trimming). If the voice
-   fails, the run stops with its clear error: the voice never changes.
+   backends of the VOZ menu with their own edge trimming). A voice that runs
+   in its own process and can read several texts (Chatterbox) reads every
+   phrase with one load of its model; the others read phrase by phrase. If
+   the voice fails, the run stops with its clear error (with Chatterbox, it
+   says in which phrase): the voice never changes.
 2. Each one is turned into the same WAV (mono, 16 bits, ``sample_rate_hz``)
    and measured.
 3. Placement (``plan_speeds`` and ``place``): a phrase starts where its
@@ -205,22 +208,24 @@ class Dubber:
         total = len(translated)
         ProgressLogger.start(f"LEYENDO EL ESPAÑOL ({total} frases)")
         start = time.perf_counter()
-        paths = []
-        for item in translated:
-            phrase_start = time.perf_counter()
-            path = self.voice_builder.build(
-                item.spanish,
-                output_path=work_dir / f"voz_{item.index:03}.wav",
-                announce=False,
-            )
-            paths.append(Path(path))
+        previous = [start]
+
+        def phrase_read(number):
+            now = time.perf_counter()
             ProgressLogger.info(
-                f"Frase {item.index} de {total} leída "
-                f"({TimeFormatter.format(time.perf_counter() - phrase_start)})"
+                f"Frase {translated[number - 1].index} de {total} leída "
+                f"({TimeFormatter.format(now - previous[0])})"
             )
+            previous[0] = now
+
+        paths = self.voice_builder.build_many(
+            [item.spanish for item in translated],
+            [work_dir / f"voz_{item.index:03}.wav" for item in translated],
+            on_text_read=phrase_read,
+        )
         elapsed = time.perf_counter() - start
         ProgressLogger.finish("VOZ EN ESPAÑOL TERMINADA", elapsed)
-        return paths, elapsed
+        return [Path(path) for path in paths], elapsed
 
     def _prepare(self, source, target, speed):
         """``source`` as mono 16-bit WAV at the work rate, sped up by ``speed``."""

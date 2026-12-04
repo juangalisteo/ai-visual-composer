@@ -27,16 +27,27 @@ Worker protocol (version 1):
 * the request document carries ``protocol``, ``device``, ``seed``,
   ``segments`` (``text`` and ``output`` WAV path) and ``result`` (path of the
   result document), plus the backend's own keys;
+* a segment may carry ``"restore_random": true`` (``run_groups``: the first
+  segment of every text after the first): with a seed, the worker puts the
+  random sources back to their state right after loading before reading it; a
+  worker without that capability ignores the key;
 * the worker prints ``AIVC_PROGRESS <done> <total>`` lines on stdout after each
   segment; anything else goes to its log;
-* the result document is ``{"status": "ok", "sample_rate": <hz>}`` or
-  ``{"status": "error", "kind": <kind>, "message": <Spanish text>}`` with
-  ``kind`` in ``configuration``, ``resource_unavailable`` or ``synthesis``.
+* the result document is ``{"status": "ok", "sample_rate": <hz>}`` (optionally
+  with ``load_seconds`` and ``generation_seconds``, written to the record of
+  the run) or ``{"status": "error", "kind": <kind>, "message": <Spanish
+  text>}`` with ``kind`` in ``configuration``, ``resource_unavailable`` or
+  ``synthesis``.
+
+``run`` reads the segments of one text; ``run_groups`` reads the segments of
+several texts in one process, so the model is loaded once for all of them
+(the TRADUCTOR reads every phrase of a video this way).
 """
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from array import array
+import itertools
 import json
 import math
 import os
@@ -481,6 +492,106 @@ class ExternalTtsProcess:
         engine_request: Mapping[str, object],
     ) -> tuple[tuple[Path, ...], int]:
         """Synthesize every segment; return their WAV paths and sample rate."""
+        segments = tuple(segments)
+        exit_code, result_path, log_path, segment_paths = self._launch(
+            engine_label=engine_label,
+            runtime=runtime,
+            worker_path=worker_path,
+            workspace=workspace,
+            segments=segments,
+            restore_random=(False,) * len(segments),
+            seed=seed,
+            engine_request=engine_request,
+            on_line=self._line_handler(len(segments)),
+        )
+        sample_rate = self._read_result(
+            engine_label=engine_label,
+            result_path=result_path,
+            log_path=log_path,
+            exit_code=exit_code,
+        )
+        return segment_paths, sample_rate
+
+    def run_groups(
+        self,
+        *,
+        engine_label: str,
+        runtime: ExternalTtsRuntime,
+        worker_path: Path,
+        workspace: Path,
+        groups: Sequence[Sequence[SpeechSegment]],
+        seed: int | None,
+        engine_request: Mapping[str, object],
+        on_group_done: Callable[[int], None] | None = None,
+    ) -> tuple[tuple[tuple[Path, ...], ...], int]:
+        """Synthesize several texts (one group of segments each) in one process.
+
+        The worker loads the model once for all of them. Returns the WAV
+        paths of each group, in order, and the sample rate.
+        ``on_group_done(number)`` (from 1) is called when the last segment of
+        a group is written. With a seed, the worker starts every group after
+        the first from the random state it had right after loading, so each
+        text is read as if it were read alone. If the worker stops, the error
+        says in which group (the phrase of the text) it stopped; the voice is
+        never changed.
+        """
+        groups = tuple(tuple(group) for group in groups)
+        if not groups or any(not group for group in groups):
+            raise ValueError("every group needs at least one segment.")
+        segments = tuple(segment for group in groups for segment in group)
+        progress = _GroupProgress(
+            ends=tuple(itertools.accumulate(len(group) for group in groups)),
+            on_group_done=on_group_done,
+        )
+        exit_code, result_path, log_path, segment_paths = self._launch(
+            engine_label=engine_label,
+            runtime=runtime,
+            worker_path=worker_path,
+            workspace=workspace,
+            segments=segments,
+            restore_random=tuple(
+                position > 0 and index == 0
+                for position, group in enumerate(groups)
+                for index in range(len(group))
+            ),
+            seed=seed,
+            engine_request=engine_request,
+            on_line=_progress_line_handler(progress.segment_done),
+        )
+        try:
+            sample_rate = self._read_result(
+                engine_label=engine_label,
+                result_path=result_path,
+                log_path=log_path,
+                exit_code=exit_code,
+            )
+        except TtsBackendError as error:
+            raise _backend_error(
+                error.diagnostic.kind,
+                f"{progress.where_it_stopped(engine_label)}: "
+                f"{error.diagnostic.detail}",
+            ) from error
+        grouped = []
+        start = 0
+        for end in progress.ends:
+            grouped.append(segment_paths[start:end])
+            start = end
+        return tuple(grouped), sample_rate
+
+    def _launch(
+        self,
+        *,
+        engine_label: str,
+        runtime: ExternalTtsRuntime,
+        worker_path: Path,
+        workspace: Path,
+        segments: tuple[SpeechSegment, ...],
+        restore_random: tuple[bool, ...],
+        seed: int | None,
+        engine_request: Mapping[str, object],
+        on_line: Callable[[str], None],
+    ) -> tuple[int, Path, Path, tuple[Path, ...]]:
+        """Write the request, run the worker and return its exit code and files."""
         workspace = Path(workspace)
         segment_paths = tuple(
             workspace / f"segment_{index:03d}.wav"
@@ -494,8 +605,10 @@ class ExternalTtsProcess:
             "device": runtime.device,
             "seed": seed,
             "segments": [
-                {"text": segment.text, "output": str(path)}
-                for segment, path in zip(segments, segment_paths)
+                _segment_document(segment, path, restore)
+                for segment, path, restore in zip(
+                    segments, segment_paths, restore_random
+                )
             ],
             "result": str(result_path),
         }
@@ -530,20 +643,14 @@ class ExternalTtsProcess:
                 env=self._environment(runtime),
                 cwd=workspace,
                 log_path=log_path,
-                on_line=self._line_handler(len(segments)),
+                on_line=on_line,
             )
         except OSError as error:
             raise _backend_error(
                 TtsBackendErrorKind.RESOURCE_UNAVAILABLE,
                 f"no se pudo lanzar el proceso de {engine_label}: {error}",
             ) from error
-        sample_rate = self._read_result(
-            engine_label=engine_label,
-            result_path=result_path,
-            log_path=log_path,
-            exit_code=exit_code,
-        )
-        return segment_paths, sample_rate
+        return exit_code, result_path, log_path, segment_paths
 
     def _environment(self, runtime: ExternalTtsRuntime) -> dict[str, str]:
         """Child environment: no downloads and every cache inside the project.
@@ -572,16 +679,7 @@ class ExternalTtsProcess:
         return environment
 
     def _line_handler(self, total: int) -> Callable[[str], None]:
-        def handle(line: str) -> None:
-            parts = line.split()
-            if len(parts) == 3 and parts[0] == PROGRESS_PREFIX:
-                try:
-                    done = int(parts[1])
-                except ValueError:
-                    return
-                self._progress(done, total)
-
-        return handle
+        return _progress_line_handler(lambda done: self._progress(done, total))
 
     @staticmethod
     def _read_result(
@@ -627,7 +725,79 @@ class ExternalTtsProcess:
                 f"el proceso de {engine_label} terminó (código {exit_code}) "
                 f"con un resultado no válido.{_log_tail(log_path)}",
             )
+        _record_timings(engine_label, result)
         return sample_rate
+
+
+class _GroupProgress:
+    """Which group each finished segment closes, and where the worker stopped."""
+
+    def __init__(
+        self,
+        *,
+        ends: tuple[int, ...],
+        on_group_done: Callable[[int], None] | None,
+    ):
+        self.ends = ends
+        self._on_group_done = on_group_done
+        self._done = 0
+
+    def segment_done(self, done: int) -> None:
+        self._done = max(self._done, done)
+        if self._on_group_done is not None and done in self.ends:
+            self._on_group_done(self.ends.index(done) + 1)
+
+    def where_it_stopped(self, engine_label: str) -> str:
+        total = len(self.ends)
+        if self._done >= self.ends[-1]:
+            return f"{engine_label} leyó las {total} frases, pero falló al terminar"
+        stopped = next(
+            number
+            for number, end in enumerate(self.ends, start=1)
+            if self._done < end
+        )
+        return f"{engine_label} se paró en la frase {stopped} de {total}"
+
+
+def _progress_line_handler(on_done: Callable[[int], None]) -> Callable[[str], None]:
+    """Call ``on_done`` with the count of each well-formed progress line."""
+
+    def handle(line: str) -> None:
+        parts = line.split()
+        if len(parts) == 3 and parts[0] == PROGRESS_PREFIX:
+            try:
+                done = int(parts[1])
+            except ValueError:
+                return
+            on_done(done)
+
+    return handle
+
+
+def _segment_document(
+    segment: SpeechSegment,
+    path: Path,
+    restore_random: bool,
+) -> dict[str, object]:
+    document: dict[str, object] = {"text": segment.text, "output": str(path)}
+    if restore_random:
+        document["restore_random"] = True
+    return document
+
+
+def _record_timings(engine_label: str, result: Mapping[str, object]) -> None:
+    """The worker's load and reading times, in the record of the run only."""
+    load = result.get("load_seconds")
+    generation = result.get("generation_seconds")
+    if not all(
+        isinstance(value, (int, float)) and not isinstance(value, bool)
+        for value in (load, generation)
+    ):
+        return
+    ProgressLogger.detail(
+        f"{engine_label}: modelo cargado en {load:.2f} s; "
+        f"lectura de todas las partes en {generation:.2f} s"
+    )
 
 
 def launch_worker_process(
