@@ -1,0 +1,7 @@
+PERSONAJE PROTAGONISTA FIJO:
+
+- El vídeo tiene un personaje protagonista fijo, siempre la misma persona: {descripcion}.
+- Esta regla manda sobre «Evita repetir protagonistas»: el protagonista se repite en todas las escenas cuyo texto hable de esa persona.
+- Si el texto de una escena habla de esa persona (por su nombre, con un pronombre o por lo que hace), la escena la muestra como sujeto principal: "visible_subject" empieza por "the protagonist, " seguido de su descripción, y "uses_protagonist" es true.
+- En las demás escenas, "uses_protagonist" es false y no aparece ninguna persona salvo que el texto la pida.
+- Además de los campos anteriores, cada objeto lleva "uses_protagonist" (true o false).

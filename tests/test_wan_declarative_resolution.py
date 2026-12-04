@@ -13,6 +13,15 @@ class WanDeclarativeResolutionTest(unittest.TestCase):
     LEGACY_COMPONENTS = {
         "vertical": {
             "generation": {"width": 448, "height": 800},
+            # J2: scenes with people at 576x1024 and their plan B.
+            "people": {
+                "generation": {"width": 576, "height": 1024},
+                "out_of_memory_fallback": {
+                    "internal_scale": 4,
+                    "zoom_amount": 0.08,
+                    "fps": 30,
+                },
+            },
             "delivery": {"intermediate_output": "lossless_ffv1"},
             "frames": 81,
             "fps": 12,

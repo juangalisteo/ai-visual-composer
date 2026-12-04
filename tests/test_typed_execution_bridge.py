@@ -207,6 +207,74 @@ def test_typed_standard_injects_its_explicit_config_into_profile_consumers():
     assert video_builder.call_args.kwargs["overlays_mode"] == "off"
 
 
+def test_typed_standard_checks_the_protagonist_first_and_gives_it_to_both_builders():
+    project = _project()
+    profile = object()
+    config = Mock()
+    config.get_ai_config.return_value = object()
+    config.get_profile_config.return_value = profile
+    telemetry = _telemetry()
+    request = _standard_request(pipeline_mode="full", protagonist="dummy_character")
+    choice = Mock()
+    choice.character.display_name = "Personaje de prueba"
+
+    with patch.object(start, "ProjectManager", return_value=project), patch.object(
+        start, "ConfigManager", return_value=config
+    ), patch.object(
+        standard,
+        "_required_builders",
+        return_value={"storyboard": True, "images": True, "video": True},
+    ), patch.object(
+        standard, "_pipeline_telemetry_artifacts", return_value=Mock()
+    ), patch.object(
+        start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
+    ), patch.object(
+        standard.ScriptOperation, "execute", return_value=SimpleNamespace(text="Texto")
+    ), patch.object(standard, "load_protagonist") as load_protagonist, patch.object(
+        standard, "StoryboardBuilder"
+    ) as storyboard_builder, patch.object(
+        standard, "ImageBuilder"
+    ) as image_builder, patch.object(standard, "VideoBuilder") as video_builder:
+        load_protagonist.return_value.choose.return_value = choice
+        storyboard_builder.return_value.build.return_value = Path("storyboard.json")
+        image_builder.return_value.build.return_value = Path("images.json")
+        video_builder.return_value.build.return_value = Path("final.mp4")
+
+        start.run_application(request=request)
+
+    load_protagonist.return_value.choose.assert_called_once_with("dummy_character")
+    storyboard_builder.assert_called_once_with(
+        config_manager=config,
+        project=project,
+        protagonist=choice,
+    )
+    image_builder.assert_called_once_with(
+        profile=profile, project=project, image_quality=None, protagonist=choice
+    )
+
+
+def test_typed_standard_without_protagonist_does_not_read_its_config():
+    project = _project()
+    config = Mock()
+    config.get_ai_config.return_value = object()
+    config.get_profile_config.return_value = object()
+    telemetry = _telemetry()
+    request = _standard_request(pipeline_mode="audio")
+
+    with patch.object(start, "ProjectManager", return_value=project), patch.object(
+        start, "ConfigManager", return_value=config
+    ), patch.object(standard, "_required_builders", return_value={}), patch.object(
+        standard, "_pipeline_telemetry_artifacts", return_value=Mock()
+    ), patch.object(
+        start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
+    ), patch.object(
+        standard.ScriptOperation, "execute", return_value=SimpleNamespace(text="Texto")
+    ), patch.object(standard, "load_protagonist") as load_protagonist:
+        start.run_application(request=request)
+
+    load_protagonist.assert_not_called()
+
+
 def test_typed_standard_uses_the_request_project_for_subtitle_artifacts():
     project = _project()
     config = Mock()

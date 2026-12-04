@@ -564,6 +564,10 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
             return_value="rapida"
         ) as quality_mock, patch.object(
             controller,
+            "select_protagonist",
+            return_value=None
+        ), patch.object(
+            controller,
             "select_overlays_mode",
             return_value="on"
         ) as overlays_mock, patch.object(
@@ -651,6 +655,10 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
             return_value="rapida"
         ) as quality_mock, patch.object(
             controller,
+            "select_protagonist",
+            return_value=None
+        ), patch.object(
+            controller,
             "select_overlays_mode",
             return_value="on"
         ), patch.object(
@@ -736,6 +744,10 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
             "select_image_quality",
             return_value="rapida"
         ) as quality_mock, patch.object(
+            controller,
+            "select_protagonist",
+            return_value=None
+        ), patch.object(
             controller,
             "select_overlays_mode",
             return_value="on"
@@ -828,6 +840,10 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
             return_value="rapida"
         ) as quality_mock, patch.object(
             controller,
+            "select_protagonist",
+            return_value=None
+        ), patch.object(
+            controller,
             "select_overlays_mode",
             return_value="on"
         ) as overlays_mock, patch.object(
@@ -915,6 +931,10 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
             return_value="rapida"
         ) as quality_mock, patch.object(
             controller,
+            "select_protagonist",
+            return_value=None
+        ), patch.object(
+            controller,
             "select_overlays_mode"
         ) as overlays_mock, patch.object(
             controller,
@@ -1000,6 +1020,10 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
             return_value="rapida"
         ) as quality_mock, patch.object(
             controller,
+            "select_protagonist",
+            return_value=None
+        ), patch.object(
+            controller,
             "select_overlays_mode"
         ) as overlays_mock, patch.object(
             controller,
@@ -1074,6 +1098,10 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
             "select_image_quality",
             return_value="rapida"
         ) as quality_mock, patch.object(
+            controller,
+            "select_protagonist",
+            return_value=None
+        ), patch.object(
             controller,
             "select_overlays_mode"
         ) as overlays_mock, patch.object(
@@ -1215,6 +1243,10 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
                     return_value="rapida"
                 ) as quality_mock, patch.object(
                     controller,
+                    "select_protagonist",
+                    return_value=None
+                ), patch.object(
+                    controller,
                     "select_overlays_mode",
                     return_value="on"
                 ) as overlays_mock, patch.object(
@@ -1288,6 +1320,10 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
             "select_image_quality",
             return_value="rapida"
         ) as quality_mock, patch.object(
+            controller,
+            "select_protagonist",
+            return_value=None
+        ), patch.object(
             controller,
             "select_overlays_mode",
             return_value="on",
@@ -1400,6 +1436,10 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
                     "select_image_quality",
                     return_value="rapida"
                 ) as quality_mock, patch.object(
+                    controller,
+                    "select_protagonist",
+                    return_value=None
+                ), patch.object(
                     controller,
                     "select_overlays_mode"
                 ) as overlays_mock, patch.object(

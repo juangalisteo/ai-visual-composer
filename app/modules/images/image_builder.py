@@ -14,6 +14,10 @@ from app.domain.adapters import (
 )
 from app.modules.images.backends import ComfyUIBackend
 from app.modules.images.image_quality import load_image_quality
+from app.modules.images.protagonist import (
+    ProtagonistImages,
+    uses_protagonist,
+)
 from app.shared.config_contract import (
     require_text,
 )
@@ -78,8 +82,16 @@ class ImageBuilder:
         format_catalog=None,
         image_quality=None,
         image_quality_loader=load_image_quality,
+        protagonist=None,
     ):
         self.comfyui_url = comfyui_url
+
+        # ProtagonistChoice of PROTAGONISTA: Sí (J2); None: every scene with
+        # Flux. The scenes the storyboard marks with «uses_protagonist» go to
+        # Kontext from the reference portrait.
+        self.protagonist = protagonist
+        self.protagonist_images = None
+        self._kontext_instructions = {}
 
         # Technical id of the CALIDAD DE IMAGEN mode (config/comfyui.json);
         # None takes the default one. Only the ComfyUI backend this builder
@@ -218,6 +230,12 @@ class ImageBuilder:
         if self._owns_backend:
             self._use_image_quality()
 
+        self._prepare_protagonist(
+            output_dir=output_dir,
+            width=width,
+            height=height,
+        )
+
         generated_images = []
 
         for index, scene in enumerate(
@@ -271,6 +289,21 @@ class ImageBuilder:
                     runtime_metadata
                 )
             }
+
+            kontext_instruction = self._register_kontext_scene(
+                scene=scene,
+                scene_number=scene_number,
+            )
+            if kontext_instruction is not None:
+                prompt_metadata["positive_prompt"] = kontext_instruction
+                prompt_metadata["protagonist"] = {
+                    "character": (
+                        self.protagonist.character.character_id
+                    ),
+                    "reference_image": str(
+                        self.protagonist_images.reference_image
+                    ),
+                }
 
             if scene_count:
                 prompt_metadata[
@@ -394,7 +427,7 @@ class ImageBuilder:
             generated_images.append(
                 self.manifest_writer.build_entry(
                     generation_result=generation_result,
-                    prompt=prompt,
+                    prompt=kontext_instruction or prompt,
                     prompt_metadata=prompt_metadata,
                     image_path=image_path
                 )
@@ -891,6 +924,53 @@ class ImageBuilder:
 
         return self.visual_synthesis_orchestrator
 
+    def _prepare_protagonist(
+        self,
+        output_dir,
+        width,
+        height,
+    ):
+        """Reference portrait of PROTAGONISTA: Sí, before the first scene."""
+        self._kontext_instructions = {}
+        if self.protagonist is None:
+            self.protagonist_images = None
+            return
+        self.protagonist_images = ProtagonistImages(
+            self.protagonist,
+            flux_backend=self.backend,
+        )
+        ProgressLogger.detail(
+            "Protagonista: "
+            f"{self.protagonist.character.display_name}"
+        )
+        reference = self.protagonist_images.prepare(
+            output_dir=output_dir,
+            width=width,
+            height=height,
+        )
+        ProgressLogger.detail(
+            f"Retrato de referencia: {reference.name}"
+        )
+
+    def _register_kontext_scene(
+        self,
+        scene,
+        scene_number,
+    ):
+        """Kontext instruction of a scene marked with the protagonist.
+
+        None (the scene goes to Flux) without PROTAGONISTA: Sí or without
+        the mark.
+        """
+        if (
+            self.protagonist_images is None
+            or not uses_protagonist(scene)
+        ):
+            return None
+        instruction = self.protagonist_images.instruction(scene)
+        self._kontext_instructions[scene_number] = instruction
+        return instruction
+
     def _use_image_quality(self):
         catalog = self.image_quality_loader()
         mode = catalog.mode(
@@ -1122,6 +1202,18 @@ class ImageBuilder:
         height,
         seed=None
     ):
+        instruction = self._kontext_instructions.get(
+            scene_number
+        )
+        if instruction is not None:
+            return self.protagonist_images.generate(
+                instruction=instruction,
+                scene_number=scene_number,
+                output_dir=output_dir,
+                width=width,
+                height=height,
+                seed=seed,
+            )
         return self.backend.generate(
             prompt=prompt,
             scene_number=scene_number,

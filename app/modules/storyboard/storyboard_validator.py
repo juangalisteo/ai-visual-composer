@@ -16,8 +16,10 @@ class StoryboardValidator:
     def validate(
         self,
         visual_scenes,
-        expected_scene_count
+        expected_scene_count,
+        protagonist=False
     ):
+        """Clean scenes; with ``protagonist``, each keeps ``uses_protagonist``."""
         if not isinstance(
             visual_scenes,
             list
@@ -73,6 +75,20 @@ class StoryboardValidator:
                 item=item,
                 scene_number=scene_number
             )
+
+            if protagonist:
+                uses_protagonist = item.get(
+                    "uses_protagonist"
+                )
+                if not isinstance(
+                    uses_protagonist,
+                    bool
+                ):
+                    raise ValueError(
+                        f"La escena {scene_number} no indica si sale "
+                        "el protagonista (uses_protagonist)."
+                    )
+                visual_truth["uses_protagonist"] = uses_protagonist
 
             validated_scenes.append({
                 "scene": scene_number,

@@ -10,6 +10,10 @@ from app.providers.ollama_settings import ollama_call_settings
 # Section of config/ai.json with the storyboard's model, think and options
 # (num_ctx: the storyboard prompt grows with the number of scenes).
 STORYBOARD_AI_TASK = "storyboard"
+# Field of each scene with PROTAGONISTA: Sí (J2): true when it shows the
+# protagonist. The schema forbids any other field, so it must be declared
+# here too, not only asked in the prompt.
+PROTAGONIST_FIELD = "uses_protagonist"
 
 
 @dataclass(frozen=True)
@@ -24,11 +28,11 @@ class StoryboardRequestPolicy:
     )
 
     @classmethod
-    def from_settings(cls, settings):
+    def from_settings(cls, settings, protagonist=False):
         """Structured output plus what ``config/ai.json`` declares."""
         return cls(
             OllamaRequestPolicy(
-                format=storyboard_response_schema(),
+                format=storyboard_response_schema(protagonist),
                 think=(
                     False
                     if settings.think is None
@@ -39,8 +43,11 @@ class StoryboardRequestPolicy:
         )
 
 
-def storyboard_response_schema():
-    """Return the existing PromptEngine storyboard response shape."""
+def storyboard_response_schema(protagonist=False):
+    """Return the existing PromptEngine storyboard response shape.
+
+    With ``protagonist`` each scene also requires ``uses_protagonist``.
+    """
     text_fields = (
         "visible_subject",
         "visible_action",
@@ -80,16 +87,22 @@ def storyboard_response_schema():
             for field_name in sequence_fields
         }
     )
+    required = [
+        "scene",
+        *text_fields,
+        *sequence_fields,
+    ]
+    if protagonist:
+        properties[PROTAGONIST_FIELD] = {
+            "type": "boolean",
+        }
+        required.append(PROTAGONIST_FIELD)
     return {
         "type": "array",
         "items": {
             "type": "object",
             "properties": properties,
-            "required": [
-                "scene",
-                *text_fields,
-                *sequence_fields,
-            ],
+            "required": required,
             "additionalProperties": False,
         },
     }
@@ -102,6 +115,7 @@ class StoryboardAIBuilder:
         ai_config,
         provider=None,
         request_policy=None,
+        protagonist=False,
     ):
         settings = ollama_call_settings(
             ai_config,
@@ -113,7 +127,10 @@ class StoryboardAIBuilder:
         )
         self.request_policy = (
             request_policy
-            or StoryboardRequestPolicy.from_settings(settings)
+            or StoryboardRequestPolicy.from_settings(
+                settings,
+                protagonist=protagonist,
+            )
         )
         if not isinstance(self.request_policy, StoryboardRequestPolicy):
             raise TypeError(

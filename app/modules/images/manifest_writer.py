@@ -10,7 +10,7 @@ class ImageManifestWriter:
         prompt_metadata,
         image_path
     ):
-        return {
+        entry = {
             "scene": generation_result.scene_number,
             "prompt": prompt,
             "positive_prompt": (
@@ -35,6 +35,10 @@ class ImageManifestWriter:
             "height": generation_result.height,
             "duration": generation_result.duration
         }
+        # PROTAGONISTA: Sí (J2): the character and portrait of a Kontext scene.
+        if "protagonist" in prompt_metadata:
+            entry["protagonist"] = prompt_metadata["protagonist"]
+        return entry
 
     def write(
         self,

@@ -1,0 +1,1 @@
+{escena}. The protagonist is the {sujeto} from the reference image, looking away from the camera, not smiling: calm, neutral expression with lips closed. New pose, new camera angle and new framing: do not copy the pose, the expression or the framing of the reference portrait. Keep only the identity of the {sujeto}: {identidad}. Photorealistic cinematic photo.

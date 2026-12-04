@@ -305,6 +305,26 @@ de generar la primera imagen. El archivo y la carpeta se cambian en
 `image_quality` de `config/comfyui.json`
 ([ARCHITECTURE.md, apartado 19](ARCHITECTURE.md#19-perfiles-y-configuración)).
 
+### Flux Kontext (PROTAGONISTA)
+
+«PROTAGONISTA: 2. Sí» genera las escenas del protagonista con **Flux Kontext
+dev**, en GGUF Q4_K_M, a partir de un retrato de referencia. Usa los mismos
+codificadores de texto y VAE que Flux, y sus nodos de Kontext vienen con
+ComfyUI. Hacen falta tres piezas más:
+
+| Pieza | De dónde | Dónde va |
+|---|---|---|
+| `flux1-kontext-dev-Q4_K_M.gguf` (6,93 GB; sha256 `ebd4e92c44c47f104ad64e4353692f37addf06eb99420c9b459334d871c8b750`) | [QuantStack/FLUX.1-Kontext-dev-GGUF](https://huggingface.co/QuantStack/FLUX.1-Kontext-dev-GGUF) | `ComfyUI/ComfyUI/models/unet/` |
+| Nodo [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF) (Apache-2.0; probado en el commit `6ea2651`) | `git clone` | `ComfyUI/ComfyUI/custom_nodes/ComfyUI-GGUF/` |
+| Paquete `gguf` (0.19.0) | `python_embeded\python.exe -m pip install --no-deps gguf==0.19.0` | el Python de ComfyUI |
+
+Después de instalar el nodo, reinicia ComfyUI. El modelo tiene la misma licencia
+que Flux dev (FLUX.1 [dev] Non-Commercial License). Sin el modelo, «PROTAGONISTA:
+1. No» funciona igual y «Sí» se para con un error CONFIG antes de empezar; sin el
+nodo, ComfyUI rechaza el workflow al generar la primera escena del protagonista.
+El modelo, sus pasos y su guía se cambian en `config/protagonist.json`
+([ARCHITECTURE.md, apartado 16](ARCHITECTURE.md#16-imágenes)).
+
 ### Control de calidad de imagen (NudeNet)
 
 El control de calidad de las imágenes generadas incluye siempre un filtro de

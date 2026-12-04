@@ -12,6 +12,7 @@ from app.modules.video_component import (
     VideoDesignVisualTruthAdapter,
 )
 from app.modules.video_component import clip_batch
+from app.modules.images.prompt_system import load_human_subject_cues
 from app.modules.visual_design import VisualDesignInterpreter
 from app.shared.operational_error import OperationalError
 from app.shared.profile_identity import (
@@ -586,6 +587,8 @@ class VideoDesignRuntimeTest(unittest.TestCase):
             profile = profile_resolver.load_operational(
                 profile_key
             )
+            # Read before moving to the empty folder (J2: scenes with people).
+            human_subject_cues = load_human_subject_cues()
 
             try:
                 os.chdir(
@@ -675,6 +678,9 @@ class VideoDesignRuntimeTest(unittest.TestCase):
                 ) as config_manager_mock, patch(
                     "app.modules.video_component.profile_parameters.ProfileResolver",
                     return_value=profile_resolver
+                ), patch(
+                    "app.modules.video_component.people_clips.load_human_subject_cues",
+                    return_value=human_subject_cues
                 ):
                     config_manager_mock.return_value.get_profile_config.return_value = (
                         profile

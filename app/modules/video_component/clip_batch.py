@@ -9,6 +9,10 @@ from pathlib import Path
 from app.domain.adapters import StoryboardSceneAdapter
 from app.managers.project_manager import ProjectManager
 from app.modules.video_component.builder import VideoComponentBuilder
+from app.modules.video_component.people_clips import (
+    PeopleClips,
+    load_people_clip_settings,
+)
 from app.modules.video_component.profile_parameters import (
     build_video_backend_overrides,
     load_video_component_parameters,
@@ -125,7 +129,8 @@ def generate_video_clips(
     images_manifest_path,
     project=None,
     video_builder=None,
-    profile_key=None
+    profile_key=None,
+    people_clips=None
 ):
     project = (
         project
@@ -135,6 +140,16 @@ def generate_video_clips(
     video_profile = load_video_component_parameters(
         profile_key
     )
+
+    # Scenes with people (J2): their size and plan B, if the profile has them.
+    if people_clips is None:
+        people_settings = load_people_clip_settings(
+            video_profile
+        )
+        if people_settings is not None:
+            people_clips = PeopleClips(
+                people_settings
+            )
 
     video_builder = (
         video_builder
@@ -221,20 +236,58 @@ def generate_video_clips(
         )
         scene_identity = scene_clip_identity(scene_number)
         clip_label = f"Clip {clip_index}/{clip_count}"
+        overrides = build_video_backend_overrides(
+            video_profile
+        )
+        shows_people = (
+            people_clips is not None
+            and people_clips.shows_people(
+                scene
+            )
+        )
+        if shows_people:
+            overrides = people_clips.apply_size(
+                overrides
+            )
 
         with ProgressHeartbeat(
             clip_label,
             progress_interval,
         ) as heartbeat:
-            result = video_builder.generate_clip(
-                source_path=source_image,
-                output_dir=output_dir,
-                output_name=f"{scene_identity}.mp4",
-                storyboard_scene=storyboard_scene,
-                **build_video_backend_overrides(
-                    video_profile
+            try:
+                result = video_builder.generate_clip(
+                    source_path=source_image,
+                    output_dir=output_dir,
+                    output_name=f"{scene_identity}.mp4",
+                    storyboard_scene=storyboard_scene,
+                    **overrides
                 )
-            )
+            except Exception as error:
+                if not (
+                    shows_people
+                    and people_clips.is_out_of_memory(
+                        error
+                    )
+                ):
+                    raise
+                ProgressLogger.warning(
+                    f"{clip_label}: WAN se quedó sin memoria a "
+                    f"{overrides['generation_width']}x"
+                    f"{overrides['generation_height']}; la escena "
+                    "va con la imagen y un zoom suave."
+                )
+                result = people_clips.still_zoom_clip(
+                    source_image=source_image,
+                    output_path=(
+                        output_dir
+                        / f"{scene_identity}.mp4"
+                    ),
+                    image_size=(
+                        entry["width"],
+                        entry["height"],
+                    ),
+                    overrides=overrides,
+                )
 
         ProgressLogger.info(
             f"{clip_label} listo · "
