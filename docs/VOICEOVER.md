@@ -311,6 +311,15 @@ con el Python de su entorno:
 4. El programa une los WAV con las pausas declaradas y publica `voz.mp3` como
    con Piper.
 
+El TRADUCTOR lee muchas frases cortas. En vez de lanzar un proceso por frase
+(cada uno arranca Python, importa torch y carga el modelo: unos 14 s antes de
+leer), le pasa todas las frases a **un solo proceso** (`synthesize_many`): el
+modelo se carga una vez y cada frase se trocea, se recorta y se une con sus
+pausas igual que si se leyera sola, en su propio WAV. Si la voz declara
+`seed`, cada frase empieza desde el azar de justo después de cargar, así que
+sale igual que leída sola. Si el proceso se para, el error dice en qué frase
+(«Chatterbox se paró en la frase 5 de 9: …») y el programa no cambia de voz.
+
 La terminal muestra cada trozo; la carga del modelo («Cargando Chatterbox (cuda)
 en su propio proceso…») queda solo en el registro de la ejecución
 (`output/<proyecto>/registro.txt`):

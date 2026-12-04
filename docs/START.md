@@ -424,9 +424,10 @@ con subtítulos en español si los pides, además del texto.
    formato tiene el suyo.
 7. **VOZ**: el mismo menú que en GUION, con las mismas voces y en el mismo
    orden. Si la voz elegida falla, el programa para con un aviso: nunca cambia
-   de voz por su cuenta. **Con Chatterbox el doblaje es lento:** carga el
-   modelo en cada frase (30–40 s por frase; unos 15 min de voz para un vídeo
-   de 2 min). Para traducir, Kokoro o Piper son mucho más rápidos.
+   de voz por su cuenta. Con Chatterbox, el modelo se carga **una vez** para
+   todas las frases (unos 20 s la primera, de 2 a 5 s las demás; en un vídeo
+   de 50 s con 9 frases, 47 s de voz en vez de 4 min). Si Chatterbox se para,
+   el aviso dice en qué frase.
 
 Luego trabaja solo, sin pausas para revisar:
 

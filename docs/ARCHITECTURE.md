@@ -537,7 +537,11 @@ AudioMixer                         mezcla la voz con la música → audio/audio_
   (`KokoroBackend`), que se ejecutan en un proceso aparte con el Python de su
   entorno y terminan al acabar, dejando la GPU libre (`external_tts_process.py`,
   capacidad común para voces con entorno propio;
-  [VOICEOVER.md](VOICEOVER.md#7-chatterbox-multilingual)).
+  [VOICEOVER.md](VOICEOVER.md#7-chatterbox-multilingual)). Un backend puede
+  ofrecer además `synthesize_many` (varios textos con una sola carga del
+  modelo; hoy, Chatterbox): `VoiceBuilder.build_many` lo usa si existe y, si
+  no, lee texto a texto. GUION, IMAGEN y VIDEO leen el guion entero de una vez;
+  el TRADUCTOR, sus frases con `build_many`.
   GUION, IMAGEN y VIDEO solo conocen `VoiceBuilder`. Si la voz falla, el
   programa para con un error que nombra la voz; nunca prueba otra.
 - **Tiempos por palabra.** Piper no devuelve tiempos por palabra. El contrato
@@ -1207,9 +1211,12 @@ resumen (print_translator_summary)
   no sale, error claro (el SRT en inglés ya está escrito). Ninguna frase se
   pierde, se junta o se corre en silencio. Sin tiempo límite.
 - **Doblaje** (`dubbing.py`, T2). Cada frase en español se lee con la voz
-  elegida (`VoiceBuilder.build(..., announce=False)`: los mismos backends que
-  GUION, con su recorte de bordes; si la voz falla, error claro y nunca cambia
-  de voz) y se pasa a WAV mono de `sample_rate_hz`. Empieza donde empezaba su
+  elegida (`VoiceBuilder.build_many`: los mismos backends que GUION, con su
+  recorte de bordes; si la voz falla, error claro y nunca cambia de voz) y se
+  pasa a WAV mono de `sample_rate_hz`. Chatterbox lee todas las frases en un
+  solo proceso, cargando el modelo una vez (`synthesize_many`, CHR); si se
+  para, el error dice en qué frase. Las voces sin esa capacidad (Piper,
+  Kokoro) leen frase a frase, como antes. Empieza donde empezaba su
   frase en inglés o, si la anterior no ha acabado, justo detrás. Su hueco dura
   hasta que empieza la siguiente frase en inglés (o acaba el vídeo); si no
   cabe, se acelera sin cambiar el tono (`atempo` de FFmpeg) hasta `max_speed`

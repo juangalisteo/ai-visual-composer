@@ -77,6 +77,16 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Cambiado
 
+- **TRADUCTOR con Chatterbox, unas 5 veces más rápido en la voz.** Antes
+  lanzaba un proceso por frase y en cada uno arrancaba Python, importaba torch
+  y cargaba el modelo (unos 14 s de cada 18). Ahora lee todas las frases en un
+  solo proceso, con una carga (`synthesize_many` del backend y
+  `VoiceBuilder.build_many`). Vídeo JIM de 50 s, 9 frases: voz 3 min 56 s →
+  47 s; total 6 min → 2 min 14 s. Salen los mismos archivos, con los mismos
+  nombres, la misma frecuencia y las mismas pausas; cada frase se trocea,
+  recorta y une igual que antes. Si Chatterbox se para, el error dice en qué
+  frase; nunca cambia de voz. Piper y Kokoro siguen leyendo frase a frase.
+  GUION, IMAGEN y VIDEO ya cargaban Chatterbox una vez por guion: no cambian.
 - **«Modo Conciencia | Palabra única» vertical** sube 13 px (`margin_v`
   55 → 57) en GUION, IMAGEN, VIDEO y STUDIO: pisaba hasta 9 px la franja de
   abajo que tapan TikTok e Instagram.
