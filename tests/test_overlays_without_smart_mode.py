@@ -61,7 +61,10 @@ def test_the_smart_resolver_module_is_gone():
     ) is None
 
 
-@pytest.mark.parametrize("name", ["Light Leaks", "Electricity"])
+@pytest.mark.parametrize(
+    "name",
+    ["01_LIGHT_LEAKS", "02_FLASH", "03_FIRE", "04_ELECTRICITY", "05_SMOKE"],
+)
 def test_no_overlay_folder_name_is_written_in_the_code(name):
     found = [
         path.relative_to(APP_ROOT).as_posix()

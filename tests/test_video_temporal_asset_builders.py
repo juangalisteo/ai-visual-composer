@@ -287,7 +287,7 @@ class TemporalAssetBuilderTest(
             builder_config()
         )
         builder.selector.category_distribution_policy.previous_category = (
-            "Electricity"
+            "test_family_a"
         )
 
         builder.reset()

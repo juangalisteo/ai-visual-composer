@@ -850,7 +850,7 @@ class VideoBuildFactoriesTest(
             overlays=overlay_config(
                 enabled=True,
                 folders=(
-                    "Electricity",
+                    "test_family_a",
                 )
             )
         )
@@ -869,7 +869,7 @@ class VideoBuildFactoriesTest(
         )
         self.assertEqual(
             (
-                "Electricity",
+                "test_family_a",
             ),
             result.overlays.folders
         )
