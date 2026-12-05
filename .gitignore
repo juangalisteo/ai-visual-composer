@@ -34,7 +34,7 @@ Thumbs.db
 desktop.ini
 
 # ============================================================
-# Environment and local secrets (only .env.example is versioned)
+# Environment and local secrets
 # ============================================================
 .env
 .env.*
