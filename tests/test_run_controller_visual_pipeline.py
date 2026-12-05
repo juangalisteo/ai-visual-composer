@@ -15,6 +15,10 @@ from app.shared.profile_identity import (
 )
 from app.shared.subtitle_profile_identity import SubtitleProfileKey
 from tests.test_menu_helpers import MenuAnswers
+from app.modules.images.protagonist import ProtagonistMenuOption
+
+
+NO_PROTAGONIST = ProtagonistMenuOption(kind="none", label="No")
 
 
 class RunControllerVisualPipelineTest(unittest.TestCase):
@@ -565,7 +569,7 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
         ) as quality_mock, patch.object(
             controller,
             "select_protagonist",
-            return_value=None
+            return_value=NO_PROTAGONIST
         ), patch.object(
             controller,
             "select_overlays_mode",
@@ -656,7 +660,7 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
         ) as quality_mock, patch.object(
             controller,
             "select_protagonist",
-            return_value=None
+            return_value=NO_PROTAGONIST
         ), patch.object(
             controller,
             "select_overlays_mode",
@@ -746,7 +750,7 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
         ) as quality_mock, patch.object(
             controller,
             "select_protagonist",
-            return_value=None
+            return_value=NO_PROTAGONIST
         ), patch.object(
             controller,
             "select_overlays_mode",
@@ -841,7 +845,7 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
         ) as quality_mock, patch.object(
             controller,
             "select_protagonist",
-            return_value=None
+            return_value=NO_PROTAGONIST
         ), patch.object(
             controller,
             "select_overlays_mode",
@@ -932,7 +936,7 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
         ) as quality_mock, patch.object(
             controller,
             "select_protagonist",
-            return_value=None
+            return_value=NO_PROTAGONIST
         ), patch.object(
             controller,
             "select_overlays_mode"
@@ -1021,7 +1025,7 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
         ) as quality_mock, patch.object(
             controller,
             "select_protagonist",
-            return_value=None
+            return_value=NO_PROTAGONIST
         ), patch.object(
             controller,
             "select_overlays_mode"
@@ -1100,7 +1104,7 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
         ) as quality_mock, patch.object(
             controller,
             "select_protagonist",
-            return_value=None
+            return_value=NO_PROTAGONIST
         ), patch.object(
             controller,
             "select_overlays_mode"
@@ -1244,7 +1248,7 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
                 ) as quality_mock, patch.object(
                     controller,
                     "select_protagonist",
-                    return_value=None
+                    return_value=NO_PROTAGONIST
                 ), patch.object(
                     controller,
                     "select_overlays_mode",
@@ -1322,7 +1326,7 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
         ) as quality_mock, patch.object(
             controller,
             "select_protagonist",
-            return_value=None
+            return_value=NO_PROTAGONIST
         ), patch.object(
             controller,
             "select_overlays_mode",
@@ -1438,7 +1442,7 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
                 ) as quality_mock, patch.object(
                     controller,
                     "select_protagonist",
-                    return_value=None
+                    return_value=NO_PROTAGONIST
                 ), patch.object(
                     controller,
                     "select_overlays_mode"

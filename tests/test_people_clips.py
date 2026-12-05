@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 from PIL import Image
 import pytest
 
+from app.modules.images.run_seeds import RunSeeds
 from app.modules.video_component import clip_batch
 from app.modules.video_component.people_clips import (
     OUT_OF_MEMORY_CATEGORY,
@@ -197,11 +198,13 @@ class _Builder:
     def __init__(self, error_for=()):
         self.error_for = error_for
         self.sizes = {}
+        self.seeds = {}
 
     def generate_clip(self, source_path=None, output_dir=None, output_name="clip.mp4",
                       storyboard_scene=None, **overrides):
         number = storyboard_scene.scene_number
         self.sizes[number] = (overrides["generation_width"], overrides["generation_height"])
+        self.seeds[number] = overrides["seed"]
         if number in self.error_for:
             raise self.error_for[number]
         output_clip = Path(output_dir) / output_name
@@ -214,7 +217,7 @@ class _Project:
         self.base_path = base_path
 
 
-def _run_batch(tmp_path, builder, people_clips, profile):
+def _run_batch(tmp_path, builder, people_clips, profile, seeds=None):
     scenes, images = [], []
     subjects = {1: "a woman by the window", 2: "a foggy city", 3: "a lake"}
     for number, subject in subjects.items():
@@ -246,8 +249,32 @@ def _run_batch(tmp_path, builder, people_clips, profile):
             video_builder=builder,
             profile_key="unused",
             people_clips=people_clips,
+            seeds=seeds,
         )
     return entries
+
+
+def test_with_a_drawn_run_seed_the_clip_of_scene_n_takes_seed_plus_n(tmp_path):
+    builder = _Builder()
+
+    _run_batch(
+        tmp_path,
+        builder,
+        None,
+        _profile(),
+        seeds=RunSeeds(mode="random", image_base=100, retry_base=100),
+    )
+
+    assert builder.seeds == {1: 101, 2: 102, 3: 103}
+
+
+@pytest.mark.parametrize("seeds", [None, RunSeeds(mode="fixed", image_base=100)])
+def test_without_a_drawn_seed_wan_keeps_the_seed_of_its_profile(tmp_path, seeds):
+    builder = _Builder()
+
+    _run_batch(tmp_path, builder, None, _profile(), seeds=seeds)
+
+    assert builder.seeds == {1: 3, 2: 3, 3: 3}
 
 
 def test_scenes_with_people_use_the_people_size_and_the_rest_the_usual_one(tmp_path):

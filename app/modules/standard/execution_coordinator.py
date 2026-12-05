@@ -15,7 +15,12 @@ from app.modules.audio.tts_contracts import TtsVoiceConfigurationError
 from app.modules.audio.voice_builder import VoiceBuilder
 from app.modules.images.image_builder import ImageBuilder
 from app.modules.images.image_quality import add_image_quality_detail
+from app.modules.images.new_protagonist import (
+    NewProtagonistWriter,
+    save_card,
+)
 from app.modules.images.protagonist import load_protagonist
+from app.modules.images.run_seeds import resolve_run_seeds
 from app.modules.script import (
     ScriptAdjustment,
     ScriptOperation,
@@ -43,6 +48,7 @@ from app.shared.profile_identity import (
     OperationalProfileKey,
     ProfileComponent,
 )
+from app.shared.progress_logger import ProgressLogger
 from app.shared.subtitle_profile_identity import require_subtitle_profile_key
 
 
@@ -98,13 +104,19 @@ class StandardExecutionCoordinator:
         stages = _stages_for(
             pipeline_mode
         )
-        # PROTAGONISTA: Sí, checked before anything is generated. With «No»
-        # the builders are created with the arguments of always.
+        # PROTAGONISTA, checked before anything is generated. With «No»
+        # the builders are created with the arguments of always. «Sí, nueva
+        # en cada vídeo» (PRV) checks Kontext now and invents the character
+        # once the script is ready.
         protagonist = (
             None
             if route.protagonist is None
             else load_protagonist().choose(route.protagonist)
         )
+        new_protagonist_catalog = None
+        if route.new_protagonist:
+            new_protagonist_catalog = load_protagonist()
+            new_protagonist_catalog.require_kontext()
         protagonist_options = (
             {}
             if protagonist is None
@@ -186,6 +198,27 @@ class StandardExecutionCoordinator:
 
         stage_times = {}
 
+        # PRV: the seeds of the images, the portrait and the WAN clips, drawn
+        # once for the whole run (or the fixed ones of the profile).
+        run_seeds = None
+        if route.new_protagonist or (
+            "images" in stages
+            and builders.get(
+                "images",
+                False
+            )
+        ):
+            run_seeds = resolve_run_seeds(
+                profile
+            )
+            ProgressLogger.info(
+                f"Semilla del vídeo: {run_seeds.describe()}"
+            )
+            summary.add_detail(
+                "Semilla",
+                run_seeds.describe(),
+            )
+
         voice_pacing = (
             _generated_script_pacing(config_manager)
             if script_source == "generated" and builders["script"]
@@ -210,6 +243,22 @@ class StandardExecutionCoordinator:
             script_elapsed
         )
         script_text = prepared_script.text
+
+        if new_protagonist_catalog is not None:
+            protagonist, protagonist_elapsed = (
+                self._pipeline_telemetry.measure_stage(
+                    _invent_protagonist,
+                    catalog=new_protagonist_catalog,
+                    ai_config=ai_config,
+                    script_text=script_text,
+                    seed=run_seeds.image_base,
+                    images_dir=project.images_dir(),
+                )
+            )
+            protagonist_options = {"protagonist": protagonist}
+            stage_times["Protagonista"] = (
+                protagonist_elapsed
+            )
 
         final_result = (
             output_script_path
@@ -370,6 +419,7 @@ class StandardExecutionCoordinator:
                 profile=profile,
                 project=project,
                 image_quality=route.image_quality,
+                seeds=run_seeds,
                 **protagonist_options,
             )
             images_manifest_path, images_elapsed = (
@@ -381,7 +431,12 @@ class StandardExecutionCoordinator:
             if protagonist is not None:
                 summary.add_detail(
                     "Protagonista",
-                    protagonist.character.display_name,
+                    protagonist.character.display_name
+                    + (
+                        " (nueva en este vídeo)"
+                        if new_protagonist_catalog is not None
+                        else ""
+                    ),
                 )
 
             stage_times["Imágenes"] = (
@@ -429,7 +484,8 @@ class StandardExecutionCoordinator:
                             or project.images_manifest_path()
                         ),
                         project=project,
-                        profile_key=profile_key
+                        profile_key=profile_key,
+                        seeds=run_seeds,
                     )
                 )
 
@@ -546,6 +602,42 @@ class StandardExecutionCoordinator:
             voice_pauses=voice_pauses,
             adjustment_allowed=adjustment_allowed,
         )
+
+
+def _invent_protagonist(*, catalog, ai_config, script_text, seed, images_dir):
+    """«Sí, nueva en cada vídeo»: the character Ollama invents, saved."""
+    start = time.perf_counter()
+    ProgressLogger.start(
+        "INVENTANDO LA PROTAGONISTA"
+    )
+    character = NewProtagonistWriter(
+        ai_config,
+        catalog,
+    ).write(
+        script_text,
+        seed=seed,
+    )
+    choice = catalog.choose_new(
+        character
+    )
+    card_path = save_card(
+        character,
+        images_dir,
+    )
+    ProgressLogger.info(
+        f"Protagonista nueva: {character.display_name}"
+    )
+    ProgressLogger.detail(
+        f"Ficha: {character.description}"
+    )
+    ProgressLogger.detail(
+        f"Ficha guardada: {card_path}"
+    )
+    ProgressLogger.finish(
+        "Finalizado",
+        time.perf_counter() - start,
+    )
+    return choice
 
 
 def _length_already_corrected(prepared_script):

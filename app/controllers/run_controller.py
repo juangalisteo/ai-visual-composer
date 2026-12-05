@@ -260,6 +260,7 @@ class RunController:
         intro_outro_selection = None
         image_quality = None
         protagonist = None
+        new_protagonist = False
 
         if pipeline_mode not in {
             "design_image",
@@ -277,7 +278,9 @@ class RunController:
 
         # Only a storyboard with its images can keep the same person.
         if produces_final_video:
-            protagonist = self.select_protagonist()
+            protagonist_option = self.select_protagonist()
+            protagonist = protagonist_option.character_id
+            new_protagonist = protagonist_option.new_per_video
 
         if produces_final_video:
             overlays_mode = self.select_overlays_mode()
@@ -307,6 +310,7 @@ class RunController:
                 intro_outro_plan=intro_outro_selection,
                 image_quality=image_quality,
                 protagonist=protagonist,
+                new_protagonist=new_protagonist,
             )
         return ApplicationExecutionRequest(
             project_name=project_name,

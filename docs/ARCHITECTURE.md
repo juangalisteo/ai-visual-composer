@@ -786,9 +786,20 @@ images/scene_*.png + images/images_manifest.json
   personas o de escenas sin personas (con sus palabras clave, en inglés y
   español), la dirección por tipo de escena (arquitectura, objeto simbólico,
   anatomía, energía, geometría) y la de no poner texto.
-- **Semilla.** La escena N se genera la primera vez con `images.seed` del
-  perfil + N: cada escena tiene la suya y el mismo perfil las repite. Los
-  reintentos del control de calidad usan sus propias semillas.
+- **Semilla (PRV).** `images.seed_mode` del perfil decide. Con `"random"`
+  (el de los perfiles del proyecto) cada vídeo de GUION, IMAGEN y VIDEO saca
+  **una** semilla al empezar (`app/modules/images/run_seeds.py`) y de ella
+  salen las demás: la escena N (Flux o Kontext) usa semilla + N, el retrato del
+  protagonista la semilla (escena 0), los reintentos del control de calidad
+  parten de ella y el clip de Wan de la escena N usa semilla + N. Así dos
+  vídeos del mismo guion son distintos, y la misma semilla repite un vídeo.
+  Con `"fixed"`, como antes: la escena N usa `images.seed` + N, el retrato el
+  `reference_seed` de su personaje, los reintentos sus propias semillas y Wan
+  lo que diga su documento (`seed_mode`). Otro valor es un error CONFIG. La
+  semilla sale en la terminal y en el registro («Semilla del vídeo»), en el
+  resumen («Semilla») y en el manifiesto de imágenes (`seed` de cada escena,
+  la de la imagen aceptada); el de clips ya guardaba la suya. DISEÑO no la usa:
+  sus imágenes siguen con `images.seed` + N.
 - **Calidad de imagen.** Toda ruta que genera imágenes (GUION, IMAGEN y VIDEO
   en «Proyecto completo», con o sin subtítulos, y DISEÑO) pregunta CALIDAD DE
   IMAGEN. Los modos están en `image_quality` de `config/comfyui.json`
@@ -832,6 +843,27 @@ images/scene_*.png + images/images_manifest.json
   instrucción enviada y `protagonist` (personaje y retrato), y el resumen,
   «Protagonista». Las demás escenas van con Flux como siempre. En el portátil
   de 8 GB, ~170 s por escena de Kontext frente a ~90 s de Flux.
+- **Protagonista nueva en cada vídeo (PRV).** El menú PROTAGONISTA sale de
+  `menu` de `config/protagonist.json`, en su orden: «No», «Sí, nueva en cada
+  vídeo» y una opción por personaje (su `display_name`). Con «Sí, nueva en
+  cada vídeo» la petición lleva `new_protagonist` y el coordinador comprueba
+  Kontext antes de nada; con el guion listo, `NewProtagonistWriter`
+  (`app/modules/images/new_protagonist.py`) le pide a Ollama
+  (`protagonist` de `config/ai.json`, sin tiempo límite) una ficha con
+  `display_name` (español) y `subject`, `description` e `identity` (inglés),
+  con el prompt `prompts/image/protagonist_new.txt`: el guion, un punto de
+  partida del reparto (una persona y una edad de `new_per_video.casting`, que
+  elige la semilla del vídeo; sin él, Ollama tiende a dar siempre el mismo tipo
+  de persona) y las descripciones de los personajes fijos, a los que no se
+  debe parecer. El esquema de la respuesta declara y exige los cuatro campos.
+  Ollama recibe la semilla del vídeo (+1 en cada intento), así que la misma
+  semilla pide la misma persona. Si tras `new_per_video.max_attempts` intentos no hay una
+  ficha válida (JSON, los cuatro textos, una `description` distinta de las
+  fijas), la ejecución se para con un error VALIDATION: **nunca** pasa a un
+  personaje fijo ni a «No». La ficha se guarda en `images/protagonista.json`
+  (con la forma de las de `config/protagonist.json`: copiarla allí conserva a
+  esa persona) y sale en la terminal y en el registro; luego todo sigue como
+  con un personaje fijo (retrato con la semilla del vídeo, Kontext).
 - Ollama no interviene en estas etapas: la imagen parte solo de la Visual
   Truth del storyboard.
 - **Control de calidad.** Cada imagen pasa por `ImageQualityFlowCoordinator`
@@ -866,7 +898,9 @@ video_clips/scene_NNN.mkv + video_clips/video_clips_manifest.json
 - **Parámetros.** Salen del documento Wan del formato
   (`config/profiles/video/<formato>/wan_i2v_<formato>.json`,
   `"kind": "video_component"`): tamaño de generación, número de fotogramas, FPS,
-  semilla, muestreo y `progress_interval_seconds`. Si en un formato hay más de
+  semilla, muestreo y `progress_interval_seconds`. Con `images.seed_mode`
+  `"random"` del perfil, el clip de la escena N usa la semilla del vídeo + N
+  ([apartado 16](#16-imágenes)); si no, la de este documento. Si en un formato hay más de
   uno o ninguno, la ejecución se para con un error.
 - **Movimiento.** `MotionIntentBuilder` elige uno de tres niveles (`subtle`,
   `normal`, `intense`) con las palabras clave de `prompts/video/motion.json`:
@@ -991,7 +1025,7 @@ Todo lo que cambia entre ejecuciones está en `config/` y `prompts/`:
 |---|---|
 | `config/formats.json` | Los formatos ([apartado 4](#4-formatos)) |
 | `config/fonts.json` | Las fuentes de los subtítulos: por cada una, su archivo en `assets/fonts/`, sus alias y, si la tiene, su reserva (otra fuente del catálogo, un solo nivel) |
-| `config/ai.json` | Ollama: modelo, cuánto tiempo queda cargado y, por tarea (guion y storyboard), modelo, razonamiento y opciones (ver abajo) |
+| `config/ai.json` | Ollama: modelo, cuánto tiempo queda cargado y, por tarea (guion, storyboard y la protagonista nueva, `protagonist`), modelo, razonamiento y opciones (ver abajo) |
 | `config/whisper.json` | Whisper: modelo, dispositivo, idioma, tolerancia del redondeo de los tiempos por palabra y carpetas de las cachés de Triton y de CUDA (ver abajo) |
 | `config/voice.json` | Común a todas las voces: `workspace_dir`, la carpeta donde `VoiceBuilder` crea la carpeta de trabajo de cada síntesis (`tmp/voice`, dentro del proyecto e ignorada por Git; nunca el `%TEMP%` del sistema). Obligatoria: si falta o sale de la carpeta del proyecto, error CONFIG que nombra el archivo ([VOICEOVER.md §2](VOICEOVER.md#2-documento-de-voz)) |
 | `config/video.json` | Mezcla de los overlays y efectos visuales: `layer_blend.pixel_format` (`gbrp`) y `layer_blend.scale_flags` ([apartado 18](#18-composición-del-vídeo-final)). Obligatoria: si falta, error CONFIG que nombra el archivo |
@@ -999,7 +1033,7 @@ Todo lo que cambia entre ejecuciones está en `config/` y `prompts/`:
 | `config/studio.json` | STUDIO, común a los dos formatos: `video_audio_srt.audio_tail_margin_seconds` (0,1 s), diferencia por debajo de la cual el audio de VIDEO + AUDIO \| SRT cuenta como igual al vídeo, y `word_times.file_suffix` (`_palabras.json`), final del nombre del archivo con el tiempo de cada palabra que se guarda junto a cada SRT de Whisper ([apartado 8](#8-studio)). Obligatorias: si falta una, error CONFIG que nombra el archivo |
 | `config/subtitle_safe_areas.json` | Zonas seguras de cada formato (`vertical.keep_out`: lista de zonas `{left, top, right, bottom}`, fracciones del vídeo) para los perfiles con `shrink_to_fit` sin `keep_out` ([SUBTITLES.md §5](SUBTITLES.md#5-render_style-cómo-se-ve)). Si falta o no vale, error CONFIG que nombra el archivo |
 | `config/comfyui.json` | ComfyUI: sus carpetas `input/` y `output/`, si se borra lo que deja el programa una vez copiado al proyecto y los modos de CALIDAD DE IMAGEN (ver abajo) |
-| `config/protagonist.json` | PROTAGONISTA ([apartado 16](#16-imágenes)): `kontext` (`workflow`, `model`, `model_directory`, `steps`, `guidance`) y `characters`, cada uno con `id` técnico, `display_name` (solo menú), `subject`, `description` (storyboard y retrato), `identity` (lo que Kontext conserva), `reference_image` (null: lo genera el programa) y `reference_seed`. Se lee solo con «Sí». Todas las claves son obligatorias: si falta una o no vale, error CONFIG que nombra el archivo y la clave |
+| `config/protagonist.json` | PROTAGONISTA ([apartado 16](#16-imágenes)): `kontext` (`workflow`, `model`, `model_directory`, `steps`, `guidance`) , `menu` (las opciones del menú en su orden: `none` y `new_per_video` con su `label`, y `characters`, que pone ahí una opción por personaje), `new_per_video` (`id` técnico de la protagonista nueva, `max_attempts` de Ollama y `casting`: listas `people` y `ages`, de las que la semilla del vídeo elige el punto de partida) y `characters`, cada uno con `id` técnico, `display_name` (solo menú), `subject`, `description` (storyboard y retrato), `identity` (lo que Kontext conserva), `reference_image` (null: lo genera el programa) y `reference_seed`. Se lee al mostrar el menú PROTAGONISTA. Todas las claves son obligatorias: si falta una o no vale, error CONFIG que nombra el archivo y la clave |
 | `config/voice_configs/*.json` | Una voz por documento ([apartado 13](#13-voz-y-música)) |
 | `config/comfyui_flux_workflow_api.json`, `config/comfyui_flux_kontext_workflow_api.json`, `config/comfyui_wan22_ti2v_i2v_workflow_api.json` | Workflows de ComfyUI para imágenes (Flux), escenas del protagonista (Flux Kontext) y clips (Wan) |
 | `config/profiles/<componente>/<formato>/*.json` | Perfil operacional; en VIDEO, también el documento Wan |
@@ -1015,7 +1049,7 @@ el código:
 | `tones/`, `tasks/`, `formats/`, `rules/` | Tono, tarea de cada etapa, formato y reglas de idioma y restricciones |
 | `templates/` | Cómo se monta cada petición a Ollama: guion (`script.txt`), reintento y ajuste de extensión (`script_retry*.txt`, `script_length*.txt`), storyboard (`storyboard.txt`, `storyboard_scene.txt`), su ejemplo de respuesta (`storyboard_example.json`) y el bloque del protagonista (`storyboard_protagonist.txt`) |
 | `criteria/storyboard/` | Criterios de diseño del storyboard |
-| `image/` | Plantilla de la escena (`scene.txt`), objetos con letras y su sustituto (`text_free_objects.json`), identidad visual (`identity/`), reglas (`rules.json`) y, del protagonista, su retrato (`protagonist_reference.txt`) y la instrucción de Kontext (`protagonist_kontext.txt`) |
+| `image/` | Plantilla de la escena (`scene.txt`), objetos con letras y su sustituto (`text_free_objects.json`), identidad visual (`identity/`), reglas (`rules.json`) y, del protagonista, su retrato (`protagonist_reference.txt`), la instrucción de Kontext (`protagonist_kontext.txt`) y la petición de la protagonista nueva a Ollama (`protagonist_new.txt`) |
 | `video/` | Prompt y negativo de Wan (`wan.txt`, `wan_negative.txt`) y movimiento de cada clip: textos de cada nivel, palabras clave que lo eligen y restricciones (`motion.json`, `motion_storyboard_field.txt`; [apartado 17](#17-clips-de-vídeo-i2v)) |
 
 - **Marcadores.** Una plantilla marca con `{nombre}` cada dato que rellena el
@@ -1038,7 +1072,8 @@ declara:
 |---|---|
 | `component`, `format`, `profile_id` | Identidad: tienen que coincidir con la carpeta |
 | `tone` | Archivo de `prompts/tones/` |
-| `images.seed` | Semilla de las imágenes: la escena N usa `seed` + N ([apartado 16](#16-imágenes)) |
+| `images.seed_mode` | `"random"`: una semilla nueva en cada vídeo de GUION, IMAGEN y VIDEO; `"fixed"`: la de `images.seed` ([apartado 16](#16-imágenes)) |
+| `images.seed` | Semilla fija de las imágenes: la escena N usa `seed` + N (con `seed_mode` `"fixed"` y siempre en DISEÑO; [apartado 16](#16-imágenes)) |
 | `duration` | Duración pedida al guion generado, en segundos (IMAGEN y VIDEO: 50 en los perfiles del proyecto; GUION no la lleva) |
 | `builders` | Qué etapas puede ejecutar el componente |
 | `video_style` | Tamaño, FPS y las etapas del vídeo final ([apartado 18](#18-composición-del-vídeo-final)) |

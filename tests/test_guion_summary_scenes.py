@@ -16,6 +16,7 @@ FACTORY = "app.modules.video.video_build_context_factory"
 def test_stage_order_is_the_order_of_execution_with_spanish_names():
     assert PipelineTelemetry.STAGE_ORDER == (
         "Guion",
+        "Protagonista",
         "Voz",
         "Audio",
         "Subtítulos",

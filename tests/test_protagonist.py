@@ -12,8 +12,10 @@ from app.core.execution_request import StandardExecutionRequest
 from app.core.prompt_engine import PromptEngine
 from app.modules.images.backends.comfyui_backend import ComfyUIBackend
 from app.modules.images.image_builder import ImageBuilder
+from app.modules.images.run_seeds import RunSeeds
 from app.modules.images.protagonist import (
     PROTAGONIST_REFERENCE_NAME,
+    ProtagonistMenuOption,
     KontextBackend,
     KontextSettings,
     ProtagonistCharacter,
@@ -52,6 +54,16 @@ def _document(tmp_path):
             "model_directory": str(models),
             "steps": 12,
             "guidance": 3.5,
+        },
+        "menu": [
+            {"option": "none", "label": "No de prueba"},
+            {"option": "new_per_video", "label": "Nueva de prueba"},
+            {"option": "characters"},
+        ],
+        "new_per_video": {
+            "id": "dummy_new_character",
+            "max_attempts": 2,
+            "casting": {"people": ["persona a", "persona b"], "ages": ["edad 1", "edad 2", "edad 3"]},
         },
         "characters": [
             {
@@ -144,6 +156,25 @@ def test_missing_file_and_bad_json_are_config_errors(tmp_path):
         (lambda d: d["characters"][0].pop("identity"), "no declara «characters[0].identity»"),
         (lambda d: d["characters"].append(deepcopy(d["characters"][0])), "el mismo «id»"),
         (lambda d: d["characters"].__setitem__(0, "dummy"), "«characters[0]» debe ser un objeto"),
+        (lambda d: d.pop("menu"), "no declara «menu»"),
+        (lambda d: d.__setitem__("menu", []), "«menu» debe ser una lista"),
+        (lambda d: d["menu"].__setitem__(0, "dummy"), "«menu[0]» debe ser un objeto"),
+        (lambda d: d["menu"][0].__setitem__("option", "dummy"), "«menu[0].option» debe ser"),
+        (lambda d: d["menu"].append({"option": "characters"}), "«characters» está repetida"),
+        (lambda d: d["menu"].pop(1), "le falta la opción «new_per_video»"),
+        (lambda d: d["menu"][0].pop("label"), "no declara «menu[0].label»"),
+        (lambda d: d["menu"][2].__setitem__("label", "X"), "«menu[2]» no lleva «label»"),
+        (lambda d: d.pop("new_per_video"), "no declara «new_per_video»"),
+        (lambda d: d["new_per_video"].__setitem__("max_attempts", 0), "«new_per_video.max_attempts» debe ser"),
+        (lambda d: d["new_per_video"].__setitem__("max_attempts", True), "«new_per_video.max_attempts» debe ser"),
+        (lambda d: d["new_per_video"].pop("id"), "no declara «new_per_video.id»"),
+        (lambda d: d["new_per_video"].__setitem__("id", "dummy_character"), "«new_per_video.id» no puede ser"),
+        (lambda d: d["new_per_video"].pop("casting"), "no declara «new_per_video.casting»"),
+        (lambda d: d["new_per_video"].__setitem__("casting", []), "«new_per_video.casting» debe ser un objeto"),
+        (lambda d: d["new_per_video"]["casting"].pop("ages"), "no declara «new_per_video.casting.ages»"),
+        (lambda d: d["new_per_video"]["casting"].__setitem__("people", []), "«new_per_video.casting.people» debe ser una lista"),
+        (lambda d: d["new_per_video"]["casting"].__setitem__("ages", ["x", " "]), "«new_per_video.casting.ages» debe ser una lista"),
+        (lambda d: d["new_per_video"]["casting"].__setitem__("people", "x"), "«new_per_video.casting.people» debe ser una lista"),
     ],
 )
 def test_each_wrong_value_is_a_spanish_config_error(tmp_path, change, message):
@@ -292,6 +323,22 @@ def test_the_portrait_is_generated_once_with_flux_and_the_character_seed(tmp_pat
     kontext.use_reference.assert_called_once_with(reference)
 
 
+def test_the_seed_of_the_run_replaces_the_reference_seed_of_the_portrait(tmp_path):
+    flux = Mock(comfyui_url="http://dummy")
+    flux.generate.side_effect = lambda **kwargs: _write_png(Path(kwargs["output_dir"]))
+    images = ProtagonistImages(_choice(tmp_path), flux_backend=flux, kontext_backend=Mock())
+
+    images.prepare(output_dir=tmp_path, width=8, height=16, seed=500)
+
+    assert flux.generate.call_args.kwargs["seed"] == 500
+
+
+def _write_png(folder):
+    path = folder / "scene_000.png"
+    path.write_bytes(b"flux portrait")
+    return path
+
+
 def test_a_declared_portrait_is_used_without_flux(tmp_path):
     portrait = tmp_path / "dummy_portrait.png"
     portrait.write_bytes(b"declared")
@@ -404,51 +451,118 @@ def test_the_storyboard_prompt_adds_the_block_only_with_protagonist():
 # --- menu and request --------------------------------------------------------
 
 
-def _options(characters):
+def _options(tmp_path, characters=None):
+    document = _document(tmp_path)
+    if characters is not None:
+        document["characters"] = [
+            {**document["characters"][0], "id": character_id, "display_name": label}
+            for character_id, label in characters
+        ]
     lines = []
-    terminal = Mock()
-    loader = Mock(return_value=Mock(characters=characters))
-    options = CommonOptions(terminal, on_cancel=Mock(), protagonist_loader=loader)
-    return options, lines, loader
+    loader = Mock(return_value=load_protagonist(_write(tmp_path, document)))
+    options = CommonOptions(Mock(), on_cancel=Mock(), protagonist_loader=loader)
+    return options, lines
 
 
-def _character(character_id, display_name):
-    return Mock(character_id=character_id, display_name=display_name)
-
-
-def test_menu_no_returns_none_without_reading_the_config():
-    options, lines, loader = _options([_character("dummy_a", "A")])
+def test_the_menu_lists_its_options_in_the_config_order_and_texts(tmp_path):
+    options, lines = _options(tmp_path, [("dummy_a", "A"), ("dummy_b", "B")])
 
     result = options.select_protagonist(writer=lines.append, selector=lambda items: items[0])
 
-    assert result is None
-    loader.assert_not_called()
+    assert result == ProtagonistMenuOption(kind="none", label="No de prueba")
+    assert result.character_id is None and not result.new_per_video
     assert lines == [
         "\nPROTAGONISTA\n",
-        "1. No (cada escena con sus propias personas)",
-        "2. Sí (la misma persona en las escenas donde salga)",
+        "1. No de prueba",
+        "2. Nueva de prueba",
+        "3. A",
+        "4. B",
     ]
 
 
-def test_menu_yes_with_one_character_does_not_ask_which():
-    options, lines, _ = _options([_character("dummy_a", "A")])
+def test_the_menu_order_is_the_one_of_the_config(tmp_path):
+    document = _document(tmp_path)
+    document["menu"] = [document["menu"][2], document["menu"][1], document["menu"][0]]
+    options = CommonOptions(
+        Mock(),
+        on_cancel=Mock(),
+        protagonist_loader=Mock(return_value=load_protagonist(_write(tmp_path, document))),
+    )
+    lines = []
 
-    result = options.select_protagonist(writer=lines.append, selector=lambda items: items[1])
+    options.select_protagonist(writer=lines.append, selector=lambda items: items[0])
 
-    assert result == "dummy_a"
-    assert "\nPERSONAJE\n" not in lines
+    assert lines[1:] == ["1. Personaje de prueba", "2. Nueva de prueba", "3. No de prueba"]
 
 
-def test_menu_yes_with_two_characters_asks_which_by_display_name():
-    options, lines, _ = _options([_character("dummy_a", "A"), _character("dummy_b", "B")])
-    answers = iter((1, 1))
+def test_the_menu_new_per_video_and_a_character(tmp_path):
+    options, lines = _options(tmp_path, [("dummy_a", "A"), ("dummy_b", "B")])
 
-    result = options.select_protagonist(
-        writer=lines.append, selector=lambda items: items[next(answers)]
+    new = options.select_protagonist(writer=lines.append, selector=lambda items: items[1])
+    character = options.select_protagonist(writer=lines.append, selector=lambda items: items[3])
+
+    assert new.new_per_video and new.character_id is None
+    assert character.character_id == "dummy_b" and not character.new_per_video
+
+
+def test_the_seed_picks_the_person_and_the_age_of_the_casting(tmp_path):
+    settings = load_protagonist(_write(tmp_path, _document(tmp_path))).new_per_video
+
+    assert settings.people == ("persona a", "persona b")
+    assert settings.ages == ("edad 1", "edad 2", "edad 3")
+    picks = {seed: settings.casting(seed) for seed in range(6)}
+    assert picks == {
+        0: ("persona a", "edad 1"),
+        1: ("persona b", "edad 1"),
+        2: ("persona a", "edad 2"),
+        3: ("persona b", "edad 2"),
+        4: ("persona a", "edad 3"),
+        5: ("persona b", "edad 3"),
+    }
+    assert settings.casting(6) == ("persona a", "edad 1")
+
+
+def test_the_repository_casting_has_women_and_men_of_every_age():
+    settings = load_protagonist(SETTINGS).new_per_video
+
+    assert settings.people == ("una mujer", "un hombre")
+    assert len(settings.ages) == 4
+
+
+def test_the_repository_menu_is_no_then_new_then_each_character():
+    labels = [option.label for option in load_protagonist(SETTINGS).menu]
+
+    assert labels == [
+        "No (cada escena con sus propias personas)",
+        "Sí, nueva en cada vídeo",
+        "Mujer de unos 30 años",
+    ]
+
+
+def test_the_request_takes_one_protagonist_option_only():
+    request = StandardExecutionRequest(
+        pipeline_mode="full",
+        visual_pipeline="video",
+        script_source="manual",
+        new_protagonist=True,
     )
 
-    assert result == "dummy_b"
-    assert lines[-3:] == ["\nPERSONAJE\n", "1. A", "2. B"]
+    assert request.new_protagonist is True and request.protagonist is None
+    with pytest.raises(ValueError, match="una sola opción"):
+        StandardExecutionRequest(
+            pipeline_mode="full",
+            visual_pipeline="video",
+            script_source="manual",
+            protagonist="dummy_character",
+            new_protagonist=True,
+        )
+    with pytest.raises(TypeError, match="new_protagonist"):
+        StandardExecutionRequest(
+            pipeline_mode="full",
+            visual_pipeline="video",
+            script_source="manual",
+            new_protagonist="yes",
+        )
 
 
 def test_the_request_keeps_the_character_id_and_rejects_other_text():
@@ -519,6 +633,23 @@ def test_with_protagonist_the_portrait_is_prepared_before_the_scenes(tmp_path):
         output_dir=tmp_path, width=8, height=16
     )
     assert builder.protagonist_images is images_class.return_value
+
+
+def test_with_run_seeds_the_portrait_takes_the_seed_of_the_run(tmp_path):
+    flux = Mock(comfyui_url="http://dummy")
+    builder = ImageBuilder(
+        backend=flux,
+        protagonist=_choice(tmp_path),
+        seeds=RunSeeds(mode="random", image_base=500, retry_base=500),
+    )
+
+    with patch("app.modules.images.image_builder.ProtagonistImages") as images_class:
+        images_class.return_value.prepare.return_value = tmp_path / "protagonista.png"
+        builder._prepare_protagonist(output_dir=tmp_path, width=8, height=16)
+
+    images_class.return_value.prepare.assert_called_once_with(
+        output_dir=tmp_path, width=8, height=16, seed=500
+    )
 
 
 def test_the_kontext_settings_dataclass_points_to_the_model_file():
@@ -669,7 +800,11 @@ def test_the_menu_answer_reaches_the_request():
     controller.select_voice_config = Mock(return_value="dummy_voice")
     controller.select_music_category = Mock(return_value=None)
     controller.select_image_quality = Mock(return_value="normal")
-    controller.select_protagonist = Mock(return_value="dummy_character")
+    controller.select_protagonist = Mock(
+        return_value=ProtagonistMenuOption(
+            kind="characters", label="Personaje", character_id="dummy_character"
+        )
+    )
     controller.select_overlays_mode = Mock(return_value="off")
     controller.select_intro_outro = Mock(return_value=None)
     controller.ask_project = Mock(return_value=("Proyecto", False))
@@ -678,6 +813,15 @@ def test_the_menu_answer_reaches_the_request():
 
     controller.select_protagonist.assert_called_once_with()
     assert request.route.protagonist == "dummy_character"
+    assert request.route.new_protagonist is False
+
+    controller.select_protagonist.return_value = ProtagonistMenuOption(
+        kind="new_per_video", label="Nueva"
+    )
+    request = controller.run()
+
+    assert request.route.protagonist is None
+    assert request.route.new_protagonist is True
 
 
 def test_routes_without_a_final_video_do_not_ask_the_protagonist():

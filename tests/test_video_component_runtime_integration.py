@@ -749,6 +749,7 @@ class VideoComponentRuntimeIntegrationTest(unittest.TestCase):
                     return {
                         "format": "vertical",
                         "duration": 4,
+                        "images": {"seed_mode": "fixed", "seed": 1000},
                         "builders": {
                             "script": True,
                             "voice": True,
@@ -903,6 +904,7 @@ class VideoComponentRuntimeIntegrationTest(unittest.TestCase):
                 def get_profile_config(self):
                     return {
                         "duration": 4,
+                        "images": {"seed_mode": "fixed", "seed": 1000},
                         "builders": {
                             "script": True,
                             "voice": True,

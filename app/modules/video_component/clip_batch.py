@@ -130,8 +130,14 @@ def generate_video_clips(
     project=None,
     video_builder=None,
     profile_key=None,
-    people_clips=None
+    people_clips=None,
+    seeds=None
 ):
+    """WAN clip of each scene; ``seeds`` (PRV) gives the seed of each clip.
+
+    With a drawn run seed, the clip of scene N takes seed + N; without
+    ``seeds`` or with ``seed_mode`` fixed, the WAN profile decides as always.
+    """
     project = (
         project
         or ProjectManager()
@@ -239,6 +245,13 @@ def generate_video_clips(
         overrides = build_video_backend_overrides(
             video_profile
         )
+        clip_seed = (
+            None
+            if seeds is None
+            else seeds.clip_seed(scene_number)
+        )
+        if clip_seed is not None:
+            overrides["seed"] = clip_seed
         shows_people = (
             people_clips is not None
             and people_clips.shows_people(

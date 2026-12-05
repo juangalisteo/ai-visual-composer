@@ -18,6 +18,7 @@ from app.modules.images.protagonist import (
     ProtagonistImages,
     uses_protagonist,
 )
+from app.modules.images.run_seeds import profile_image_seed
 from app.shared.config_contract import (
     require_text,
 )
@@ -33,10 +34,7 @@ from app.shared.error_context import (
     ErrorSeverity,
     ExitKind,
 )
-from app.shared.operational_error import (
-    OperationalError,
-    create_operational_error,
-)
+from app.shared.operational_error import OperationalError
 from app.modules.images.manifest_writer import ImageManifestWriter
 from app.modules.images.prompt_system import ImagePromptSystem
 from app.prompt_translation import (
@@ -83,8 +81,14 @@ class ImageBuilder:
         image_quality=None,
         image_quality_loader=load_image_quality,
         protagonist=None,
+        seeds=None,
     ):
         self.comfyui_url = comfyui_url
+
+        # RunSeeds of a GUION, IMAGEN or VIDEO run (PRV): the seeds of its
+        # scenes, portrait and quality retries, recorded in the manifest.
+        # None (DISEÑO): images.seed of the profile, as always.
+        self.seeds = seeds
 
         # ProtagonistChoice of PROTAGONISTA: Sí (J2); None: every scene with
         # Flux. The scenes the storyboard marks with «uses_protagonist» go to
@@ -164,8 +168,12 @@ class ImageBuilder:
             f"{width}x{height}"
         )
 
-        base_seed = self._base_seed(
-            profile
+        base_seed = (
+            self._base_seed(
+                profile
+            )
+            if self.seeds is None
+            else self.seeds.image_base
         )
 
         if storyboard_path is None:
@@ -334,6 +342,7 @@ class ImageBuilder:
             )
 
             retry_paths = {}
+            attempt_seeds = {1: base_seed + scene_number}
 
             def generate_quality_attempt(
                 attempt_number,
@@ -368,15 +377,24 @@ class ImageBuilder:
                 retry_paths[
                     attempt_number
                 ] = attempt_path
+                attempt_seeds[
+                    attempt_number
+                ] = seed
                 return attempt_path
 
+            retry_options = (
+                {}
+                if self.seeds is None
+                else {"base_seed": self.seeds.retry_base}
+            )
             quality_result = (
                 self._image_quality_flow().evaluate(
                     image_path=image_path,
                     scene_number=scene_number,
                     width=width,
                     height=height,
-                    generate_attempt=generate_quality_attempt
+                    generate_attempt=generate_quality_attempt,
+                    **retry_options,
                 )
             )
             quality_evidence = None
@@ -406,9 +424,17 @@ class ImageBuilder:
                     "intervención antes de continuar: "
                     f"{quality_result.status}"
                 )
-            accepted_retry_path = retry_paths.get(
-                quality_result.generated_asset.attempt_number,
+            accepted_attempt = (
+                quality_result.generated_asset.attempt_number
             )
+            accepted_retry_path = retry_paths.get(
+                accepted_attempt,
+            )
+            if self.seeds is not None:
+                prompt_metadata["seed"] = attempt_seeds.get(
+                    accepted_attempt,
+                    attempt_seeds[1],
+                )
             if accepted_retry_path is not None:
                 shutil.copy2(
                     accepted_retry_path,
@@ -524,40 +550,9 @@ class ImageBuilder:
         Each scene gets its own seed and the same profile repeats them;
         the quality retries keep their own seeds.
         """
-        images = profile.get(
-            "images"
-        ) if isinstance(profile, dict) else None
-        seed = (
-            images.get("seed")
-            if isinstance(images, dict)
-            else None
+        return profile_image_seed(
+            profile
         )
-        if (
-            isinstance(seed, bool)
-            or not isinstance(seed, int)
-            or seed < 0
-        ):
-            profile_id = (
-                profile.get("profile_id", "")
-                if isinstance(profile, dict)
-                else ""
-            )
-            raise create_operational_error(
-                family="CONFIG",
-                user_message=(
-                    "El perfil "
-                    + (f"«{profile_id}» " if profile_id else "")
-                    + "no declara la semilla de las imágenes "
-                    "(images.seed, entero de 0 o más)."
-                ),
-                recommended_action=(
-                    'Añada al perfil "images": {"seed": <entero>}; '
-                    "la escena N se genera con esa semilla + N."
-                ),
-                operation="Leer perfil de imagen",
-                resource=profile_id or None,
-            )
-        return seed
 
     def _build_cinematic_runtime_metadata(
         self,
@@ -943,10 +938,20 @@ class ImageBuilder:
             "Protagonista: "
             f"{self.protagonist.character.display_name}"
         )
+        seed_options = (
+            {}
+            if self.seeds is None
+            else {
+                "seed": self.seeds.portrait_seed(
+                    self.protagonist.character
+                ),
+            }
+        )
         reference = self.protagonist_images.prepare(
             output_dir=output_dir,
             width=width,
             height=height,
+            **seed_options,
         )
         ProgressLogger.detail(
             f"Retrato de referencia: {reference.name}"
