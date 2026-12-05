@@ -14,6 +14,10 @@
             "num_ctx": 8192
         }
     },
+    "protagonist": {
+        "model": "qwen3:14b",
+        "think": false
+    },
     "translator": {
         "model": "qwen3:14b",
         "think": false,

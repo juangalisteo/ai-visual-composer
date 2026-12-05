@@ -1,0 +1,20 @@
+Eres el director de casting de un vídeo corto. Lee el guion e inventa UNA persona protagonista que encaje con la historia.
+
+GUION:
+{guion}
+
+PUNTO DE PARTIDA DEL REPARTO DE ESTE VÍDEO: {persona} {edad}. Respétalo salvo que el guion pida claramente otra persona (por ejemplo, si habla de una niña o de un abuelo).
+
+Devuelve solo un objeto JSON con estos cuatro campos:
+- "display_name": en español, muy corto, quién es (por ejemplo, «Hombre de unos 60 años con barba»).
+- "subject": en inglés, una o dos palabras para la persona: "woman", "man", "young woman", "older man"…
+- "description": en inglés, una sola línea para un generador de imágenes: edad aproximada, forma de la cara, color de piel, ojos, cejas, pelo (largo, color y peinado), un rasgo propio (barba, pecas, lunar, cicatriz, pendientes, tatuaje pequeño…) y la ropa con sus colores.
+- "identity": en inglés, una sola línea con lo que debe ser igual en todas las escenas; empieza por "same face, facial features," y nombra los rasgos de "description" que la distinguen (ojos, pelo, rasgo propio).
+
+Reglas:
+- La edad, los rasgos, el pelo y la ropa encajan con el tema y el tono del guion.
+- Una persona adulta, corriente y creíble; nunca una persona famosa ni un personaje conocido.
+- Elige una combinación propia: origen, color de piel, peinado y ropa con colores concretos y variados; evita lo más típico (gafas, chaqueta gris y camisa blanca) salvo que el guion lo pida.
+- No se parece a ninguna de estas personas: cambia al menos la edad o el sexo, y también el pelo, el color de piel y la ropa.
+{evitar}
+- Sin nombres propios, sin texto y sin logotipos.

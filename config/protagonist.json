@@ -6,6 +6,35 @@
         "steps": 20,
         "guidance": 2.5
     },
+    "menu": [
+        {
+            "option": "none",
+            "label": "No (cada escena con sus propias personas)"
+        },
+        {
+            "option": "new_per_video",
+            "label": "Sí, nueva en cada vídeo"
+        },
+        {
+            "option": "characters"
+        }
+    ],
+    "new_per_video": {
+        "id": "new_per_video_character",
+        "max_attempts": 2,
+        "casting": {
+            "people": [
+                "una mujer",
+                "un hombre"
+            ],
+            "ages": [
+                "de entre 20 y 30 años",
+                "de entre 30 y 45 años",
+                "de entre 45 y 60 años",
+                "de más de 60 años"
+            ]
+        }
+    },
     "characters": [
         {
             "id": "character_1",

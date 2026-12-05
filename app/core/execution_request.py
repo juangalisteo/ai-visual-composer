@@ -70,6 +70,9 @@ class StandardExecutionRequest:
     # Technical id of the PROTAGONISTA character (config/protagonist.json);
     # None: «No», every scene with its own people.
     protagonist: str | None = None
+    # PROTAGONISTA «Sí, nueva en cada vídeo» (PRV): Ollama invents the
+    # character from the script. Never together with ``protagonist``.
+    new_protagonist: bool = False
 
     def __post_init__(self):
         pipeline_mode = _require_non_empty_text(self.pipeline_mode, "pipeline_mode")
@@ -114,6 +117,13 @@ class StandardExecutionRequest:
             "protagonist",
             _coerce_technical_id(self.protagonist, "protagonist"),
         )
+        if not isinstance(self.new_protagonist, bool):
+            raise TypeError("new_protagonist debe ser True o False.")
+        if self.new_protagonist and self.protagonist is not None:
+            raise ValueError(
+                "PROTAGONISTA admite una sola opción: un personaje o una "
+                "protagonista nueva en cada vídeo."
+            )
         if (
             self.intro_outro_plan is not None
             and not isinstance(self.intro_outro_plan, IntroOutroPlan)

@@ -5,6 +5,7 @@
     "tone": "modo_conciencia",
 
     "images": {
+        "seed_mode": "random",
         "seed": 521431369277982
     },
 

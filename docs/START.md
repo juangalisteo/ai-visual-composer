@@ -195,18 +195,24 @@ Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#
 - **CALIDAD DE IMAGEN:** «1. Normal (mejor calidad)», Flux con 20 pasos, como
   siempre; o «2. Rápida (unas 2 veces más rápida)», Flux con la LoRA
   FLUX.1-Turbo-Alpha y 8 pasos (en el portátil de 8 GB, unos 41 s por imagen en
-  vez de 93). La semilla de cada escena es la misma en los dos modos, pero la
+  vez de 93). Cada vídeo saca su propia semilla (sale en el registro), así que
+  dos vídeos del mismo guion no se repiten; con `"seed_mode": "fixed"` en
+  `images` del perfil, todos usan la misma. La semilla de cada escena es la
+  misma en los dos modos, pero la
   imagen rápida **no es la misma** que la normal: la composición puede cambiar.
   La rápida necesita la LoRA en `ComfyUI/ComfyUI/models/loras/`
   ([ARCHITECTURE.md, apartado 16](ARCHITECTURE.md#16-imágenes)). Los clips de
   Wan de VIDEO no cambian.
 - **PROTAGONISTA:** «1. No (cada escena con sus propias personas)», como
-  siempre; o «2. Sí (la misma persona en las escenas donde salga)». Con «Sí»,
-  el storyboard marca las escenas en las que sale el personaje de
-  `config/protagonist.json` (si hay más de uno, el menú PERSONAJE pregunta
-  cuál); el programa hace primero su retrato de referencia con Flux
-  (`images/protagonista.png`) y esas escenas las genera **Flux Kontext** a
-  partir del retrato: la misma cara en todas. Cada una tarda unos 3 min en el
+  siempre; «2. Sí, nueva en cada vídeo»: Ollama lee el guion e inventa una
+  persona que encaje con la historia (edad, rasgos, pelo y ropa), distinta en
+  cada vídeo y distinta de los personajes fijos; su ficha queda en
+  `images/protagonista.json`. Después, una opción por cada personaje fijo de
+  `config/protagonist.json` (hoy «3. Mujer de unos 30 años»). Con una
+  protagonista, el storyboard marca las escenas en las que sale; el programa
+  hace primero su retrato de referencia con Flux (`images/protagonista.png`) y
+  esas escenas las genera **Flux Kontext** a partir del retrato: la misma cara
+  en todas. Cada una tarda unos 3 min en el
   portátil de 8 GB (el doble que una Normal, también en «Rápida»). Necesita el
   modelo de Kontext y el nodo GGUF de ComfyUI
   ([INSTALL.md](INSTALL.md#flux-kontext-protagonista)); sin ellos, «Sí» se

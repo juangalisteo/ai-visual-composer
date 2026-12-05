@@ -96,26 +96,17 @@ class CommonOptions:
         return self._select(tuple(mode.mode_id for mode in modes), selector)
 
     def select_protagonist(self, writer=None, selector=None):
-        """Technical id of the PROTAGONISTA character; None with «No».
+        """The chosen ``ProtagonistMenuOption`` of PROTAGONISTA.
 
-        config/protagonist.json is read only after «Sí»; with one character
-        it is not asked which.
+        Its options, their order and their texts come from
+        config/protagonist.json («menu»): «No», «Sí, nueva en cada vídeo»
+        and one option per character.
         """
+        options = self._protagonist_loader().menu
         self._write("\nPROTAGONISTA\n", writer)
-        self._write("1. No (cada escena con sus propias personas)", writer)
-        self._write("2. Sí (la misma persona en las escenas donde salga)", writer)
-        if not self._select((False, True), selector):
-            return None
-        characters = self._protagonist_loader().characters
-        if len(characters) == 1:
-            return characters[0].character_id
-        self._write("\nPERSONAJE\n", writer)
-        for index, character in enumerate(characters, start=1):
-            self._write(f"{index}. {character.display_name}", writer)
-        return self._select(
-            tuple(character.character_id for character in characters),
-            selector,
-        )
+        for index, option in enumerate(options, start=1):
+            self._write(f"{index}. {option.label}", writer)
+        return self._select(options, selector)
 
     def select_overlays_mode(self, writer=None, selector=None):
         options = ["on", "off"]

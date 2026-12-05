@@ -29,6 +29,10 @@ from app.shared.profile_identity import (
     ProfileComponent,
 )
 from app.shared.subtitle_profile_identity import SubtitleProfileKey
+from app.modules.images.protagonist import ProtagonistMenuOption
+
+
+NO_PROTAGONIST = ProtagonistMenuOption(kind="none", label="No")
 
 
 def _operational_key(component=ProfileComponent.VIDEO):
@@ -224,7 +228,7 @@ def _menu_controller(
     controller.select_music_category = Mock(return_value=music_category)
     controller.select_overlays_mode = Mock(return_value="off")
     controller.select_image_quality = Mock(return_value="normal")
-    controller.select_protagonist = Mock(return_value=None)
+    controller.select_protagonist = Mock(return_value=NO_PROTAGONIST)
     controller.select_intro_outro = Mock(return_value=None)
     controller.ask_project = Mock(return_value=(project_name, False))
     return controller

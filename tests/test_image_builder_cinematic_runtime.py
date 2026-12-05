@@ -9,6 +9,7 @@ from unittest.mock import patch
 from app.cinematic_direction import create_cinematic_direction_set
 from app.domain import StoryboardScene, VisualSynthesisResult
 from app.modules.images.image_builder import ImageBuilder
+from app.modules.images.run_seeds import RunSeeds
 from app.shared.operational_error import OperationalError
 from app.photography_direction import PhotographyDirection
 from app.prompt_translation import (
@@ -683,6 +684,8 @@ class ImageBuilderCinematicRuntimeTest(unittest.TestCase):
                         storyboard_path=storyboard_path,
                         output_dir=output_dir,
                     )
+            # Without RunSeeds (DISEÑO) the manifest does not record the seed.
+            self.assertNotIn("seed", self._manifest_entry(manifest_path))
 
         expected_retry_seeds = [
             SeedPolicy().next_seed(
@@ -695,6 +698,114 @@ class ImageBuilderCinematicRuntimeTest(unittest.TestCase):
         # images.seed 1000 of the test profile + scene 1.
         self.assertEqual([1001, *expected_retry_seeds], seeds)
         self.assertNotEqual(*expected_retry_seeds)
+
+    def test_run_seeds_give_scene_and_retry_seeds_and_the_manifest_records_them(self):
+        seeds = []
+
+        def record_seed(
+            prompt,
+            scene_number,
+            output_dir,
+            width,
+            height,
+            seed=None,
+        ):
+            seeds.append(seed)
+            return self._write_image_without_creating_directory(
+                prompt,
+                scene_number,
+                output_dir,
+                width,
+                height,
+            )
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            storyboard_path = self._write_storyboard(root)
+            manifest_path = root / "images_manifest.json"
+            output_dir = root / "images"
+            workflow_path = self._write_workflow(root)
+
+            with self._patched_environment(
+                manifest_path=manifest_path,
+            ):
+                builder = ImageBuilder(
+                    workflow_path=workflow_path,
+                    prompt_translator=self._wide_encoder_prompt_translator(),
+                    image_quality_flow=ImageQualityFlowCoordinator(
+                        validator=ImageValidator(
+                            checks=(FailUntilAttemptCheck(accepted_attempt=3),)
+                        )
+                    ),
+                    seeds=RunSeeds(
+                        mode="random",
+                        image_base=5000,
+                        retry_base=5000,
+                    ),
+                )
+
+                with patch.object(
+                    ImageBuilder,
+                    "_generate_image",
+                    side_effect=record_seed,
+                ):
+                    builder.build(
+                        storyboard_path=storyboard_path,
+                        output_dir=output_dir,
+                    )
+            entry = self._manifest_entry(manifest_path)
+
+        expected_retry_seeds = [
+            SeedPolicy().next_seed(
+                scene_id="scene_001",
+                generation_attempt_id=f"scene_001:attempt-{attempt - 1}",
+                attempt_number=attempt,
+                base_seed=5000,
+            )
+            for attempt in (2, 3)
+        ]
+        # The seed of the run + scene 1, not images.seed 1000 of the profile.
+        self.assertEqual([5001, *expected_retry_seeds], seeds)
+        # The third attempt was accepted: its seed is the recorded one.
+        self.assertEqual(expected_retry_seeds[1], entry["seed"])
+
+    def test_run_seeds_record_the_first_seed_when_the_first_image_is_accepted(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            storyboard_path = self._write_storyboard(root)
+            manifest_path = root / "images_manifest.json"
+            workflow_path = self._write_workflow(root)
+
+            with self._patched_environment(
+                manifest_path=manifest_path,
+            ):
+                builder = ImageBuilder(
+                    workflow_path=workflow_path,
+                    prompt_translator=self._wide_encoder_prompt_translator(),
+                    image_quality_flow=ImageQualityFlowCoordinator(
+                        validator=ImageValidator(checks=())
+                    ),
+                    seeds=RunSeeds(mode="fixed", image_base=1000),
+                )
+
+                with patch.object(
+                    ImageBuilder,
+                    "_generate_image",
+                    side_effect=self._write_image_without_creating_directory,
+                ):
+                    builder.build(
+                        storyboard_path=storyboard_path,
+                        output_dir=root / "images",
+                    )
+            entry = self._manifest_entry(manifest_path)
+
+        self.assertEqual(1001, entry["seed"])
+
+    @staticmethod
+    def _manifest_entry(manifest_path):
+        return json.loads(
+            Path(manifest_path).read_text(encoding="utf-8")
+        )[0]
 
     def test_safe_image_does_not_create_quality_attempt_directories(self):
         with tempfile.TemporaryDirectory() as temp_dir:

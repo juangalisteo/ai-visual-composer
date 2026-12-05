@@ -5,6 +5,15 @@
 - ``kontext``: the ComfyUI ``workflow`` of Flux Kontext (API JSON), its
   ``model`` (file name, inside ``model_directory``), the sampler ``steps`` and
   the Flux ``guidance``.
+- ``menu``: the options of the PROTAGONISTA menu, in their order. Each one
+  has an ``option``: ``none`` (no protagonist) and ``new_per_video`` (a new
+  person in each video, PRV) with their ``label``, and ``characters``, which
+  lists there one option per character, with its ``display_name``.
+- ``new_per_video``: the technical ``id`` of the invented character, the
+  ``max_attempts`` of Ollama to invent a valid one and the ``casting``: lists
+  of ``people`` and ``ages`` (Spanish text for the prompt); the seed of the
+  video picks one of each as the starting point, so two videos do not get the
+  same kind of person.
 - ``characters``: each one with a technical ``id``, a ``display_name`` (menu
   only), its ``subject`` ("woman", "man"…), its ``description`` (one line in
   English: the storyboard and the reference portrait use it), its
@@ -12,7 +21,7 @@
   the program generates the portrait with Flux) and the ``reference_seed`` of
   that portrait.
 
-Every key is required: the code never invents a value. With PROTAGONISTA: Sí
+Every key is required: the code never invents a value. With a protagonist
 the storyboard marks ``uses_protagonist`` in each scene; the marked scenes are
 generated with Kontext from the reference portrait, the rest with Flux as
 always. Kontext keeps its own ``steps``: CALIDAD DE IMAGEN only changes Flux.
@@ -39,6 +48,11 @@ PROTAGONIST_REFERENCE_NAME = "protagonista.png"
 # Folder of the ComfyUI input where the reference portrait is staged.
 KONTEXT_INPUT_FOLDER = "aivc_kontext"
 _OPERATION = "Cargar el protagonista"
+# Options of the PROTAGONISTA menu (config/protagonist.json, «menu»).
+MENU_NONE = "none"
+MENU_NEW_PER_VIDEO = "new_per_video"
+MENU_CHARACTERS = "characters"
+_MENU_OPTIONS = (MENU_NONE, MENU_NEW_PER_VIDEO, MENU_CHARACTERS)
 
 
 @dataclass(frozen=True)
@@ -66,6 +80,39 @@ class ProtagonistCharacter:
 
 
 @dataclass(frozen=True)
+class NewProtagonistSettings:
+    """«Sí, nueva en cada vídeo»: id of the invented character, attempts."""
+
+    character_id: str
+    max_attempts: int
+    people: tuple[str, ...]
+    ages: tuple[str, ...]
+
+    def casting(self, seed):
+        """(person, age) the ``seed`` of the video picks."""
+        person = self.people[seed % len(self.people)]
+        age = self.ages[(seed // len(self.people)) % len(self.ages)]
+        return person, age
+
+
+@dataclass(frozen=True)
+class ProtagonistMenuOption:
+    """One line of the PROTAGONISTA menu.
+
+    ``kind`` is ``none``, ``new_per_video`` or ``characters`` (then
+    ``character_id`` names the character).
+    """
+
+    kind: str
+    label: str
+    character_id: str | None = None
+
+    @property
+    def new_per_video(self):
+        return self.kind == MENU_NEW_PER_VIDEO
+
+
+@dataclass(frozen=True)
 class ProtagonistChoice:
     """The character chosen in PROTAGONISTA and the Kontext settings."""
 
@@ -78,6 +125,8 @@ class ProtagonistCatalog:
     kontext: KontextSettings
     characters: tuple[ProtagonistCharacter, ...]
     path: Path
+    menu: tuple[ProtagonistMenuOption, ...] = ()
+    new_per_video: NewProtagonistSettings | None = None
 
     def character(self, character_id):
         for character in self.characters:
@@ -97,24 +146,14 @@ class ProtagonistCatalog:
         self.require_ready(character)
         return ProtagonistChoice(character=character, kontext=self.kontext)
 
+    def choose_new(self, character):
+        """The invented ``character`` (PRV) ready to generate."""
+        self.require_ready(character)
+        return ProtagonistChoice(character=character, kontext=self.kontext)
+
     def require_ready(self, character):
         """CONFIG error if the workflow, the model or the portrait is missing."""
-        if not self.kontext.workflow.is_file():
-            raise _config_error(
-                "No existe el workflow de Kontext "
-                f"«{_display(self.kontext.workflow)}».",
-                "Restaure el archivo en la carpeta config/.",
-                self.path,
-                key="kontext.workflow",
-            )
-        if not self.kontext.model_path.is_file():
-            raise _config_error(
-                "No se encuentra el modelo de Kontext "
-                f"«{self.kontext.model}» en «{_display(self.kontext.model_directory)}».",
-                "Descárguelo (docs/INSTALL.md) o elija «PROTAGONISTA: 1. No».",
-                self.path,
-                key="kontext.model",
-            )
+        self.require_kontext()
         if (
             character.reference_image is not None
             and not character.reference_image.is_file()
@@ -127,6 +166,25 @@ class ProtagonistCatalog:
                 "para que el programa la genere.",
                 self.path,
                 key="characters",
+            )
+
+    def require_kontext(self):
+        """CONFIG error if the Kontext workflow or model is missing."""
+        if not self.kontext.workflow.is_file():
+            raise _config_error(
+                "No existe el workflow de Kontext "
+                f"«{_display(self.kontext.workflow)}».",
+                "Restaure el archivo en la carpeta config/.",
+                self.path,
+                key="kontext.workflow",
+            )
+        if not self.kontext.model_path.is_file():
+            raise _config_error(
+                "No se encuentra el modelo de Kontext "
+                f"«{self.kontext.model}» en «{_display(self.kontext.model_directory)}».",
+                "Descárguelo (docs/INSTALL.md) o elija «PROTAGONISTA: No».",
+                self.path,
+                key="kontext.model",
             )
 
 
@@ -158,7 +216,131 @@ def load_protagonist(path=PROTAGONIST_SETTINGS_PATH) -> ProtagonistCatalog:
             path,
             key="characters",
         )
-    return ProtagonistCatalog(kontext=kontext, characters=characters, path=path)
+    new_per_video = _new_per_video(
+        _require_object(document, MENU_NEW_PER_VIDEO, path), path
+    )
+    if new_per_video.character_id in character_ids:
+        raise _config_error(
+            f"En «{_display(path)}», «new_per_video.id» no puede ser el «id» "
+            "de un personaje de «characters».",
+            "Dé a la protagonista nueva un «id» distinto.",
+            path,
+            key="new_per_video.id",
+        )
+    return ProtagonistCatalog(
+        kontext=kontext,
+        characters=characters,
+        path=path,
+        menu=_menu(document, characters, path),
+        new_per_video=new_per_video,
+    )
+
+
+def _menu(document, characters, path):
+    """Options of the PROTAGONISTA menu, in the order of «menu»."""
+    raw_menu = _require_key(document, "menu", path, "menu")
+    if not isinstance(raw_menu, list) or not raw_menu:
+        raise _menu_error(path, "«menu» debe ser una lista de opciones")
+    options = []
+    seen = []
+    for index, raw_option in enumerate(raw_menu):
+        where = f"menu[{index}]"
+        if not isinstance(raw_option, dict):
+            raise _menu_error(path, f"«{where}» debe ser un objeto", key=where)
+        kind = raw_option.get("option")
+        if kind not in _MENU_OPTIONS:
+            raise _menu_error(
+                path,
+                f"«{where}.option» debe ser «none», «new_per_video» o "
+                f"«characters» (tiene {kind!r})",
+                key=f"{where}.option",
+            )
+        if kind in seen:
+            raise _menu_error(
+                path,
+                f"la opción «{kind}» está repetida en «menu»",
+                key=f"{where}.option",
+            )
+        seen.append(kind)
+        if kind == MENU_CHARACTERS:
+            if "label" in raw_option:
+                raise _menu_error(
+                    path,
+                    f"«{where}» no lleva «label»: cada personaje sale con su "
+                    "«display_name»",
+                    key=f"{where}.label",
+                )
+            options.extend(
+                ProtagonistMenuOption(
+                    kind=kind,
+                    label=character.display_name,
+                    character_id=character.character_id,
+                )
+                for character in characters
+            )
+        else:
+            options.append(
+                ProtagonistMenuOption(
+                    kind=kind,
+                    label=_require_text(raw_option, "label", path, where),
+                )
+            )
+    missing = [kind for kind in _MENU_OPTIONS if kind not in seen]
+    if missing:
+        raise _menu_error(
+            path,
+            "a «menu» le falta la opción " + ", ".join(f"«{kind}»" for kind in missing),
+        )
+    return tuple(options)
+
+
+def _menu_error(path, problem, *, key="menu"):
+    return _config_error(
+        f"En «{_display(path)}», {problem}.",
+        "Declare en «menu» una vez cada opción: «none» y «new_per_video» con "
+        "su «label», y «characters».",
+        path,
+        key=key,
+    )
+
+
+def _new_per_video(section, path):
+    attempts = _require_key(
+        section, "max_attempts", path, "new_per_video.max_attempts"
+    )
+    if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 1:
+        raise _config_error(
+            f"En «{_display(path)}», «new_per_video.max_attempts» debe ser un "
+            "entero de 1 o más.",
+            "Escriba, por ejemplo, 2.",
+            path,
+            key="new_per_video.max_attempts",
+        )
+    casting = _require_object(section, "casting", path, "new_per_video.casting")
+    return NewProtagonistSettings(
+        character_id=_require_text(section, "id", path, MENU_NEW_PER_VIDEO),
+        max_attempts=attempts,
+        people=_text_list(casting, "people", path),
+        ages=_text_list(casting, "ages", path),
+    )
+
+
+def _text_list(casting, key, path):
+    where = f"new_per_video.casting.{key}"
+    values = _require_key(casting, key, path, where)
+    if (
+        not isinstance(values, list)
+        or not values
+        or not all(isinstance(value, str) and value.strip() for value in values)
+    ):
+        raise _config_error(
+            f"En «{_display(path)}», «{where}» debe ser una lista de textos no "
+            "vacíos.",
+            f"Escriba en «{where}» al menos un texto.",
+            path,
+            key=where,
+        )
+    return tuple(value.strip() for value in values)
 
 
 class KontextBackend(ComfyUIBackend):
@@ -240,8 +422,11 @@ class ProtagonistImages:
         self.prompts = prompts or PromptLibrary()
         self.reference_image = None
 
-    def prepare(self, output_dir, width, height):
-        """The portrait (declared, or generated once with Flux), staged."""
+    def prepare(self, output_dir, width, height, seed=None):
+        """The portrait (declared, or generated once with Flux), staged.
+
+        ``seed`` is the one of the run (PRV); None: ``reference_seed``.
+        """
         output_dir = Path(output_dir)
         reference = self.character.reference_image
         if reference is None:
@@ -254,7 +439,11 @@ class ProtagonistImages:
                 output_dir=output_dir,
                 width=width,
                 height=height,
-                seed=self.character.reference_seed,
+                seed=(
+                    self.character.reference_seed
+                    if seed is None
+                    else seed
+                ),
             )
             reference = output_dir / PROTAGONIST_REFERENCE_NAME
             Path(generated).replace(reference)
@@ -415,14 +604,15 @@ def _load(path):
     return document
 
 
-def _require_object(document, key, path):
-    value = _require_key(document, key, path, key)
+def _require_object(document, key, path, where=None):
+    where = where or key
+    value = _require_key(document, key, path, where)
     if not isinstance(value, dict):
         raise _config_error(
-            f"En «{_display(path)}», «{key}» debe ser un objeto.",
-            f"Escriba «{key}» entre llaves {{ }}.",
+            f"En «{_display(path)}», «{where}» debe ser un objeto.",
+            f"Escriba «{where}» entre llaves {{ }}.",
             path,
-            key=key,
+            key=where,
         )
     return value
 

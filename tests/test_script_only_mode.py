@@ -94,6 +94,7 @@ class FakeConfigManager:
             "tone": "modo_conciencia",
             "format": "horizontal",
             "duration": 10,
+            "images": {"seed_mode": "fixed", "seed": 1000},
             "builders": {
                 "script": True,
                 "voice": True,

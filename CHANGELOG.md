@@ -8,6 +8,18 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Añadido
 
+- **Cada vídeo es distinto aunque el guion sea el mismo** (GUION, IMAGEN y
+  VIDEO). Cada vídeo saca una semilla al empezar y de ella salen las de sus
+  imágenes, el retrato de la protagonista y los clips de Wan; sale en el
+  registro, en el resumen y en los manifiestos, para poder repetir un vídeo.
+  `"seed_mode": "fixed"` en `images` del perfil vuelve a la semilla fija.
+  DISEÑO no cambia.
+- **PROTAGONISTA «Sí, nueva en cada vídeo»** (la segunda opción del menú;
+  después, una por cada personaje fijo). Ollama lee el guion e inventa una
+  persona que encaje con la historia y no se parezca a los personajes fijos;
+  su ficha se guarda en `images/protagonista.json` del proyecto. Si Ollama no
+  da una ficha válida, el vídeo se para con un error (nunca cambia solo a
+  otra opción).
 - **PROTAGONISTA: la misma persona en todas sus escenas** (GUION, IMAGEN y VIDEO
   en «Proyecto completo», con o sin subtítulos; menú nuevo después de CALIDAD
   DE IMAGEN, «1. No» como siempre). Con «2. Sí», el storyboard marca las
