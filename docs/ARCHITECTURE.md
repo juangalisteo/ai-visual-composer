@@ -1280,8 +1280,8 @@ El modelo de Ollama está en la sección `translator` de `config/ai.json`
 - `assets/`: las fuentes Anton, Oswald, Montserrat Black y Playfair Display SemiBold Italic, sus licencias (`assets/licenses/`) y `assets/README.md`.
 - Los `.txt` de `input/` (vacíos), las carpetas de `input/studio/` (con su
   `.gitkeep`) y el README de `input/traductor/`.
-- La documentación (`docs/`, README, CHANGELOG, LICENSE), `requirements.txt`,
-  `.env.example` y las reglas para agentes de IA (`AGENTS.md`).
+- La documentación (`docs/`, README, CHANGELOG, LICENSE), `requirements.txt`
+  y las reglas para agentes de IA (`AGENTS.md`).
 
 **Fuera de Git (solo en el equipo):**
 
