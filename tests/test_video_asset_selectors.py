@@ -152,21 +152,21 @@ class VideoAssetSelectorTest(
     ):
         with tempfile.TemporaryDirectory() as root:
             root_path = Path(root)
-            electricity = root_path / "Electricity"
-            technology = root_path / "Technology"
-            electricity.mkdir()
-            technology.mkdir()
+            family_a = root_path / "test_family_a"
+            family_b = root_path / "test_family_b"
+            family_a.mkdir()
+            family_b.mkdir()
 
-            electricity_asset = (
-                electricity
-                / "Electricity 1.mp4"
+            family_a_asset = (
+                family_a
+                / "test_asset_a.mp4"
             )
-            technology_asset = (
-                technology
-                / "Technology 1.mp4"
+            family_b_asset = (
+                family_b
+                / "test_asset_b.mp4"
             )
-            electricity_asset.touch()
-            technology_asset.touch()
+            family_a_asset.touch()
+            family_b_asset.touch()
 
             selector = OverlaySelector(
                 selector_config(
@@ -175,15 +175,15 @@ class VideoAssetSelectorTest(
                     file_selection="sequence",
                     avoid_repeats=False,
                     folders=(
-                        "Electricity",
-                        "Technology"
+                        "test_family_a",
+                        "test_family_b"
                     ),
                     extensions=(
                         ".mp4",
                     ),
                     folder_weights={
-                        "Electricity": 3.0,
-                        "Technology": 2.0
+                        "test_family_a": 3.0,
+                        "test_family_b": 2.0
                     }
                 )
             )
@@ -206,11 +206,11 @@ class VideoAssetSelectorTest(
                 )
 
         self.assertEqual(
-            electricity_asset,
+            family_a_asset,
             first
         )
         self.assertEqual(
-            technology_asset,
+            family_b_asset,
             second
         )
         first_population = tuple(
@@ -229,14 +229,14 @@ class VideoAssetSelectorTest(
         )
         self.assertEqual(
             (
-                "Electricity",
-                "Technology"
+                "test_family_a",
+                "test_family_b"
             ),
             first_population
         )
         self.assertEqual(
             (
-                "Technology",
+                "test_family_b",
             ),
             second_population
         )
@@ -246,10 +246,10 @@ class VideoAssetSelectorTest(
     ):
         with tempfile.TemporaryDirectory() as root:
             root_path = Path(root)
-            electricity = root_path / "Electricity"
-            electricity.mkdir()
+            family_a = root_path / "test_family_a"
+            family_a.mkdir()
 
-            asset = electricity / "Electricity 1.mp4"
+            asset = family_a / "test_asset_a.mp4"
             asset.touch()
 
             selector = OverlaySelector(
@@ -259,7 +259,7 @@ class VideoAssetSelectorTest(
                     file_selection="sequence",
                     avoid_repeats=False,
                     folders=(
-                        "Electricity",
+                        "test_family_a",
                     ),
                     extensions=(
                         ".mp4",
@@ -303,7 +303,7 @@ class VideoAssetSelectorTest(
             )
         )
         selector.category_distribution_policy.previous_category = (
-            "Electricity"
+            "test_family_a"
         )
 
         selector.reset_category_distribution()
