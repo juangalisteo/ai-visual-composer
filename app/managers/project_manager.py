@@ -2,7 +2,7 @@ import re
 from pathlib import Path
 
 
-# Project of output/ used without a name; ELIMINAR OUTPUT never deletes it.
+# Project of output/ used without a name; «Eliminar output» never deletes it.
 DEFAULT_PROJECT_NAME = "default_project"
 
 

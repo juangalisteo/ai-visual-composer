@@ -1,26 +1,24 @@
-"""ELIMINAR OUTPUT (OUT): delete one project or every project of output/.
+"""PROYECTO, a name that already exists: its menu and «Eliminar output» (OUT2).
 
-``config/delete_output.json`` declares the texts of the menu: the label of
-the main menu (``main_menu_label``), the ``title`` and the ``menu`` options
-in their order (each with its ``action``: ``one``, ``all`` or ``back``, and
-its ``label``), and the texts shown on the way (``projects_title``,
-``project_line``, ``no_projects``, ``all_projects``, ``all_projects_single``,
-``project_name``, ``all_projects_name``, ``confirm``, ``yes``, ``no``,
-``deleted``, ``kept``, ``file_in_use``, ``partly_deleted``) and
-``deleting_folder``, the name a project takes while it is deleted. The
-templates take the fields in braces of ``_TEMPLATE_FIELDS``. Every key is
-required: the code never invents a value.
+``config/existing_project.json`` declares the texts: the ``title`` (with the
+project ``{name}``), the ``menu`` options in their order (each with its
+``action``: ``overwrite``, ``rename`` or ``delete_output``, and its ``label``),
+``invalid_option``, the texts of «Eliminar output» (``confirm``, ``yes``,
+``no``, ``no_projects``, ``deleted``, ``kept``, ``file_in_use``,
+``partly_deleted``) and ``deleting_folder``, the name a project takes while it
+is deleted. The templates take the fields in braces of ``_TEMPLATE_FIELDS``.
+Every key is required: the code never invents a value.
 
-The project of output/ used without a name (``DEFAULT_PROJECT_NAME``) is never
-listed nor deleted. A project is first renamed to its ``deleting_folder``
-name: Windows refuses that while one of its files is open, and then nothing is
-deleted. With several projects, every one is renamed before any is deleted;
-if one cannot be renamed, the others get their name back.
+«Eliminar output» deletes every project of output/ but the one used without a
+name (``DEFAULT_PROJECT_NAME``), which is never listed nor deleted. A project
+is first renamed to its ``deleting_folder`` name: Windows refuses that while
+one of its files is open, and then nothing is deleted. Every project is
+renamed before any is deleted; if one cannot be renamed, the others get their
+name back.
 """
 
 from dataclasses import dataclass
 import json
-import os
 from pathlib import Path
 import re
 import shutil
@@ -30,53 +28,42 @@ from app.managers.project_manager import DEFAULT_PROJECT_NAME
 from app.shared.operational_error import create_operational_error
 
 
-DELETE_OUTPUT_SETTINGS_PATH = Path("config/delete_output.json")
-MENU_ONE = "one"
-MENU_ALL = "all"
-MENU_BACK = "back"
-_MENU_ACTIONS = (MENU_ONE, MENU_ALL, MENU_BACK)
+EXISTING_PROJECT_SETTINGS_PATH = Path("config/existing_project.json")
+MENU_OVERWRITE = "overwrite"
+MENU_RENAME = "rename"
+MENU_DELETE_OUTPUT = "delete_output"
+_MENU_ACTIONS = (MENU_OVERWRITE, MENU_RENAME, MENU_DELETE_OUTPUT)
 # Fields each template takes (and the only ones it may use).
 _TEMPLATE_FIELDS = {
-    "main_menu_label": (),
-    "title": (),
-    "projects_title": (),
-    "project_line": ("name", "size"),
-    "no_projects": (),
-    "all_projects": ("count", "size"),
-    "all_projects_single": ("size",),
-    "project_name": ("name",),
-    "all_projects_name": ("count",),
-    "confirm": ("name", "size"),
+    "title": ("name",),
+    "invalid_option": (),
+    "confirm": (),
     "yes": (),
     "no": (),
+    "no_projects": (),
     "deleted": ("name",),
     "kept": (),
     "file_in_use": ("name",),
     "partly_deleted": ("name", "folder"),
     "deleting_folder": ("name",),
 }
-_BYTES_PER_MB = 1024 * 1024
 
 
 @dataclass(frozen=True)
-class DeleteOutputMenuOption:
+class ExistingProjectMenuOption:
     action: str
     label: str
 
 
 @dataclass(frozen=True)
-class DeleteOutputSettings:
-    """Texts of ELIMINAR OUTPUT (config/delete_output.json)."""
+class ExistingProjectSettings:
+    """Texts of the menu of an existing project (config/existing_project.json)."""
 
-    menu: tuple[DeleteOutputMenuOption, ...]
+    menu: tuple[ExistingProjectMenuOption, ...]
     texts: dict
 
     def text(self, key, **fields):
         return self.texts[key].format(**fields)
-
-    @property
-    def main_menu_label(self):
-        return self.texts["main_menu_label"]
 
     @property
     def deleting_folder(self):
@@ -84,8 +71,8 @@ class DeleteOutputSettings:
         return self.texts["deleting_folder"]
 
 
-def load_delete_output_settings(path=DELETE_OUTPUT_SETTINGS_PATH):
-    """The texts of ELIMINAR OUTPUT declared in ``config/delete_output.json``."""
+def load_existing_project_settings(path=EXISTING_PROJECT_SETTINGS_PATH):
+    """The texts declared in ``config/existing_project.json``."""
     path = Path(path)
     document = _load(path)
     texts = {}
@@ -107,7 +94,7 @@ def load_delete_output_settings(path=DELETE_OUTPUT_SETTINGS_PATH):
             path,
             key="deleting_folder",
         )
-    return DeleteOutputSettings(menu=_menu(document, path), texts=texts)
+    return ExistingProjectSettings(menu=_menu(document, path), texts=texts)
 
 
 def _template(value, key, fields, path):
@@ -145,7 +132,7 @@ def _menu(document, path):
         if action not in _MENU_ACTIONS:
             raise _menu_error(
                 path,
-                f"«{where}.action» debe ser «one», «all» o «back» "
+                f"«{where}.action» debe ser «overwrite», «rename» o «delete_output» "
                 f"(tiene {action!r})",
                 key=f"{where}.action",
             )
@@ -156,7 +143,7 @@ def _menu(document, path):
                 key=f"{where}.action",
             )
         options.append(
-            DeleteOutputMenuOption(
+            ExistingProjectMenuOption(
                 action=action,
                 label=_template(raw_option.get("label"), f"{where}.label", (), path),
             )
@@ -174,8 +161,8 @@ def _menu(document, path):
 def _menu_error(path, problem, *, key="menu"):
     return _config_error(
         f"En «{_display(path)}», {problem}.",
-        "Declare en «menu» una vez cada opción («one», «all» y «back») con su "
-        "«label».",
+        "Declare en «menu» una vez cada opción («overwrite», «rename» y "
+        "«delete_output») con su «label».",
         path,
         key=key,
     )
@@ -185,11 +172,6 @@ def _menu_error(path, problem, *, key="menu"):
 class OutputProject:
     name: str
     path: Path
-    size_bytes: int
-
-    @property
-    def size_mb(self):
-        return format_mb(self.size_bytes)
 
 
 @dataclass(frozen=True)
@@ -208,11 +190,6 @@ class ProjectInUseError(Exception):
         self.project = project
 
 
-def format_mb(size_bytes):
-    """Megabytes with one decimal and a decimal comma: «12,5»."""
-    return f"{size_bytes / _BYTES_PER_MB:.1f}".replace(".", ",")
-
-
 class OutputProjects:
     """The project folders of output/ and their deletion."""
 
@@ -224,11 +201,7 @@ class OutputProjects:
         if not self.output_root.is_dir():
             return ()
         return tuple(
-            OutputProject(
-                name=entry.name,
-                path=entry,
-                size_bytes=_folder_size(entry),
-            )
+            OutputProject(name=entry.name, path=entry)
             for entry in sorted(self.output_root.iterdir(), key=_natural_key)
             if entry.is_dir() and not self._protected(entry)
         )
@@ -285,24 +258,6 @@ class OutputProjects:
         return target
 
 
-def _folder_size(folder):
-    """Bytes of every file inside ``folder``; links are not followed."""
-    total = 0
-    for root, folders, files in os.walk(folder):
-        folders[:] = [
-            name
-            for name in folders
-            if not os.path.isjunction(os.path.join(root, name))
-            and not os.path.islink(os.path.join(root, name))
-        ]
-        for name in files:
-            try:
-                total += os.lstat(os.path.join(root, name)).st_size
-            except OSError:
-                continue
-    return total
-
-
 def _natural_key(path):
     return [
         (0, int(part), "") if part.isdigit() else (1, 0, part.casefold())
@@ -353,7 +308,7 @@ def _config_error(user_message, recommended_action, path, *, key=None):
         family="CONFIG",
         user_message=user_message,
         recommended_action=recommended_action,
-        operation="Cargar la configuración de Eliminar output",
+        operation="Cargar la configuración de proyecto existente",
         resource=_display(path),
         technical_metadata=(
             {"key": key}

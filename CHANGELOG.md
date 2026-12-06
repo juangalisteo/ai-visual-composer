@@ -8,18 +8,21 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Añadido
 
-- **ELIMINAR OUTPUT vuelve, ahora seguro** (opción 6 del menú principal):
-  «1. Un proyecto» lista los proyectos de `output/` con su tamaño en MB y
-  borra el que elijas; «2. Todos los proyectos» dice cuántos son y cuánto
-  ocupan en total; «3. Volver». Siempre pregunta antes de borrar («¿Seguro que
-  quieres borrar «2» (44,6 MB)?», «1. Sí · 2. No», sin respuesta por defecto:
-  hay que escribir 1 o 2), nunca lista ni borra `output/default_project` y
-  después vuelve al menú principal. Si un archivo del proyecto está abierto en
-  otro programa, lo dice y no borra nada (el proyecto se renombra antes de
-  borrarlo y Windows no deja renombrarlo con un archivo abierto). Al borrar,
-  vacía también las carpetas que el programa deja en ComfyUI (`aivc_flux` y
+- **«Eliminar output» en PROYECTO, ahora seguro.** Cuando el nombre del
+  proyecto ya existe, el menú tiene tres opciones: «1. Sobrescribir» (borra
+  solo ese proyecto, como antes), «2. Poner otro nombre» (como antes) y
+  «3. Eliminar output». Esta pregunta una sola vez «¿Eliminar?» con «1. Sí ·
+  2. No», sin respuesta por defecto (hay que escribir 1 o 2). Con «Sí» borra
+  todos los proyectos de `output/` menos `output/default_project`, que nunca
+  se borra, vacía las carpetas que el programa deja en ComfyUI (`aivc_flux` y
   `aivc_wan_lossless` de su `output/`, `wan_i2v` y `aivc_kontext` de su
-  `input/`; nada más de ComfyUI). Textos en `config/delete_output.json`.
+  `input/`; nada más de ComfyUI) y sigue creando el vídeo con ese nombre. Con
+  «No» no borra nada y vuelve a las tres opciones. Si un archivo de un
+  proyecto está abierto en otro programa, lo dice, no borra nada (cada
+  proyecto se renombra antes de borrarlo y Windows no deja renombrarlo con un
+  archivo abierto) y vuelve a las tres opciones. Sale igual en todos los
+  componentes que piden nombre de proyecto; el menú principal solo tiene los
+  componentes. Textos en `config/existing_project.json`.
 - **Cada vídeo es distinto aunque el guion sea el mismo** (GUION, IMAGEN y
   VIDEO). Cada vídeo saca una semilla al empezar y de ella salen las de sus
   imágenes, el retrato de la protagonista y los clips de Wan; sale en el
@@ -135,8 +138,8 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   reintenta unas veces con una espera (`retry_attempts` y
   `retry_wait_seconds` de `cleanup` en `config/comfyui.json`); si aun así no
   se puede, la carpeta se apunta (`pending_file`, en `logs/`) y se borra al
-  empezar el siguiente vídeo o con ELIMINAR OUTPUT, sin aviso en pantalla.
-  Solo si tampoco se puede entonces sale un aviso corto. Ollama y WAN siguen
+  empezar el siguiente vídeo o con «Eliminar output» de PROYECTO, sin aviso
+  en pantalla. Solo si tampoco se puede entonces sale un aviso corto. Ollama y WAN siguen
   sin tiempo límite.
 - **Una palabra de 0 s de Whisper devolvía su línea al reparto por letras.**
   Whisper escribe a veces una palabra que empieza y acaba en el mismo instante;

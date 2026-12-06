@@ -13,10 +13,11 @@
   ``retry_attempts`` (tries of each deletion, 1 or more) and
   ``retry_wait_seconds`` (wait between tries) for a file ComfyUI still has
   open; ``pending_file`` (JSON where a job folder that still could not be
-  deleted is noted, to delete it when the next video starts or with ELIMINAR
-  OUTPUT); ``program_folders``: for ``input_directory`` and
-  ``output_directory``, the names of the folders this program creates there
-  (ELIMINAR OUTPUT empties them; nothing else of ComfyUI is touched).
+  deleted is noted, to delete it when the next video starts or with
+  «Eliminar output» of PROYECTO); ``program_folders``: for
+  ``input_directory`` and ``output_directory``, the names of the folders this
+  program creates there («Eliminar output» empties them; nothing else of
+  ComfyUI is touched).
 
 Every key is required: the code never invents a value.
 
@@ -271,7 +272,7 @@ class ComfyUIJobFolder:
 
 
 def clean_pending(settings):
-    """Delete the job folders noted in ``pending_file`` (next video, ELIMINAR OUTPUT).
+    """Delete the job folders noted in ``pending_file`` (next video, «Eliminar output»).
 
     Only a folder inside one of the program's folders of ComfyUI is deleted;
     any other entry is dropped. What still cannot be deleted stays noted and
@@ -293,7 +294,7 @@ def clean_pending(settings):
 
 
 def clean_program_folders(settings):
-    """ELIMINAR OUTPUT: what is noted, then every program folder in ComfyUI.
+    """«Eliminar output» of PROYECTO: what is noted, then every program folder.
 
     Only the folders of ``cleanup.program_folders``; nothing else of ComfyUI.
     A folder still in use is noted and deleted later.

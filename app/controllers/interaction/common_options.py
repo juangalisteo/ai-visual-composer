@@ -145,18 +145,3 @@ class CommonOptions:
             if name:
                 return name
             self._write("\nOpción no válida.", writer)
-
-    def ask_existing_project(self, project_name, writer=None):
-        """True to overwrite the existing project, False to choose another name."""
-        self._write(f"\nEl proyecto «{project_name}» ya existe.\n", writer)
-        self._write("1. Sobrescribir", writer)
-        self._write("2. Poner otro nombre", writer)
-        while True:
-            option = self._terminal.read("\n> ").strip()
-            if option == "0":
-                self._on_cancel()
-            if option == "1":
-                return True
-            if option == "2":
-                return False
-            self._write("\nOpción no válida.", writer)
