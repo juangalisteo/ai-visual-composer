@@ -1,0 +1,27 @@
+{
+    "title": "El proyecto «{name}» ya existe.",
+    "menu": [
+        {
+            "action": "overwrite",
+            "label": "Sobrescribir"
+        },
+        {
+            "action": "rename",
+            "label": "Poner otro nombre"
+        },
+        {
+            "action": "delete_output",
+            "label": "Eliminar output"
+        }
+    ],
+    "invalid_option": "Opción no válida.",
+    "confirm": "¿Eliminar?",
+    "yes": "Sí",
+    "no": "No",
+    "no_projects": "No hay proyectos en output/.",
+    "deleted": "Borrado: «{name}».",
+    "kept": "No se ha borrado nada.",
+    "file_in_use": "No se puede borrar «{name}»: uno de sus archivos está abierto en otro programa. No se ha borrado nada; cierra ese archivo y vuelve a intentarlo.",
+    "partly_deleted": "«{name}» se borró solo en parte: un archivo seguía abierto en otro programa. Lo que queda está en «{folder}»; cierra ese archivo y bórralo con Eliminar output.",
+    "deleting_folder": "{name}.borrando"
+}

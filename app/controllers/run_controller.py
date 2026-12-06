@@ -8,13 +8,10 @@ from app.controllers.interaction.contracts import (
 from app.controllers.interaction.intro_outro_selection import (
     IntroOutroSelector,
 )
-from app.controllers.interaction.delete_output_selection import (
-    DeleteOutputSelection,
+from app.controllers.interaction.existing_project_selection import (
+    ExistingProjectSelection,
 )
-from app.controllers.interaction.navigation import (
-    DELETE_OUTPUT_PIPELINE,
-    Navigation,
-)
+from app.controllers.interaction.navigation import Navigation
 from app.controllers.interaction.profile_selection import ProfileSelection
 from app.controllers.interaction.resource_selection import ResourceSelection
 from app.controllers.interaction.subtitle_selection import SubtitleSelection
@@ -49,6 +46,7 @@ from app.shared.error_context import (
     ErrorSeverity,
     ExitKind,
 )
+from app.managers.output_deletion import MENU_OVERWRITE, MENU_RENAME
 from app.managers.output_manager import project_folder_in_output
 from app.managers.project_manager import ProjectManager
 from app.shared.format_catalog import FormatCatalog
@@ -104,7 +102,7 @@ class RunController:
         subtitle_selection=None,
         format_catalog=None,
         translator_selection=None,
-        delete_output_selection=None,
+        existing_project_selection=None,
     ):
         self.profile_resolver = (
             profile_resolver
@@ -211,20 +209,16 @@ class RunController:
             self._exit_application,
             self.resource_selection,
         )
-        self.delete_output_selection = (
-            delete_output_selection
-            or DeleteOutputSelection(
+        self.existing_project_selection = (
+            existing_project_selection
+            or ExistingProjectSelection(
                 self.terminal,
                 self._exit_application,
             )
         )
 
     def run(self):
-        # ELIMINAR OUTPUT (OUT) always ends back at the main menu.
         visual_pipeline = self.select_visual_pipeline()
-        while visual_pipeline == DELETE_OUTPUT_PIPELINE:
-            self.delete_output()
-            visual_pipeline = self.select_visual_pipeline()
         script_source = "generated"
         design_target = ""
 
@@ -340,12 +334,6 @@ class RunController:
 
     def select_visual_pipeline(self):
         return self.navigation.select_visual_pipeline(
-            writer=self._print,
-            selector=self._select_from_list,
-        )
-
-    def delete_output(self):
-        self.delete_output_selection.run(
             writer=self._print,
             selector=self._select_from_list,
         )
@@ -592,8 +580,11 @@ class RunController:
         """Project name and whether its existing folder is overwritten.
 
         A new name asks nothing more. A name whose folder already exists in
-        output/ asks «1. Sobrescribir · 2. Poner otro nombre»; the second
-        asks the name again.
+        output/ asks «1. Sobrescribir · 2. Poner otro nombre · 3. Eliminar
+        output» (config/existing_project.json); the second asks the name
+        again. After the third the menu comes back while the folder still
+        exists (answer «No», a file open, or default_project, which is never
+        deleted); once it is gone, the video goes on with this name.
         """
         while True:
             project_name = self.ask_project_name()
@@ -601,13 +592,19 @@ class RunController:
             if not project_folder_in_output(project.base_path):
                 self._print("\nOpción no válida.")
                 continue
-            if not project.base_path.exists():
+            action = None
+            while project.base_path.exists():
+                action = self.ask_existing_project(project.project_name)
+                if action == MENU_OVERWRITE:
+                    return project_name, True
+                if action == MENU_RENAME:
+                    break
+            if action != MENU_RENAME:
                 return project_name, False
-            if self.ask_existing_project(project.project_name):
-                return project_name, True
 
     def ask_existing_project(self, project_name):
-        return self.common_options.ask_existing_project(
+        """The action of the menu of an existing project (its ``action``)."""
+        return self.existing_project_selection.ask(
             project_name,
             writer=self._print,
         )

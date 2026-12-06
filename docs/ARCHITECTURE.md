@@ -90,7 +90,7 @@ python main.py
    ↓
 main.py                      valida config/formats.json y config/fonts.json antes del primer menú
    ↓
-RunController.run()          menús → ApplicationExecutionRequest («6. Eliminar output» vuelve aquí)
+RunController.run()          menús → ApplicationExecutionRequest (PROYECTO: «Eliminar output» borra en el momento)
    ↓
 (Sobrescribir)               OutputManager().remove_project() borra solo output/<proyecto>/
    ↓
@@ -116,7 +116,7 @@ devuelve una `ApplicationExecutionRequest` (`app/core/execution_request.py`):
 | Campo | Contenido |
 |---|---|
 | `project_name` | Nombre del proyecto (menú PROYECTO) |
-| `overwrite_project` | Si `output/<proyecto>/` ya existía y se eligió «1. Sobrescribir»: se borra esa carpeta (y nada más) antes de empezar |
+| `overwrite_project` | Si `output/<proyecto>/` ya existía y se eligió «1. Sobrescribir»: se borra esa carpeta (y nada más) antes de empezar. Tras «3. Eliminar output» es `False`: la carpeta ya no existe |
 | `operational_profile_key` | `OperationalProfileKey` del perfil elegido (`None` en TRADUCTOR, que no usa perfiles) |
 | `subtitle_profile_key` | `SubtitleProfileKey` elegida, o `None` si la ejecución no lleva subtítulos |
 | `route` | `StandardExecutionRequest`, `StudioExecutionRequest`, `DesignExecutionRequest` o `TranslatorExecutionRequest` |
@@ -124,24 +124,28 @@ devuelve una `ApplicationExecutionRequest` (`app/core/execution_request.py`):
 Cada tipo de ruta comprueba sus datos al construirse; por ejemplo,
 `StandardExecutionRequest` solo acepta los modos del menú MODO.
 
-**ELIMINAR OUTPUT.** «6. Eliminar output» del menú principal no da petición:
-`RunController.run()` abre `DeleteOutputSelection`
-(`app/controllers/interaction/delete_output_selection.py`) y, al terminar,
-vuelve a mostrar el menú principal. El submenú tiene «1. Un proyecto» (lista
-de los proyectos de `output/` con su tamaño en MB), «2. Todos los proyectos»
-(cuántos son y cuánto ocupan) y «3. Volver». Antes de borrar pregunta siempre
-«¿Seguro que quieres borrar NOMBRE (N MB)?» con «1. Sí · 2. No», sin respuesta
-por defecto. `OutputProjects` (`app/managers/output_deletion.py`) lista y borra:
-nunca lista ni borra el proyecto sin nombre (`DEFAULT_PROJECT_NAME` de
-`ProjectManager`, `default_project`, sin distinguir mayúsculas) ni una carpeta
-que no esté directamente dentro de `output/`. Cada proyecto se **renombra
-antes** de borrarlo (al nombre de `deleting_folder`): Windows no deja renombrar
-una carpeta con un archivo abierto, así que, si uno está abierto, no se borra
-nada y se dice claramente (con varios, los ya renombrados recuperan su nombre).
-Si el borrado del renombrado falla a medias, dice dónde queda lo que falta.
-Después de borrar, `clean_program_folders` vacía las carpetas del programa en
-ComfyUI ([apartado 17](#17-clips-de-vídeo-i2v)). Los textos están en
-`config/delete_output.json` ([apartado 19](#19-perfiles-y-configuración)).
+**PROYECTO con un nombre que ya existe.** `RunController.ask_project()` pide
+el nombre y, si `output/<proyecto>/` ya existe, `ExistingProjectSelection`
+(`app/controllers/interaction/existing_project_selection.py`) muestra «El
+proyecto «X» ya existe.» con «1. Sobrescribir» (`overwrite_project`: lo borra
+`main.py` al tener la petición completa), «2. Poner otro nombre» (vuelve a
+pedir el nombre) y «3. Eliminar output». Esta pregunta una sola vez «¿Eliminar?»
+con «1. Sí · 2. No», sin respuesta por defecto, y borra en el momento: con «Sí»,
+`OutputProjects` (`app/managers/output_deletion.py`) borra todos los proyectos
+de `output/`, y `clean_program_folders` vacía las carpetas del programa en
+ComfyUI ([apartado 17](#17-clips-de-vídeo-i2v)); con «No», nada. Mientras la
+carpeta del proyecto siga existiendo (respuesta «No», un archivo abierto o
+`default_project`), vuelven las tres opciones; si ya no existe, la ejecución
+sigue con ese nombre sin sobrescribir. `OutputProjects` nunca lista ni borra el
+proyecto sin nombre (`DEFAULT_PROJECT_NAME` de `ProjectManager`,
+`default_project`, sin distinguir mayúsculas) ni una carpeta que no esté
+directamente dentro de `output/`. Cada proyecto se **renombra antes** de
+borrarlo (al nombre de `deleting_folder`): Windows no deja renombrar una carpeta
+con un archivo abierto, así que, si uno está abierto, no se borra nada y se dice
+claramente (los ya renombrados recuperan su nombre). Si el borrado del
+renombrado falla a medias, dice dónde queda lo que falta. Los textos están en
+`config/existing_project.json` ([apartado 19](#19-perfiles-y-configuración)).
+El menú principal solo tiene los componentes.
 
 **El despachador.** `run_application(request)` (`app/core/start.py`) prepara el
 `ConfigManager` con la clave operacional (y la voz elegida, en la ruta estándar)
@@ -427,11 +431,11 @@ palabra que suena siga a su tiempo.
 
 Cada ejecución escribe en `output/<proyecto>/`, donde `<proyecto>` es el nombre
 dado en el menú PROYECTO (obligatorio). Si esa carpeta ya existe, el menú
-pregunta «1. Sobrescribir» o «2. Poner otro nombre»; con «Sobrescribir», antes de
-empezar se borra solo `output/<proyecto>/` (nunca otra carpeta: un nombre como
-«..» no es válido); si algún archivo está abierto en otro programa, la ejecución
-se para y lo avisa. «6. Eliminar output» borra un proyecto o todos, siempre
-después de confirmar y nunca `output/default_project`
+pregunta «1. Sobrescribir», «2. Poner otro nombre» o «3. Eliminar output»; con
+«Sobrescribir», antes de empezar se borra solo `output/<proyecto>/` (nunca otra
+carpeta: un nombre como «..» no es válido); si algún archivo está abierto en
+otro programa, la ejecución se para y lo avisa. «Eliminar output» borra todos
+los proyectos tras «¿Eliminar?» «1. Sí», nunca `output/default_project`
 ([apartado 3](#3-flujo-de-ejecución)).
 
 | Ruta | Contenido |
@@ -982,11 +986,11 @@ video_clips/scene_NNN.mkv + video_clips/video_clips_manifest.json
   `retry_wait_seconds` entre una y otra); si aun así falla, la carpeta se
   apunta en `pending_file` sin aviso en pantalla y la ejecución sigue. Lo
   apuntado se borra al empezar el siguiente vídeo con ComfyUI (`main.py`,
-  `clean_pending`, antes de GUION, IMAGEN, VIDEO y DISEÑO) o con ELIMINAR
-  OUTPUT; solo lo que esté dentro de las carpetas del programa
+  `clean_pending`, antes de GUION, IMAGEN, VIDEO y DISEÑO) o con «Eliminar
+  output» de PROYECTO; solo lo que esté dentro de las carpetas del programa
   (`program_folders`). Si tampoco se puede entonces, un aviso corto
   («… sigue en uso. Puede borrarlo a mano.») y sigue apuntado. Solo si no se
-  puede apuntar, el aviso de antes. ELIMINAR OUTPUT, además, vacía las
+  puede apuntar, el aviso de antes. «Eliminar output», además, vacía las
   carpetas del programa (`clean_program_folders`: `aivc_flux` y
   `aivc_wan_lossless` de `output/`, `wan_i2v` y `aivc_kontext` de `input/`).
   Los reintentos no tocan Ollama ni Wan
@@ -1076,7 +1080,7 @@ Todo lo que cambia entre ejecuciones está en `config/` y `prompts/`:
 | `config/studio.json` | STUDIO, común a los dos formatos: `video_audio_srt.audio_tail_margin_seconds` (0,1 s), diferencia por debajo de la cual el audio de VIDEO + AUDIO \| SRT cuenta como igual al vídeo, y `word_times.file_suffix` (`_palabras.json`), final del nombre del archivo con el tiempo de cada palabra que se guarda junto a cada SRT de Whisper ([apartado 8](#8-studio)). Obligatorias: si falta una, error CONFIG que nombra el archivo |
 | `config/subtitle_safe_areas.json` | Zonas seguras de cada formato (`vertical.keep_out`: lista de zonas `{left, top, right, bottom}`, fracciones del vídeo) para los perfiles con `shrink_to_fit` sin `keep_out` ([SUBTITLES.md §5](SUBTITLES.md#5-render_style-cómo-se-ve)). Si falta o no vale, error CONFIG que nombra el archivo |
 | `config/comfyui.json` | ComfyUI: sus carpetas `input/` y `output/`, si se borra lo que deja el programa una vez copiado al proyecto, cómo se reintenta y dónde se apunta lo que no se pudo borrar, las carpetas del programa y los modos de CALIDAD DE IMAGEN (ver abajo) |
-| `config/delete_output.json` | ELIMINAR OUTPUT ([apartado 3](#3-flujo-de-ejecución)): `main_menu_label`, `title`, `menu` (las opciones en su orden: `one`, `all` y `back`, cada una con su `label`), los textos que salen (`projects_title`, `project_line`, `no_projects`, `all_projects`, `all_projects_single`, `project_name`, `all_projects_name`, `confirm`, `yes`, `no`, `deleted`, `kept`, `file_in_use`, `partly_deleted`) y `deleting_folder`, el nombre que lleva un proyecto mientras se borra. Los textos llevan sus campos entre llaves (`{name}`, `{size}`, `{count}`, `{folder}`). Todas las claves son obligatorias: si falta una, no vale o usa un campo que no existe, error CONFIG que nombra el archivo y la clave |
+| `config/existing_project.json` | PROYECTO con un nombre que ya existe ([apartado 3](#3-flujo-de-ejecución)): `title`, `menu` (las opciones en su orden: `overwrite`, `rename` y `delete_output`, cada una con su `label`), `invalid_option`, los textos de «Eliminar output» (`confirm`, `yes`, `no`, `no_projects`, `deleted`, `kept`, `file_in_use`, `partly_deleted`) y `deleting_folder`, el nombre que lleva un proyecto mientras se borra. Los textos llevan sus campos entre llaves (`{name}`, `{folder}`). Todas las claves son obligatorias: si falta una, no vale o usa un campo que no existe, error CONFIG que nombra el archivo y la clave |
 | `config/protagonist.json` | PROTAGONISTA ([apartado 16](#16-imágenes)): `kontext` (`workflow`, `model`, `model_directory`, `steps`, `guidance`) , `menu` (las opciones del menú en su orden, cada una con su `label`: `none`, `new_per_video` y `characters`, que además lleva `title`, `empty_message` y `back_label` de la lista «Mis personajes»), `new_per_video` (`id` técnico del personaje aleatorio, `max_attempts` de Ollama y `casting`: listas `people` y `ages`, de las que la semilla del vídeo elige el punto de partida) y `characters` (las fichas guardadas; la lista puede estar vacía), cada una con `id` técnico, `display_name` (menú, registro y resumen), `subject`, `description` (storyboard y retrato), `identity` (lo que Kontext conserva), `reference_image` (null: lo genera el programa) y `reference_seed`. Se lee al mostrar el menú PROTAGONISTA. Todas las claves son obligatorias: si falta una o no vale, error CONFIG que nombra el archivo y la clave |
 | `config/voice_configs/*.json` | Una voz por documento ([apartado 13](#13-voz-y-música)) |
 | `config/comfyui_flux_workflow_api.json`, `config/comfyui_flux_kontext_workflow_api.json`, `config/comfyui_wan22_ti2v_i2v_workflow_api.json` | Workflows de ComfyUI para imágenes (Flux), escenas del protagonista (Flux Kontext) y clips (Wan) |
@@ -1169,8 +1173,8 @@ el archivo y la clave:
 | `cleanup_after_copy` | `true` (por defecto): al terminar cada imagen o clip, una vez copiado al proyecto, se borra de ComfyUI solo lo que dejó ese trabajo (su carpeta, ver [apartado 17](#17-clips-de-vídeo-i2v)). `false`: se conserva todo, como antes |
 | `cleanup.retry_attempts` | Intentos de cada borrado (5; 1 o más): ComfyUI puede tener aún abierto el archivo que se acaba de copiar |
 | `cleanup.retry_wait_seconds` | Espera entre dos intentos (1,0 s; 0 o más) |
-| `cleanup.pending_file` | JSON donde se apunta la carpeta que no se pudo borrar tras todos los intentos (`logs/comfyui_pendientes.json`, ignorada por Git); se borra al empezar el siguiente vídeo o con ELIMINAR OUTPUT, y el archivo desaparece cuando no queda nada |
-| `cleanup.program_folders` | Nombres de las carpetas que crea el programa en ComfyUI: `input_directory` (`wan_i2v`, `aivc_kontext`) y `output_directory` (`aivc_flux`, `aivc_wan_lossless`). ELIMINAR OUTPUT las vacía y solo se borra lo apuntado que esté dentro de ellas; un test comprueba que el código no usa otras |
+| `cleanup.pending_file` | JSON donde se apunta la carpeta que no se pudo borrar tras todos los intentos (`logs/comfyui_pendientes.json`, ignorada por Git); se borra al empezar el siguiente vídeo o con «Eliminar output» de PROYECTO, y el archivo desaparece cuando no queda nada |
+| `cleanup.program_folders` | Nombres de las carpetas que crea el programa en ComfyUI: `input_directory` (`wan_i2v`, `aivc_kontext`) y `output_directory` (`aivc_flux`, `aivc_wan_lossless`). «Eliminar output» de PROYECTO las vacía y solo se borra lo apuntado que esté dentro de ellas; un test comprueba que el código no usa otras |
 
 **Calidad de imagen** (sección `image_quality` del mismo archivo; la lee
 `app/modules/images/image_quality.py` al mostrar el menú y antes de la primera

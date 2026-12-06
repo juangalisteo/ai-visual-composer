@@ -104,7 +104,6 @@ AI VISUAL COMPOSER
 3. Video
 4. Studio
 5. Traductor
-6. Eliminar output
 ```
 
 | Opción | Para qué sirve | Apartado |
@@ -114,7 +113,6 @@ AI VISUAL COMPOSER
 | Video | Como Imagen, pero cada imagen se convierte en un clip de vídeo | [5](#5-guion-imagen-y-video) |
 | Studio | Terminar vídeos, audios y SRT que ya tienes | [7](#7-studio) |
 | Traductor | Entender en español un vídeo que habla en inglés | [8](#8-traductor) |
-| Eliminar output | Borrar un proyecto de `output/` o todos, siempre después de confirmar | [9](#eliminar-output) |
 
 Tres preguntas salen en casi todas las rutas:
 
@@ -123,11 +121,20 @@ Tres preguntas salen en casi todas las rutas:
   [ARCHITECTURE.md, apartado 4](ARCHITECTURE.md#4-formatos).
 - **PROYECTO** («Nombre:»): obligatorio. Es el nombre de la carpeta
   `output/<proyecto>/` y del vídeo final. Los caracteres `< > : " / \ | ? *` se
-  quitan del nombre. Si la carpeta `output/<proyecto>/` ya existe, pregunta
-  «El proyecto «X» ya existe.» con «1. Sobrescribir» (se borra solo esa carpeta
-  antes de empezar) y «2. Poner otro nombre» (vuelve a pedir el nombre). Si el
-  nombre es nuevo, no pregunta nada más. Los proyectos viejos se borran con
-  «6. Eliminar output» ([apartado 9](#eliminar-output)) o a mano.
+  quitan del nombre. Si el nombre es nuevo, no pregunta nada más. Si la
+  carpeta `output/<proyecto>/` ya existe, pregunta:
+
+  ```text
+  El proyecto «X» ya existe.
+
+  1. Sobrescribir
+  2. Poner otro nombre
+  3. Eliminar output
+  ```
+
+  «Sobrescribir» borra solo esa carpeta antes de empezar; «Poner otro nombre»
+  vuelve a pedir el nombre; «Eliminar output» borra todos los proyectos viejos
+  de una vez ([apartado 9](#eliminar-output)) y sigue con ese nombre.
 
 ---
 
@@ -513,30 +520,29 @@ de Git: se puede borrar cuando quieras.
 
 ### Eliminar output
 
-«6. Eliminar output» del menú principal borra proyectos de `output/`:
+En PROYECTO, cuando el nombre ya existe, «3. Eliminar output» pregunta una sola
+vez:
 
 ```text
-ELIMINAR OUTPUT
+¿Eliminar?
 
-1. Un proyecto
-2. Todos los proyectos
-3. Volver
+1. Sí
+2. No
 ```
 
-- **Un proyecto**: lista los proyectos con su tamaño («1. 2 (44,6 MB)») y
-  eliges uno.
-- **Todos los proyectos**: dice cuántos son y cuánto ocupan en total.
-- Antes de borrar pregunta siempre «¿Seguro que quieres borrar «2» (44,6 MB)?»
-  con «1. Sí» y «2. No». No hay respuesta por defecto: hay que escribir 1 o 2.
-  Con «No» no se borra nada.
-- `output/default_project` no sale en la lista y nunca se borra.
-- Si un archivo del proyecto está abierto en otro programa (un reproductor, un
-  editor de vídeo…), lo dice y **no borra nada**: ciérralo y vuelve a
-  intentarlo.
-- Al borrar, vacía también las carpetas que el programa deja en ComfyUI
-  (`aivc_flux` y `aivc_wan_lossless` de `ComfyUI/ComfyUI/output/`, `wan_i2v` y
-  `aivc_kontext` de `ComfyUI/ComfyUI/input/`). Nada más de ComfyUI.
-- Al terminar (o con «Volver»), vuelve al menú principal.
+- No hay respuesta por defecto: hay que escribir 1 o 2.
+- **Sí**: borra **todos** los proyectos de `output/` menos
+  `output/default_project` (que nunca se borra), vacía las carpetas que el
+  programa deja en ComfyUI (`aivc_flux` y `aivc_wan_lossless` de
+  `ComfyUI/ComfyUI/output/`, `wan_i2v` y `aivc_kontext` de
+  `ComfyUI/ComfyUI/input/`; nada más de ComfyUI) y sigue creando el vídeo con
+  el nombre que escribiste.
+- **No**: no borra nada y vuelve a las tres opciones.
+- Si un archivo de un proyecto está abierto en otro programa (un reproductor,
+  un editor de vídeo…), lo dice, **no borra nada** y vuelve a las tres
+  opciones: ciérralo y vuelve a intentarlo.
+- Si el nombre era `default_project`, esa carpeta se queda y vuelven las tres
+  opciones.
 
 ---
 
@@ -574,8 +580,8 @@ La tabla recoge los mensajes más frecuentes:
 | «El vídeo «X» no tiene audio: el TRADUCTOR necesita la voz en inglés.» | Usa un vídeo con sonido |
 | «Ollama no dio una traducción válida de la frase N tras 3 intentos …» | Vuelve a lanzar. Si se repite, mira esa frase en `<proyecto>_en.srt` y `registro.txt` (las respuestas de Ollama) |
 | «ERROR INTERNO / Se produjo un error interno inesperado. / Operación: Ejecución principal / Diagnóstico técnico: logs/error_interno_….txt» | Es un fallo del programa, no de tus archivos. El detalle queda en ese archivo de `logs/`: avisa, adjunta el archivo (puede incluir rutas de tu equipo) y di qué ruta y qué opciones elegiste. Si no sale la línea «Diagnóstico técnico», el archivo no se pudo guardar: copia las líneas de la terminal |
-| «No se puede borrar «X»: uno de sus archivos está abierto en otro programa. No se ha borrado nada; …» | Cierra el programa que tiene abierto ese archivo y vuelve a «6. Eliminar output» |
-| «ADVERTENCIA: No se pudo borrar de ComfyUI «…»: sigue en uso. Puede borrarlo a mano.» | ComfyUI aún tiene abierto ese archivo. El programa lo vuelve a intentar al empezar cada vídeo y con «6. Eliminar output»; también puedes borrar esa carpeta a mano con ComfyUI cerrado |
+| «No se puede borrar «X»: uno de sus archivos está abierto en otro programa. No se ha borrado nada; …» | Cierra el programa que tiene abierto ese archivo y vuelve a elegir «3. Eliminar output» en PROYECTO |
+| «ADVERTENCIA: No se pudo borrar de ComfyUI «…»: sigue en uso. Puede borrarlo a mano.» | ComfyUI aún tiene abierto ese archivo. El programa lo vuelve a intentar al empezar cada vídeo y con «Eliminar output» de PROYECTO; también puedes borrar esa carpeta a mano con ComfyUI cerrado |
 | Una generación tarda mucho | Es normal: Ollama y Wan no tienen tiempo límite. Espera o córtala con Ctrl+C |
 | Falta una dependencia o un programa externo | [INSTALL.md](INSTALL.md) |
 

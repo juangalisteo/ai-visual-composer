@@ -459,7 +459,7 @@ def test_a_failed_parent_deletion_is_noted_and_goes_on(
     assert _warnings(capsys) == []
 
 
-# --- What is noted: next video and ELIMINAR OUTPUT ---------------------------
+# --- What is noted: next video and «Eliminar output» -------------------------
 
 
 def _note(settings, *relative_folders):

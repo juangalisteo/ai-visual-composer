@@ -1,17 +1,27 @@
 """A project that already exists is never overwritten without asking (A1).
 
 PRUEBA-GS, fallos 2 y 3: «ELIMINAR OUTPUT → 1» emptied the whole output/
-folder, and repeating a name overwrote the project without a word.
+folder, and repeating a name overwrote the project without a word. Since OUT2
+the menu of an existing project also has «Eliminar output»
+(tests/test_existing_project.py).
 """
 
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import pytest
 
 import main
 from app.controllers.interaction.common_options import CommonOptions
+from app.controllers.interaction.existing_project_selection import (
+    ExistingProjectSelection,
+)
 from app.controllers.interaction.terminal import Terminal
 from app.controllers.run_controller import RunController
+from app.managers.output_deletion import load_existing_project_settings
+
+
+SETTINGS = Path(__file__).resolve().parents[1] / "config" / "existing_project.json"
 
 
 def _controller(answers, messages):
@@ -21,10 +31,16 @@ def _controller(answers, messages):
         writer=messages.append,
     )
     controller = RunController(
+        terminal=terminal,
         common_options=CommonOptions(
             terminal,
             lambda: pytest.fail("No debe cancelar"),
-        )
+        ),
+        existing_project_selection=ExistingProjectSelection(
+            terminal,
+            lambda: pytest.fail("No debe cancelar"),
+            settings_loader=lambda: load_existing_project_settings(SETTINGS),
+        ),
     )
     controller._print = messages.append
     return controller
@@ -59,6 +75,7 @@ def test_an_existing_name_can_be_overwritten(project_root):
         "\nEl proyecto «existente» ya existe.\n",
         "1. Sobrescribir",
         "2. Poner otro nombre",
+        "3. Eliminar output",
     ]
     # Asking removes nothing: main.py does it once the request is complete.
     assert (project_root / "output" / "existente" / "video" / "existente.mp4").is_file()
@@ -127,16 +144,16 @@ def test_main_keeps_the_project_without_overwrite(project_root):
 def test_no_menu_empties_output_without_asking():
     """The old ELIMINAR OUTPUT emptied output/ with «1» and no question.
 
-    It came back in OUT, safe: one project or all of them, always after
-    «1. Sí · 2. No» and never default_project (tests/test_delete_output.py).
+    Since OUT2 it is «Eliminar output» in PROYECTO, safe: always after
+    «1. Sí · 2. No» and never default_project (tests/test_existing_project.py).
     Nothing calls the old ``reset()`` that emptied the whole folder.
     """
     import inspect
 
     from app.controllers import run_controller
-    from app.controllers.interaction import common_options, delete_output_selection
+    from app.controllers.interaction import common_options, existing_project_selection
 
-    for module in (run_controller, common_options, delete_output_selection, main):
+    for module in (run_controller, common_options, existing_project_selection, main):
         source = inspect.getsource(module)
         assert "reset()" not in source
         assert "rmtree" not in source

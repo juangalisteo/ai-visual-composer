@@ -1,28 +1,17 @@
 """Selectores de navegación independientes del controlador principal."""
 
-from app.managers.output_deletion import load_delete_output_settings
 from app.modules.studio import (
     StudioInputMode,
     StudioSubtitleExportMode,
 )
 
 
-# Technical value of «Eliminar output» in the main menu (OUT).
-DELETE_OUTPUT_PIPELINE = "delete_output"
-
-
 class Navigation:
     """Compone los menús simples sobre la primitive de terminal."""
 
-    def __init__(
-        self,
-        terminal,
-        on_cancel,
-        delete_output_settings_loader=load_delete_output_settings,
-    ):
+    def __init__(self, terminal, on_cancel):
         self._terminal = terminal
         self._on_cancel = on_cancel
-        self._delete_output_settings_loader = delete_output_settings_loader
 
     def _write(self, message, writer):
         (writer or self._terminal.write)(message)
@@ -39,10 +28,6 @@ class Navigation:
             {"name": "Video", "pipeline": "video"},
             {"name": "Studio", "pipeline": "studio"},
             {"name": "Traductor", "pipeline": "translator"},
-            {
-                "name": self._delete_output_settings_loader().main_menu_label,
-                "pipeline": DELETE_OUTPUT_PIPELINE,
-            },
         ]
         self._write("\nAI VISUAL COMPOSER\n", writer)
         for index, pipeline in enumerate(pipelines, start=1):
