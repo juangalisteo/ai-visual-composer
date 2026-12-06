@@ -19,7 +19,12 @@ from app.modules.images.new_protagonist import (
     NewProtagonistWriter,
     save_card,
 )
-from app.modules.images.protagonist import load_protagonist
+from app.modules.images.protagonist import (
+    MENU_CHARACTERS,
+    MENU_NEW_PER_VIDEO,
+    MENU_NONE,
+    load_protagonist,
+)
 from app.modules.images.run_seeds import resolve_run_seeds
 from app.modules.script import (
     ScriptAdjustment,
@@ -104,10 +109,10 @@ class StandardExecutionCoordinator:
         stages = _stages_for(
             pipeline_mode
         )
-        # PROTAGONISTA, checked before anything is generated. With «No»
-        # the builders are created with the arguments of always. «Sí, nueva
-        # en cada vídeo» (PRV) checks Kontext now and invents the character
-        # once the script is ready.
+        # PROTAGONISTA, checked before anything is generated. With «Escena
+        # según el guion» the builders are created with the arguments of
+        # always. «Personaje aleatorio» (PRV) checks Kontext now and invents
+        # the character once the script is ready.
         protagonist = (
             None
             if route.protagonist is None
@@ -428,16 +433,10 @@ class StandardExecutionCoordinator:
                 )
             )
             add_image_quality_detail(summary, image_builder)
-            if protagonist is not None:
-                summary.add_detail(
-                    "Protagonista",
-                    protagonist.character.display_name
-                    + (
-                        " (nueva en este vídeo)"
-                        if new_protagonist_catalog is not None
-                        else ""
-                    ),
-                )
+            summary.add_detail(
+                "Protagonista",
+                _protagonist_detail(route, protagonist),
+            )
 
             stage_times["Imágenes"] = (
                 images_elapsed
@@ -604,11 +603,24 @@ class StandardExecutionCoordinator:
         )
 
 
+def _protagonist_detail(route, protagonist):
+    """PROTAGONISTA in the summary: the menu option, and who for a person.
+
+    «Escena según el guion»; «Personaje aleatorio · <who Ollama invented>»;
+    «Mis personajes · <the saved character>». Texts: config/protagonist.json.
+    """
+    catalog = load_protagonist()
+    if protagonist is None:
+        return catalog.label(MENU_NONE)
+    kind = MENU_NEW_PER_VIDEO if route.new_protagonist else MENU_CHARACTERS
+    return f"{catalog.label(kind)} · {protagonist.character.display_name}"
+
+
 def _invent_protagonist(*, catalog, ai_config, script_text, seed, images_dir):
-    """«Sí, nueva en cada vídeo»: the character Ollama invents, saved."""
+    """«Personaje aleatorio»: the character Ollama invents, saved."""
     start = time.perf_counter()
     ProgressLogger.start(
-        "INVENTANDO LA PROTAGONISTA"
+        "INVENTANDO EL PERSONAJE"
     )
     character = NewProtagonistWriter(
         ai_config,
@@ -625,7 +637,7 @@ def _invent_protagonist(*, catalog, ai_config, script_text, seed, images_dir):
         images_dir,
     )
     ProgressLogger.info(
-        f"Protagonista nueva: {character.display_name}"
+        f"{catalog.label(MENU_NEW_PER_VIDEO)}: {character.display_name}"
     )
     ProgressLogger.detail(
         f"Ficha: {character.description}"

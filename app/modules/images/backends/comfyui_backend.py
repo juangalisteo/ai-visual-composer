@@ -177,7 +177,7 @@ class ComfyUIBackend:
         )
 
         if job_folder is not None:
-            job_folder.remove()
+            job_folder.remove(self.comfyui_settings)
 
         return image_path
 

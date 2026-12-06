@@ -124,13 +124,19 @@ def test_main_keeps_the_project_without_overwrite(project_root):
     assert (project_root / "output" / "existente" / "video" / "existente.mp4").is_file()
 
 
-def test_no_menu_empties_output():
+def test_no_menu_empties_output_without_asking():
+    """The old ELIMINAR OUTPUT emptied output/ with «1» and no question.
+
+    It came back in OUT, safe: one project or all of them, always after
+    «1. Sí · 2. No» and never default_project (tests/test_delete_output.py).
+    Nothing calls the old ``reset()`` that emptied the whole folder.
+    """
     import inspect
 
     from app.controllers import run_controller
-    from app.controllers.interaction import common_options
+    from app.controllers.interaction import common_options, delete_output_selection
 
-    for module in (run_controller, common_options, main):
+    for module in (run_controller, common_options, delete_output_selection, main):
         source = inspect.getsource(module)
-        assert "ELIMINAR OUTPUT" not in source
         assert "reset()" not in source
+        assert "rmtree" not in source

@@ -2,6 +2,21 @@
     "input_directory": "ComfyUI/ComfyUI/input",
     "output_directory": "ComfyUI/ComfyUI/output",
     "cleanup_after_copy": true,
+    "cleanup": {
+        "retry_attempts": 5,
+        "retry_wait_seconds": 1.0,
+        "pending_file": "logs/comfyui_pendientes.json",
+        "program_folders": {
+            "input_directory": [
+                "wan_i2v",
+                "aivc_kontext"
+            ],
+            "output_directory": [
+                "aivc_flux",
+                "aivc_wan_lossless"
+            ]
+        }
+    },
     "image_quality": {
         "default": "normal",
         "lora_directory": "ComfyUI/ComfyUI/models/loras",

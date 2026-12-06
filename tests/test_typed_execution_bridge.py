@@ -23,6 +23,12 @@ from app.shared.subtitle_profile_identity import SubtitleProfileKey
 
 # Profile of the standard route with the fixed seed of always (PRV).
 _FIXED_SEED_PROFILE = {"images": {"seed_mode": "fixed", "seed": 1000}}
+# Labels of the PROTAGONISTA options in the summary (config/protagonist.json).
+_TEST_LABELS = {
+    "none": "Escena de prueba",
+    "new_per_video": "Aleatorio de prueba",
+    "characters": "Lista de prueba",
+}
 
 
 def _profile_key(component):
@@ -214,6 +220,9 @@ def test_typed_standard_injects_its_explicit_config_into_profile_consumers():
     assert video_builder.call_args.kwargs["config_manager"] is config
     assert video_builder.call_args.kwargs["project"] is project
     assert video_builder.call_args.kwargs["overlays_mode"] == "off"
+    # PROTAGONISTA «Escena según el guion» (config/protagonist.json) in the summary.
+    details = telemetry.complete.call_args.kwargs["summary"].details
+    assert details["Protagonista"] == "Escena según el guion"
 
 
 def test_typed_standard_checks_the_protagonist_first_and_gives_it_to_both_builders():
@@ -245,6 +254,7 @@ def test_typed_standard_checks_the_protagonist_first_and_gives_it_to_both_builde
         standard, "ImageBuilder"
     ) as image_builder, patch.object(standard, "VideoBuilder") as video_builder:
         load_protagonist.return_value.choose.return_value = choice
+        load_protagonist.return_value.label.side_effect = _TEST_LABELS.get
         storyboard_builder.return_value.build.return_value = Path("storyboard.json")
         image_builder.return_value.build.return_value = Path("images.json")
         video_builder.return_value.build.return_value = Path("final.mp4")
@@ -264,6 +274,8 @@ def test_typed_standard_checks_the_protagonist_first_and_gives_it_to_both_builde
         protagonist=choice,
         seeds=RunSeeds(mode="fixed", image_base=1000),
     )
+    details = telemetry.complete.call_args.kwargs["summary"].details
+    assert details["Protagonista"] == "Lista de prueba · Personaje de prueba"
 
 
 def test_typed_standard_invents_the_new_protagonist_after_the_script_with_the_run_seed(
@@ -329,6 +341,7 @@ def test_typed_standard_invents_the_new_protagonist_after_the_script_with_the_ru
             lambda *args, **kwargs: calls.append("protagonist") or character
         )
         load_protagonist.return_value.choose_new.return_value = choice
+        load_protagonist.return_value.label.side_effect = _TEST_LABELS.get
         storyboard_builder.return_value.build.side_effect = (
             lambda **_: calls.append("storyboard") or Path("storyboard.json")
         )
@@ -359,9 +372,10 @@ def test_typed_standard_invents_the_new_protagonist_after_the_script_with_the_ru
     assert card["description"] == "a dummy new description"
     output = capsys.readouterr().out
     assert "Semilla del vídeo: 900 (aleatoria" in output
-    assert "Protagonista nueva: Persona nueva de prueba" in output
+    assert "INVENTANDO EL PERSONAJE" in output
+    assert "Aleatorio de prueba: Persona nueva de prueba" in output
     details = telemetry.complete.call_args.kwargs["summary"].details
-    assert details["Protagonista"] == "Persona nueva de prueba (nueva en este vídeo)"
+    assert details["Protagonista"] == "Aleatorio de prueba · Persona nueva de prueba"
     assert details["Semilla"] == run_seeds.describe()
     assert telemetry.complete.call_args.kwargs["stage_times"]["Protagonista"] == 0.25
 

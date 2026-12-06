@@ -99,14 +99,35 @@ class CommonOptions:
         """The chosen ``ProtagonistMenuOption`` of PROTAGONISTA.
 
         Its options, their order and their texts come from
-        config/protagonist.json («menu»): «No», «Sí, nueva en cada vídeo»
-        and one option per character.
+        config/protagonist.json («menu»): «Escena según el guion»,
+        «Personaje aleatorio» and «Mis personajes», which opens the list of
+        saved characters (with «Volver»). With no saved character it says so
+        and PROTAGONISTA is asked again.
         """
-        options = self._protagonist_loader().menu
-        self._write("\nPROTAGONISTA\n", writer)
-        for index, option in enumerate(options, start=1):
-            self._write(f"{index}. {option.label}", writer)
-        return self._select(options, selector)
+        catalog = self._protagonist_loader()
+        while True:
+            self._write("\nPROTAGONISTA\n", writer)
+            for index, option in enumerate(catalog.menu, start=1):
+                self._write(f"{index}. {option.label}", writer)
+            option = self._select(catalog.menu, selector)
+            if not option.opens_characters:
+                return option
+            character = self._select_character(catalog, writer, selector)
+            if character is not None:
+                return character
+
+    def _select_character(self, catalog, writer, selector):
+        """The saved character chosen; None to ask PROTAGONISTA again."""
+        menu = catalog.characters_menu
+        characters = catalog.character_options()
+        if not characters:
+            self._write(f"\n{menu.empty_message}", writer)
+            return None
+        self._write(f"\n{menu.title}\n", writer)
+        for index, character in enumerate(characters, start=1):
+            self._write(f"{index}. {character.label}", writer)
+        self._write(f"{len(characters) + 1}. {menu.back_label}", writer)
+        return self._select(characters + (None,), selector)
 
     def select_overlays_mode(self, writer=None, selector=None):
         options = ["on", "off"]

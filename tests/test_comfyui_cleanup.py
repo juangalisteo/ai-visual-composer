@@ -33,10 +33,12 @@ from app.modules.video_component.lossless_frame_output import (
 )
 from app.shared import comfyui_files
 from app.shared.comfyui_files import (
+    ComfyUICleanupSettings,
     ComfyUIJobFolder,
     ComfyUISettings,
     load_comfyui_settings,
 )
+from tests.comfyui_settings_helpers import comfyui_settings
 from app.shared.operational_error import OperationalError
 
 
@@ -44,11 +46,13 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 FLUX_WORKFLOW = REPOSITORY_ROOT / "config" / "comfyui_flux_workflow_api.json"
 
 
-def _settings(root, cleanup=True):
-    return ComfyUISettings(
+def _settings(root, cleanup=True, **retry):
+    return comfyui_settings(
         input_directory=root / "comfy" / "input",
         output_directory=root / "comfy" / "output",
         cleanup_after_copy=cleanup,
+        pending_file=root / "test_logs" / "test_pending.json",
+        **retry,
     )
 
 
@@ -106,6 +110,13 @@ def test_project_settings_clean_by_default():
         input_directory=Path("ComfyUI/ComfyUI/input"),
         output_directory=Path("ComfyUI/ComfyUI/output"),
         cleanup_after_copy=True,
+        cleanup=ComfyUICleanupSettings(
+            retry_attempts=5,
+            retry_wait_seconds=1.0,
+            pending_file=Path("logs/comfyui_pendientes.json"),
+            input_folders=("wan_i2v", "aivc_kontext"),
+            output_folders=("aivc_flux", "aivc_wan_lossless"),
+        ),
     )
 
 
@@ -122,6 +133,15 @@ def _valid_document():
         "input_directory": "test_comfy/input",
         "output_directory": "test_comfy/output",
         "cleanup_after_copy": False,
+        "cleanup": {
+            "retry_attempts": 3,
+            "retry_wait_seconds": 0.5,
+            "pending_file": "test_logs/test_pending.json",
+            "program_folders": {
+                "input_directory": ["test_in_folder"],
+                "output_directory": ["test_out_a", "test_out_b"],
+            },
+        },
     }
 
 
@@ -135,6 +155,13 @@ def test_settings_are_read_as_declared(tmp_path):
         input_directory=Path("test_comfy/input"),
         output_directory=Path("test_comfy/output"),
         cleanup_after_copy=False,
+        cleanup=ComfyUICleanupSettings(
+            retry_attempts=3,
+            retry_wait_seconds=0.5,
+            pending_file=Path("test_logs/test_pending.json"),
+            input_folders=("test_in_folder",),
+            output_folders=("test_out_a", "test_out_b"),
+        ),
     )
 
 
@@ -185,6 +212,65 @@ def test_each_key_is_required_and_checked(tmp_path, key, value, fragment):
     assert context.technical_metadata["key"] == key
 
 
+_MISSING = object()
+
+
+@pytest.mark.parametrize(
+    ("where", "value", "fragment"),
+    [
+        (("cleanup",), _MISSING, "no declara «cleanup»"),
+        (("cleanup",), [], "«cleanup» debe ser un objeto"),
+        (("cleanup", "retry_attempts"), _MISSING, "no declara «cleanup.retry_attempts»"),
+        (("cleanup", "retry_attempts"), 0, "«cleanup.retry_attempts» debe ser un entero de 1 o más"),
+        (("cleanup", "retry_attempts"), True, "«cleanup.retry_attempts» debe ser un entero de 1 o más"),
+        (("cleanup", "retry_attempts"), 2.0, "«cleanup.retry_attempts» debe ser un entero de 1 o más"),
+        (("cleanup", "retry_wait_seconds"), _MISSING, "no declara «cleanup.retry_wait_seconds»"),
+        (("cleanup", "retry_wait_seconds"), -1, "«cleanup.retry_wait_seconds» debe ser un número de 0 o más"),
+        (("cleanup", "retry_wait_seconds"), "1", "«cleanup.retry_wait_seconds» debe ser un número de 0 o más"),
+        (("cleanup", "pending_file"), _MISSING, "no declara «cleanup.pending_file»"),
+        (("cleanup", "pending_file"), " ", "«cleanup.pending_file» debe ser un texto no vacío"),
+        (("cleanup", "program_folders"), _MISSING, "no declara «cleanup.program_folders»"),
+        (("cleanup", "program_folders"), [], "«cleanup.program_folders» debe ser un objeto"),
+        (
+            ("cleanup", "program_folders", "input_directory"),
+            _MISSING,
+            "no declara «cleanup.program_folders.input_directory»",
+        ),
+        (
+            ("cleanup", "program_folders", "output_directory"),
+            ["test_out_a/test_sub"],
+            "«cleanup.program_folders.output_directory» debe ser una lista de nombres",
+        ),
+        (
+            ("cleanup", "program_folders", "output_directory"),
+            [".."],
+            "«cleanup.program_folders.output_directory» debe ser una lista de nombres",
+        ),
+        (
+            ("cleanup", "program_folders", "input_directory"),
+            "test_in_folder",
+            "«cleanup.program_folders.input_directory» debe ser una lista de nombres",
+        ),
+    ],
+)
+def test_each_cleanup_key_is_required_and_checked(tmp_path, where, value, fragment):
+    document = _valid_document()
+    section = document
+    for key in where[:-1]:
+        section = section[key]
+    if value is _MISSING:
+        section.pop(where[-1])
+    else:
+        section[where[-1]] = value
+    path = tmp_path / "comfyui.json"
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+    context = _config_error(path)
+
+    assert fragment in context.user_message
+    assert context.technical_metadata["key"] == ".".join(where)
+
+
 # --- ComfyUIJobFolder -------------------------------------------------------
 
 
@@ -222,8 +308,8 @@ def test_removing_a_job_deletes_only_what_the_job_created(tmp_path):
         job.path.mkdir(parents=True)
         (job.path / "file.png").write_bytes(b"job")
 
-    created.remove()
-    shared.remove()
+    created.remove(_settings(tmp_path))
+    shared.remove(_settings(tmp_path))
 
     assert _tree(root) == ["test_kept", "test_kept/other.png"]
 
@@ -234,7 +320,7 @@ def test_a_folder_that_is_not_empty_is_never_deleted(tmp_path, capsys):
     job.path.mkdir(parents=True)
     (root / "test_new" / "test_other_job").mkdir()
 
-    job.remove()
+    job.remove(_settings(tmp_path))
 
     assert _tree(root) == ["test_new", "test_new/test_other_job"]
     assert _warnings(capsys) == []
@@ -246,17 +332,95 @@ def test_a_folder_that_existed_before_the_job_stays_even_if_empty(tmp_path):
     job = ComfyUIJobFolder.before_creating(root, "test_shared/test_job")
     job.path.mkdir()
 
-    job.remove()
+    job.remove(_settings(tmp_path))
 
     assert root.is_dir()
     assert _tree(root) == ["test_shared"]
 
 
-def test_a_failed_deletion_warns_in_spanish_and_goes_on(
+def _pending(settings):
+    """Job folders noted in the pending file, as posix text."""
+    path = settings.cleanup.pending_file
+    if not path.exists():
+        return []
+    document = json.loads(path.read_text(encoding="utf-8"))
+    return [entry["path"] for entry in document["pending"]]
+
+
+def _always_busy(path, *args, **kwargs):
+    raise PermissionError(32, "El archivo está en uso", str(path))
+
+
+def test_a_busy_folder_is_tried_again_and_then_deleted(tmp_path, monkeypatch, capsys):
+    settings = _settings(tmp_path, attempts=3, wait=0.25)
+    job = ComfyUIJobFolder.before_creating(tmp_path / "comfy", "test_new/test_job")
+    job.path.mkdir(parents=True)
+    real_rmtree = shutil.rmtree
+    calls = []
+    waits = []
+
+    def busy_twice(path, *args, **kwargs):
+        calls.append(path)
+        if len(calls) < 3:
+            raise PermissionError(32, "El archivo está en uso", str(path))
+        return real_rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(comfyui_files.shutil, "rmtree", busy_twice)
+    monkeypatch.setattr(comfyui_files, "_sleep", waits.append)
+    job.remove(settings)
+
+    assert len(calls) == 3
+    assert waits == [0.25, 0.25]
+    assert not (tmp_path / "comfy" / "test_new").exists()
+    assert _pending(settings) == []
+    assert _warnings(capsys) == []
+
+
+def test_still_busy_after_every_try_is_noted_without_a_warning(
     tmp_path,
     monkeypatch,
     capsys,
 ):
+    settings = _settings(tmp_path, attempts=2)
+    job = ComfyUIJobFolder.before_creating(tmp_path / "comfy", "test_new/test_job")
+    job.path.mkdir(parents=True)
+    calls = []
+
+    def busy(path, *args, **kwargs):
+        calls.append(path)
+        raise PermissionError(32, "El archivo está en uso", str(path))
+
+    monkeypatch.setattr(comfyui_files.shutil, "rmtree", busy)
+    job.remove(settings)
+
+    assert len(calls) == 2
+    assert job.path.is_dir()
+    assert _pending(settings) == [job.path.as_posix()]
+    assert _warnings(capsys) == []
+
+
+def test_a_folder_noted_twice_is_noted_once(tmp_path, monkeypatch):
+    settings = _settings(tmp_path)
+    job = ComfyUIJobFolder.before_creating(tmp_path / "comfy", "test_new/test_job")
+    other = ComfyUIJobFolder.before_creating(tmp_path / "comfy", "test_new/test_other")
+    for folder in (job, other):
+        folder.path.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(comfyui_files.shutil, "rmtree", _always_busy)
+
+    job.remove(settings)
+    other.remove(settings)
+    job.remove(settings)
+
+    assert _pending(settings) == [job.path.as_posix(), other.path.as_posix()]
+
+
+def test_a_failed_deletion_that_cannot_be_noted_warns_in_spanish_and_goes_on(
+    tmp_path,
+    monkeypatch,
+    capsys,
+):
+    settings = _settings(tmp_path)
+    settings.cleanup.pending_file.mkdir(parents=True)  # a folder: not writable
     job = ComfyUIJobFolder.before_creating(tmp_path, "test_new/test_job")
     job.path.mkdir(parents=True)
 
@@ -264,7 +428,7 @@ def test_a_failed_deletion_warns_in_spanish_and_goes_on(
         raise PermissionError(13, "Acceso denegado")
 
     monkeypatch.setattr(comfyui_files.shutil, "rmtree", failing_rmtree)
-    job.remove()
+    job.remove(settings)
 
     assert job.path.is_dir()
     assert _warnings(capsys) == [
@@ -274,23 +438,183 @@ def test_a_failed_deletion_warns_in_spanish_and_goes_on(
     ]
 
 
-def test_a_failed_parent_deletion_warns_and_goes_on(
+def test_a_failed_parent_deletion_is_noted_and_goes_on(
     tmp_path,
     monkeypatch,
     capsys,
 ):
-    job = ComfyUIJobFolder.before_creating(tmp_path, "test_new/test_job")
+    settings = _settings(tmp_path)
+    job = ComfyUIJobFolder.before_creating(tmp_path / "comfy", "test_new/test_job")
     job.path.mkdir(parents=True)
 
     def failing_rmdir(self):
         raise PermissionError(13, "Acceso denegado")
 
     monkeypatch.setattr(Path, "rmdir", failing_rmdir)
-    job.remove()
+    job.remove(settings)
 
     assert not job.path.exists()
-    assert (tmp_path / "test_new").is_dir()
-    assert len(_warnings(capsys)) == 1
+    assert (tmp_path / "comfy" / "test_new").is_dir()
+    assert _pending(settings) == [job.path.as_posix()]
+    assert _warnings(capsys) == []
+
+
+# --- What is noted: next video and ELIMINAR OUTPUT ---------------------------
+
+
+def _note(settings, *relative_folders):
+    """Folders of the ComfyUI output noted as pending, created with a file."""
+    jobs = []
+    for relative in relative_folders:
+        job = ComfyUIJobFolder.before_creating(settings.output_directory, relative)
+        job.path.mkdir(parents=True, exist_ok=True)
+        (job.path / "file.png").write_bytes(b"job")
+        jobs.append(job)
+    for job in jobs:
+        assert comfyui_files._note_pending(job, settings.cleanup)
+    return jobs
+
+
+def test_without_a_pending_file_nothing_happens(tmp_path, capsys):
+    settings = _settings(tmp_path)
+    _foreign_files(settings)
+    before = _tree(tmp_path)
+
+    comfyui_files.clean_pending(settings)
+
+    assert _tree(tmp_path) == before
+    assert _warnings(capsys) == []
+
+
+def test_the_next_video_deletes_what_was_noted(tmp_path, capsys):
+    settings = _settings(tmp_path)
+    foreign = _foreign_files(settings)
+    (settings.output_directory / IMAGE_JOB_FOLDER).mkdir(parents=True, exist_ok=True)
+    jobs = _note(settings, f"{IMAGE_JOB_FOLDER}/test_job")
+
+    comfyui_files.clean_pending(settings)
+
+    assert not jobs[0].path.exists()
+    assert all(path.exists() for path in foreign)
+    assert not settings.cleanup.pending_file.exists()
+    assert _warnings(capsys) == []
+
+
+def test_what_is_still_busy_stays_noted_with_a_short_warning(
+    tmp_path,
+    monkeypatch,
+    capsys,
+):
+    settings = _settings(tmp_path, attempts=2)
+    (job,) = _note(settings, f"{IMAGE_JOB_FOLDER}/test_job")
+    monkeypatch.setattr(comfyui_files.shutil, "rmtree", _always_busy)
+
+    comfyui_files.clean_pending(settings)
+
+    assert job.path.is_dir()
+    assert _pending(settings) == [job.path.as_posix()]
+    assert _warnings(capsys) == [
+        "ADVERTENCIA: No se pudo borrar de ComfyUI "
+        f"«{job.path.as_posix()}»: sigue en uso. Puede borrarlo a mano."
+    ]
+
+
+def test_a_noted_folder_outside_the_program_folders_is_never_deleted(tmp_path):
+    settings = _settings(tmp_path)
+    (outside,) = _note(settings, "test_not_ours/test_job")
+    above = ComfyUIJobFolder(
+        path=settings.output_directory,
+        existing=settings.output_directory.parent,
+    )
+    assert comfyui_files._note_pending(above, settings.cleanup)
+
+    comfyui_files.clean_pending(settings)
+
+    assert outside.path.is_dir()
+    assert settings.output_directory.is_dir()
+    assert not settings.cleanup.pending_file.exists()
+
+
+def test_an_unreadable_pending_file_is_dropped(tmp_path):
+    settings = _settings(tmp_path)
+    settings.cleanup.pending_file.parent.mkdir(parents=True)
+    settings.cleanup.pending_file.write_text("{broken", encoding="utf-8")
+
+    comfyui_files.clean_pending(settings)
+
+    assert not settings.cleanup.pending_file.exists()
+
+
+def test_delete_output_empties_only_the_program_folders(tmp_path, capsys):
+    settings = _settings(tmp_path)
+    (settings.input_directory / "example.png").parent.mkdir(parents=True)
+    (settings.input_directory / "example.png").write_bytes(b"test-foreign")
+    (settings.output_directory / "ComfyUI_00001_.png").parent.mkdir(parents=True)
+    (settings.output_directory / "ComfyUI_00001_.png").write_bytes(b"test-foreign")
+    (settings.output_directory / "test_other_folder" / "a.png").parent.mkdir()
+    (settings.output_directory / "test_other_folder" / "a.png").write_bytes(b"x")
+    for folder in settings.program_folders():
+        (folder / "test_job").mkdir(parents=True)
+        (folder / "test_job" / "file.png").write_bytes(b"job")
+
+    comfyui_files.clean_program_folders(settings)
+
+    assert _tree(tmp_path / "comfy") == [
+        "input",
+        "input/example.png",
+        "output",
+        "output/ComfyUI_00001_.png",
+        "output/test_other_folder",
+        "output/test_other_folder/a.png",
+    ]
+    assert _warnings(capsys) == []
+
+
+def test_delete_output_also_deletes_what_was_noted_and_notes_what_is_busy(
+    tmp_path,
+    monkeypatch,
+):
+    settings = _settings(tmp_path)
+    (noted,) = _note(settings, f"{IMAGE_JOB_FOLDER}/test_job")
+    busy = settings.output_directory / "aivc_wan_lossless"
+    (busy / "test_job").mkdir(parents=True)
+    real_rmtree = shutil.rmtree
+
+    def busy_lossless(path, *args, **kwargs):
+        if Path(path).name == "aivc_wan_lossless":
+            raise PermissionError(32, "El archivo está en uso", str(path))
+        return real_rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(comfyui_files.shutil, "rmtree", busy_lossless)
+    comfyui_files.clean_program_folders(settings)
+
+    assert not noted.path.exists()
+    assert not (settings.output_directory / IMAGE_JOB_FOLDER).exists()
+    assert busy.is_dir()
+    assert _pending(settings) == [busy.as_posix()]
+
+
+def test_the_program_folders_of_the_config_are_the_ones_the_code_uses():
+    """Guard: every folder the code creates in ComfyUI is in «program_folders»."""
+    from app.modules.images.protagonist import KONTEXT_INPUT_FOLDER
+
+    cleanup = load_comfyui_settings(REPOSITORY_ROOT / "config" / "comfyui.json").cleanup
+    sources = {
+        path: (REPOSITORY_ROOT / path).read_text(encoding="utf-8")
+        for path in (
+            "app/modules/video_component/comfyui_video_adapter.py",
+            "app/modules/video_component/comfyui_video_backend.py",
+        )
+    }
+
+    assert KONTEXT_INPUT_FOLDER in cleanup.input_folders
+    assert 'Path("wan_i2v")' in sources["app/modules/video_component/comfyui_video_backend.py"]
+    assert "wan_i2v" in cleanup.input_folders
+    assert IMAGE_JOB_FOLDER in cleanup.output_folders
+    assert 'f"aivc_wan_lossless/{job_id}/frame"' in sources[
+        "app/modules/video_component/comfyui_video_adapter.py"
+    ]
+    assert "aivc_wan_lossless" in cleanup.output_folders
 
 
 # --- Images (Flux) ----------------------------------------------------------
@@ -442,7 +766,7 @@ def test_a_failed_image_download_keeps_the_comfyui_file(tmp_path):
     assert backend.saved[0].exists()
 
 
-def test_a_failed_image_deletion_warns_and_keeps_the_image(
+def test_a_failed_image_deletion_is_noted_and_keeps_the_image(
     tmp_path,
     monkeypatch,
     capsys,
@@ -458,8 +782,10 @@ def test_a_failed_image_deletion_warns_and_keeps_the_image(
 
     assert image.read_bytes() == _png()
     assert backend.saved[0].exists()
-    (warning,) = _warnings(capsys)
-    assert "No se pudo borrar de ComfyUI" in warning
+    assert _warnings(capsys) == []
+    (noted,) = _pending(settings)
+    assert noted == backend.saved[0].parent.as_posix()
+    assert f"/{IMAGE_JOB_FOLDER}/" in noted
 
 
 @pytest.mark.parametrize("count", [0, 2])
@@ -604,7 +930,7 @@ def test_without_cleanup_the_staged_copy_stays(tmp_path):
     assert backend.staged.exists()
 
 
-def test_a_failed_staging_deletion_warns_and_keeps_the_clip(
+def test_a_failed_staging_deletion_is_noted_and_keeps_the_clip(
     tmp_path,
     monkeypatch,
     capsys,
@@ -619,8 +945,8 @@ def test_a_failed_staging_deletion_warns_and_keeps_the_clip(
 
     assert result.output_clip.exists()
     assert backend.staged.exists()
-    (warning,) = _warnings(capsys)
-    assert "No se pudo borrar de ComfyUI" in warning
+    assert _warnings(capsys) == []
+    assert _pending(settings) == [backend.staged.parent.as_posix()]
 
 
 class _Runner:
@@ -747,7 +1073,7 @@ def test_without_cleanup_the_wan_frames_stay_in_comfyui(tmp_path):
     ]
 
 
-def test_a_failed_frames_deletion_warns_and_keeps_the_clip(
+def test_a_failed_frames_deletion_is_noted_and_keeps_the_clip(
     tmp_path,
     monkeypatch,
     capsys,
@@ -765,5 +1091,63 @@ def test_a_failed_frames_deletion_warns_and_keeps_the_clip(
 
     assert result.output_clip.exists()
     assert backend.frames.is_dir()
-    (warning,) = _warnings(capsys)
-    assert "aivc_wan_lossless/test_job" in warning
+    assert _warnings(capsys) == []
+    (noted,) = _pending(settings)
+    assert noted.endswith("aivc_wan_lossless/test_job")
+
+
+# --- When the next video starts (main.py) ------------------------------------
+
+
+def test_the_next_video_with_comfyui_first_deletes_what_was_noted(monkeypatch):
+    from unittest.mock import Mock
+
+    import main
+    from app.core.execution_request import (
+        DesignExecutionRequest,
+        StandardExecutionRequest,
+        StudioExecutionRequest,
+        TranslatorExecutionRequest,
+    )
+
+    settings = object()
+    cleaned = Mock()
+    monkeypatch.setattr(main, "load_comfyui_settings", lambda: settings)
+    monkeypatch.setattr(main, "clean_pending", cleaned)
+
+    for route in (
+        Mock(spec=StandardExecutionRequest),
+        Mock(spec=DesignExecutionRequest),
+        Mock(spec=StudioExecutionRequest),
+        Mock(spec=TranslatorExecutionRequest),
+    ):
+        main._clean_pending_comfyui_files(Mock(route=route))
+
+    assert cleaned.call_count == 2
+    assert all(call.args == (settings,) for call in cleaned.call_args_list)
+
+
+def test_main_cleans_what_was_noted_before_running_the_request():
+    from unittest.mock import Mock, patch
+
+    import main
+
+    request = Mock(project_name="test_project", overwrite_project=False)
+    events = []
+    with patch.object(main, "FormatCatalog"), patch.object(
+        main, "FontManager"
+    ), patch.object(main, "RunController") as controller, patch.object(
+        main, "_start_run_log"
+    ), patch.object(
+        main,
+        "_clean_pending_comfyui_files",
+        side_effect=lambda given: events.append(("limpieza", given)),
+    ), patch.object(
+        main,
+        "run_application",
+        side_effect=lambda request: events.append(("ejecución", request)),
+    ):
+        controller.return_value.run.return_value = request
+        assert main.main() == 0
+
+    assert events == [("limpieza", request), ("ejecución", request)]

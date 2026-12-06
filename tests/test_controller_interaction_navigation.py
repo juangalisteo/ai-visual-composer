@@ -25,6 +25,7 @@ def test_navigation_keeps_simple_pipeline_and_design_menu_contracts():
         "3. Video",
         "4. Studio",
         "5. Traductor",
+        "6. Eliminar output",
         "\nDESTINO\n",
         "1. Imagen",
         "2. Video",

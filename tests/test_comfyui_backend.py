@@ -8,16 +8,17 @@ from unittest.mock import patch
 
 from app.modules.images.backends import ComfyUIBackend, ComfyUIBackendError
 from app.modules.images.image_builder import ImageBuilder
-from app.shared.comfyui_files import ComfyUISettings
+from tests.comfyui_settings_helpers import comfyui_settings
 from app.shared.operational_error import OperationalError
 
 
 # Without the cleanup the workflow is the one sent before I5b (see
 # test_comfyui_cleanup.py for the cleanup).
-KEEP_COMFYUI_FILES = ComfyUISettings(
+KEEP_COMFYUI_FILES = comfyui_settings(
     input_directory=Path("test_comfyui/input"),
     output_directory=Path("test_comfyui/output"),
     cleanup_after_copy=False,
+    pending_file=Path("test_comfyui/test_pending.json"),
 )
 
 

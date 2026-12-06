@@ -2,11 +2,15 @@ import re
 from pathlib import Path
 
 
+# Project of output/ used without a name; ELIMINAR OUTPUT never deletes it.
+DEFAULT_PROJECT_NAME = "default_project"
+
+
 class ProjectManager:
 
     def __init__(self, project_name=None):
         if project_name is None:
-            project_name = "default_project"
+            project_name = DEFAULT_PROJECT_NAME
 
         self.project_name = self._sanitize_name(
             project_name
@@ -93,7 +97,7 @@ class ProjectManager:
         name = name.strip()
 
         if not name:
-            name = "default_project"
+            name = DEFAULT_PROJECT_NAME
 
         name = re.sub(
             r'[<>:"/\\|?*]',

@@ -22,6 +22,7 @@ from app.modules.video.intro_outro import (
     IntroOutroPlan,
     IntroOutroSelection,
 )
+from app.modules.images.protagonist import load_protagonist
 from app.shared.operational_error import OperationalError
 from app.shared.profile_identity import (
     OperationalProfileKey,
@@ -29,6 +30,9 @@ from app.shared.profile_identity import (
 )
 from app.shared.profile_resolver import OperationalProfileDescriptor
 from app.shared.subtitle_profile_identity import SubtitleProfileKey
+
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 
 
 class FakeConfigManager:
@@ -296,6 +300,21 @@ def fake_script_execute(
 
 
 class ScriptOnlyModeTest(unittest.TestCase):
+
+    def setUp(self):
+        # Each test runs from an empty folder: the real PROTAGONISTA texts
+        # (summary) and no ComfyUI cleanup (main.py) come from here.
+        catalog = load_protagonist(REPOSITORY_ROOT / "config" / "protagonist.json")
+        for target, options in (
+            (
+                "app.modules.standard.execution_coordinator.load_protagonist",
+                {"return_value": catalog},
+            ),
+            ("main._clean_pending_comfyui_files", {}),
+        ):
+            patcher = patch(target, **options)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def test_main_script_component_does_not_generate_from_topic(self):
         with tempfile.TemporaryDirectory() as temp_dir:

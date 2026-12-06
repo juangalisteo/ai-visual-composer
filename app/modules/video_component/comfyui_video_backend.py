@@ -590,7 +590,7 @@ class ComfyUIVideoBackend:
                 path=capture_directory,
                 existing=capture_directory.parent,
             )
-        capture_folder.remove()
+        capture_folder.remove(self.comfyui_settings)
 
     def _history(
         self,
@@ -698,7 +698,7 @@ class ComfyUIVideoBackend:
                 "El backend no puede limpiar la imagen fuente original.",
                 category="INPUT_VALIDATION_ERROR",
             )
-        job_folder.remove()
+        job_folder.remove(self.comfyui_settings)
 
     def _owned_staged_path(self, staged_input):
         input_root = self.comfyui_input_dir.resolve()

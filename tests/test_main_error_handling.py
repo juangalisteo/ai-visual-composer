@@ -347,7 +347,9 @@ class MainErrorHandlingTest(unittest.TestCase):
         ) as controller_mock, patch(
             "main.run_application",
             side_effect=error,
-        ), patch("builtins.print") as print_mock:
+        ), patch("main._clean_pending_comfyui_files"), patch(
+            "builtins.print"
+        ) as print_mock:
             controller_mock.return_value.run.return_value = self.design_request()
             result = main.main()
         return result, print_mock.call_args.args[0]
