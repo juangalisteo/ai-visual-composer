@@ -1,4 +1,4 @@
-"""PROTAGONISTA «Sí, nueva en cada vídeo» (PRV): a new person for each run.
+"""PROTAGONISTA «Personaje aleatorio» (PRV): a new person for each run.
 
 Ollama reads the script and returns a character card with the fields of
 ``config/protagonist.json``: ``display_name`` (Spanish, for the record),
@@ -10,8 +10,8 @@ to Ollama as its ``seed`` (one more per attempt), so the same seed asks for
 the same person and two videos do not converge on the same kind of person.
 
 If no attempt of ``new_per_video.max_attempts`` gives a valid card, the run
-stops with a clear error: it never falls back to a fixed character or to «No».
-The card is saved in the project, next to the reference portrait.
+stops with a clear error: it never falls back to a fixed character or to
+«Escena según el guion». The card is saved in the project, next to the reference portrait.
 """
 
 import json

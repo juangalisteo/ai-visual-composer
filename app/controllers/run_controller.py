@@ -8,7 +8,13 @@ from app.controllers.interaction.contracts import (
 from app.controllers.interaction.intro_outro_selection import (
     IntroOutroSelector,
 )
-from app.controllers.interaction.navigation import Navigation
+from app.controllers.interaction.delete_output_selection import (
+    DeleteOutputSelection,
+)
+from app.controllers.interaction.navigation import (
+    DELETE_OUTPUT_PIPELINE,
+    Navigation,
+)
 from app.controllers.interaction.profile_selection import ProfileSelection
 from app.controllers.interaction.resource_selection import ResourceSelection
 from app.controllers.interaction.subtitle_selection import SubtitleSelection
@@ -98,6 +104,7 @@ class RunController:
         subtitle_selection=None,
         format_catalog=None,
         translator_selection=None,
+        delete_output_selection=None,
     ):
         self.profile_resolver = (
             profile_resolver
@@ -204,9 +211,20 @@ class RunController:
             self._exit_application,
             self.resource_selection,
         )
+        self.delete_output_selection = (
+            delete_output_selection
+            or DeleteOutputSelection(
+                self.terminal,
+                self._exit_application,
+            )
+        )
 
     def run(self):
+        # ELIMINAR OUTPUT (OUT) always ends back at the main menu.
         visual_pipeline = self.select_visual_pipeline()
+        while visual_pipeline == DELETE_OUTPUT_PIPELINE:
+            self.delete_output()
+            visual_pipeline = self.select_visual_pipeline()
         script_source = "generated"
         design_target = ""
 
@@ -322,6 +340,12 @@ class RunController:
 
     def select_visual_pipeline(self):
         return self.navigation.select_visual_pipeline(
+            writer=self._print,
+            selector=self._select_from_list,
+        )
+
+    def delete_output(self):
+        self.delete_output_selection.run(
             writer=self._print,
             selector=self._select_from_list,
         )

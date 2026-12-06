@@ -23,7 +23,7 @@ from app.modules.images.image_quality import (
     apply_image_quality,
     load_image_quality,
 )
-from app.shared.comfyui_files import ComfyUISettings
+from tests.comfyui_settings_helpers import comfyui_settings
 from app.shared.operational_error import OperationalError
 
 
@@ -298,10 +298,11 @@ class _CapturingBackend(ComfyUIBackend):
     def __init__(self, **kwargs):
         super().__init__(
             workflow_path=FLUX_WORKFLOW,
-            comfyui_settings=ComfyUISettings(
+            comfyui_settings=comfyui_settings(
                 input_directory=Path("test_in"),
                 output_directory=Path("test_out"),
                 cleanup_after_copy=False,
+                pending_file=Path("test_out/test_pending.json"),
             ),
             **kwargs,
         )

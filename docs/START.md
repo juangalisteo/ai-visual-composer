@@ -104,6 +104,7 @@ AI VISUAL COMPOSER
 3. Video
 4. Studio
 5. Traductor
+6. Eliminar output
 ```
 
 | Opción | Para qué sirve | Apartado |
@@ -113,6 +114,7 @@ AI VISUAL COMPOSER
 | Video | Como Imagen, pero cada imagen se convierte en un clip de vídeo | [5](#5-guion-imagen-y-video) |
 | Studio | Terminar vídeos, audios y SRT que ya tienes | [7](#7-studio) |
 | Traductor | Entender en español un vídeo que habla en inglés | [8](#8-traductor) |
+| Eliminar output | Borrar un proyecto de `output/` o todos, siempre después de confirmar | [9](#eliminar-output) |
 
 Tres preguntas salen en casi todas las rutas:
 
@@ -124,8 +126,8 @@ Tres preguntas salen en casi todas las rutas:
   quitan del nombre. Si la carpeta `output/<proyecto>/` ya existe, pregunta
   «El proyecto «X» ya existe.» con «1. Sobrescribir» (se borra solo esa carpeta
   antes de empezar) y «2. Poner otro nombre» (vuelve a pedir el nombre). Si el
-  nombre es nuevo, no pregunta nada más. Ningún menú borra los demás proyectos:
-  los proyectos viejos se borran a mano.
+  nombre es nuevo, no pregunta nada más. Los proyectos viejos se borran con
+  «6. Eliminar output» ([apartado 9](#eliminar-output)) o a mano.
 
 ---
 
@@ -203,20 +205,24 @@ Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#
   La rápida necesita la LoRA en `ComfyUI/ComfyUI/models/loras/`
   ([ARCHITECTURE.md, apartado 16](ARCHITECTURE.md#16-imágenes)). Los clips de
   Wan de VIDEO no cambian.
-- **PROTAGONISTA:** «1. No (cada escena con sus propias personas)», como
-  siempre; «2. Sí, nueva en cada vídeo»: Ollama lee el guion e inventa una
-  persona que encaje con la historia (edad, rasgos, pelo y ropa), distinta en
-  cada vídeo y distinta de los personajes fijos; su ficha queda en
-  `images/protagonista.json`. Después, una opción por cada personaje fijo de
-  `config/protagonist.json` (hoy «3. Mujer de unos 30 años»). Con una
+- **PROTAGONISTA:** «1. Escena según el guion» (la de siempre): cada escena
+  dibuja lo que pida el guion. «2. Personaje aleatorio»: Ollama lee el guion e
+  inventa una persona que encaje con la historia (edad, rasgos, pelo y ropa),
+  distinta en cada vídeo y distinta de tus personajes guardados; su ficha queda
+  en `images/protagonista.json`. «3. Mis personajes»: abre la lista de las
+  fichas guardadas en `characters` de `config/protagonist.json`, con
+  «Volver» al final. Hoy no hay ninguna guardada: dice «Aún no hay personajes
+  guardados.» y vuelve a preguntar PROTAGONISTA. El registro y el resumen dicen
+  la opción elegida y, con una persona, quién («Personaje aleatorio · Hombre de
+  unos 40 años con cicatriz»). Con una
   protagonista, el storyboard marca las escenas en las que sale; el programa
   hace primero su retrato de referencia con Flux (`images/protagonista.png`) y
   esas escenas las genera **Flux Kontext** a partir del retrato: la misma cara
   en todas. Cada una tarda unos 3 min en el
   portátil de 8 GB (el doble que una Normal, también en «Rápida»). Necesita el
   modelo de Kontext y el nodo GGUF de ComfyUI
-  ([INSTALL.md](INSTALL.md#flux-kontext-protagonista)); sin ellos, «Sí» se
-  para con un error antes de empezar
+  ([INSTALL.md](INSTALL.md#flux-kontext-protagonista)); sin ellos, «2» y «3»
+  se paran con un error antes de empezar
   ([ARCHITECTURE.md, apartado 16](ARCHITECTURE.md#16-imágenes)).
 - **OVERLAYS:** «1. Sí» superpone vídeos de `assets/videos/overlays/` sobre el
   vídeo final; «2. No», sin ellos.
@@ -505,6 +511,33 @@ Lista completa de carpetas y archivos:
 [ARCHITECTURE.md, apartado 10](ARCHITECTURE.md#10-salida). `output/` está fuera
 de Git: se puede borrar cuando quieras.
 
+### Eliminar output
+
+«6. Eliminar output» del menú principal borra proyectos de `output/`:
+
+```text
+ELIMINAR OUTPUT
+
+1. Un proyecto
+2. Todos los proyectos
+3. Volver
+```
+
+- **Un proyecto**: lista los proyectos con su tamaño («1. 2 (44,6 MB)») y
+  eliges uno.
+- **Todos los proyectos**: dice cuántos son y cuánto ocupan en total.
+- Antes de borrar pregunta siempre «¿Seguro que quieres borrar «2» (44,6 MB)?»
+  con «1. Sí» y «2. No». No hay respuesta por defecto: hay que escribir 1 o 2.
+  Con «No» no se borra nada.
+- `output/default_project` no sale en la lista y nunca se borra.
+- Si un archivo del proyecto está abierto en otro programa (un reproductor, un
+  editor de vídeo…), lo dice y **no borra nada**: ciérralo y vuelve a
+  intentarlo.
+- Al borrar, vacía también las carpetas que el programa deja en ComfyUI
+  (`aivc_flux` y `aivc_wan_lossless` de `ComfyUI/ComfyUI/output/`, `wan_i2v` y
+  `aivc_kontext` de `ComfyUI/ComfyUI/input/`). Nada más de ComfyUI.
+- Al terminar (o con «Volver»), vuelve al menú principal.
+
 ---
 
 ## 10. Problemas frecuentes
@@ -541,6 +574,8 @@ La tabla recoge los mensajes más frecuentes:
 | «El vídeo «X» no tiene audio: el TRADUCTOR necesita la voz en inglés.» | Usa un vídeo con sonido |
 | «Ollama no dio una traducción válida de la frase N tras 3 intentos …» | Vuelve a lanzar. Si se repite, mira esa frase en `<proyecto>_en.srt` y `registro.txt` (las respuestas de Ollama) |
 | «ERROR INTERNO / Se produjo un error interno inesperado. / Operación: Ejecución principal / Diagnóstico técnico: logs/error_interno_….txt» | Es un fallo del programa, no de tus archivos. El detalle queda en ese archivo de `logs/`: avisa, adjunta el archivo (puede incluir rutas de tu equipo) y di qué ruta y qué opciones elegiste. Si no sale la línea «Diagnóstico técnico», el archivo no se pudo guardar: copia las líneas de la terminal |
+| «No se puede borrar «X»: uno de sus archivos está abierto en otro programa. No se ha borrado nada; …» | Cierra el programa que tiene abierto ese archivo y vuelve a «6. Eliminar output» |
+| «ADVERTENCIA: No se pudo borrar de ComfyUI «…»: sigue en uso. Puede borrarlo a mano.» | ComfyUI aún tiene abierto ese archivo. El programa lo vuelve a intentar al empezar cada vídeo y con «6. Eliminar output»; también puedes borrar esa carpeta a mano con ComfyUI cerrado |
 | Una generación tarda mucho | Es normal: Ollama y Wan no tienen tiempo límite. Espera o córtala con Ctrl+C |
 | Falta una dependencia o un programa externo | [INSTALL.md](INSTALL.md) |
 

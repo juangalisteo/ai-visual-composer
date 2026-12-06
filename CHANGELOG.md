@@ -8,14 +8,26 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Añadido
 
+- **ELIMINAR OUTPUT vuelve, ahora seguro** (opción 6 del menú principal):
+  «1. Un proyecto» lista los proyectos de `output/` con su tamaño en MB y
+  borra el que elijas; «2. Todos los proyectos» dice cuántos son y cuánto
+  ocupan en total; «3. Volver». Siempre pregunta antes de borrar («¿Seguro que
+  quieres borrar «2» (44,6 MB)?», «1. Sí · 2. No», sin respuesta por defecto:
+  hay que escribir 1 o 2), nunca lista ni borra `output/default_project` y
+  después vuelve al menú principal. Si un archivo del proyecto está abierto en
+  otro programa, lo dice y no borra nada (el proyecto se renombra antes de
+  borrarlo y Windows no deja renombrarlo con un archivo abierto). Al borrar,
+  vacía también las carpetas que el programa deja en ComfyUI (`aivc_flux` y
+  `aivc_wan_lossless` de su `output/`, `wan_i2v` y `aivc_kontext` de su
+  `input/`; nada más de ComfyUI). Textos en `config/delete_output.json`.
 - **Cada vídeo es distinto aunque el guion sea el mismo** (GUION, IMAGEN y
   VIDEO). Cada vídeo saca una semilla al empezar y de ella salen las de sus
   imágenes, el retrato de la protagonista y los clips de Wan; sale en el
   registro, en el resumen y en los manifiestos, para poder repetir un vídeo.
   `"seed_mode": "fixed"` en `images` del perfil vuelve a la semilla fija.
   DISEÑO no cambia.
-- **PROTAGONISTA «Sí, nueva en cada vídeo»** (la segunda opción del menú;
-  después, una por cada personaje fijo). Ollama lee el guion e inventa una
+- **PROTAGONISTA «Personaje aleatorio»** (la segunda opción del menú).
+  Ollama lee el guion e inventa una
   persona que encaje con la historia y no se parezca a los personajes fijos;
   su ficha se guarda en `images/protagonista.json` del proyecto. Si Ollama no
   da una ficha válida, el vídeo se para con un error (nunca cambia solo a
@@ -89,6 +101,15 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Cambiado
 
+- **Menú PROTAGONISTA**: «1. Escena según el guion» (antes «No»: cada escena
+  dibuja lo que pida el guion), «2. Personaje aleatorio» (antes «Sí, nueva en
+  cada vídeo»; funciona igual) y «3. Mis personajes», que abre la lista de las
+  fichas guardadas en `config/protagonist.json` (con «Volver»). La ficha de
+  ejemplo «Mujer de unos 30 años» se quita: la lista queda vacía hasta que
+  guardes alguna, y entonces «Mis personajes» dice «Aún no hay personajes
+  guardados.» y vuelve a preguntar. Textos y orden, en el `menu` de
+  `config/protagonist.json`. El registro y el resumen dicen la opción
+  elegida («Protagonista: Personaje aleatorio · Hombre de unos 40 años…»).
 - **TRADUCTOR con Chatterbox, unas 5 veces más rápido en la voz.** Antes
   lanzaba un proceso por frase y en cada uno arrancaba Python, importaba torch
   y cargaba el modelo (unos 14 s de cada 18). Ahora lee todas las frases en un
@@ -109,6 +130,14 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Corregido
 
+- **«ADVERTENCIA: No se pudo borrar de ComfyUI …»** cuando ComfyUI aún tenía
+  abierta la imagen que el programa acababa de copiar. Ahora el borrado se
+  reintenta unas veces con una espera (`retry_attempts` y
+  `retry_wait_seconds` de `cleanup` en `config/comfyui.json`); si aun así no
+  se puede, la carpeta se apunta (`pending_file`, en `logs/`) y se borra al
+  empezar el siguiente vídeo o con ELIMINAR OUTPUT, sin aviso en pantalla.
+  Solo si tampoco se puede entonces sale un aviso corto. Ollama y WAN siguen
+  sin tiempo límite.
 - **Una palabra de 0 s de Whisper devolvía su línea al reparto por letras.**
   Whisper escribe a veces una palabra que empieza y acaba en el mismo instante;
   en los perfiles que resaltan la palabra que suena, toda su línea se repartía

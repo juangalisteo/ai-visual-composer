@@ -90,11 +90,13 @@ python main.py
    ↓
 main.py                      valida config/formats.json y config/fonts.json antes del primer menú
    ↓
-RunController.run()          menús → ApplicationExecutionRequest
+RunController.run()          menús → ApplicationExecutionRequest («6. Eliminar output» vuelve aquí)
    ↓
 (Sobrescribir)               OutputManager().remove_project() borra solo output/<proyecto>/
    ↓
 registro                     abre output/<proyecto>/registro.txt (app/shared/run_log.py)
+   ↓
+(ComfyUI pendiente)          GUION, IMAGEN, VIDEO y DISEÑO: borra lo apuntado en logs/comfyui_pendientes.json
    ↓
 run_application(request)     app/core/start.py: elige el coordinador por el tipo de ruta
    ↓
@@ -121,6 +123,25 @@ devuelve una `ApplicationExecutionRequest` (`app/core/execution_request.py`):
 
 Cada tipo de ruta comprueba sus datos al construirse; por ejemplo,
 `StandardExecutionRequest` solo acepta los modos del menú MODO.
+
+**ELIMINAR OUTPUT.** «6. Eliminar output» del menú principal no da petición:
+`RunController.run()` abre `DeleteOutputSelection`
+(`app/controllers/interaction/delete_output_selection.py`) y, al terminar,
+vuelve a mostrar el menú principal. El submenú tiene «1. Un proyecto» (lista
+de los proyectos de `output/` con su tamaño en MB), «2. Todos los proyectos»
+(cuántos son y cuánto ocupan) y «3. Volver». Antes de borrar pregunta siempre
+«¿Seguro que quieres borrar NOMBRE (N MB)?» con «1. Sí · 2. No», sin respuesta
+por defecto. `OutputProjects` (`app/managers/output_deletion.py`) lista y borra:
+nunca lista ni borra el proyecto sin nombre (`DEFAULT_PROJECT_NAME` de
+`ProjectManager`, `default_project`, sin distinguir mayúsculas) ni una carpeta
+que no esté directamente dentro de `output/`. Cada proyecto se **renombra
+antes** de borrarlo (al nombre de `deleting_folder`): Windows no deja renombrar
+una carpeta con un archivo abierto, así que, si uno está abierto, no se borra
+nada y se dice claramente (con varios, los ya renombrados recuperan su nombre).
+Si el borrado del renombrado falla a medias, dice dónde queda lo que falta.
+Después de borrar, `clean_program_folders` vacía las carpetas del programa en
+ComfyUI ([apartado 17](#17-clips-de-vídeo-i2v)). Los textos están en
+`config/delete_output.json` ([apartado 19](#19-perfiles-y-configuración)).
 
 **El despachador.** `run_application(request)` (`app/core/start.py`) prepara el
 `ConfigManager` con la clave operacional (y la voz elegida, en la ruta estándar)
@@ -409,7 +430,9 @@ dado en el menú PROYECTO (obligatorio). Si esa carpeta ya existe, el menú
 pregunta «1. Sobrescribir» o «2. Poner otro nombre»; con «Sobrescribir», antes de
 empezar se borra solo `output/<proyecto>/` (nunca otra carpeta: un nombre como
 «..» no es válido); si algún archivo está abierto en otro programa, la ejecución
-se para y lo avisa. Ningún menú vacía `output/` entero.
+se para y lo avisa. «6. Eliminar output» borra un proyecto o todos, siempre
+después de confirmar y nunca `output/default_project`
+([apartado 3](#3-flujo-de-ejecución)).
 
 | Ruta | Contenido |
 |---|---|
@@ -725,7 +748,7 @@ tarea (`prompts/tasks/storyboard.txt`), los criterios de diseño del tono
 - Los criterios piden no proponer objetos con letras (libros abiertos,
   periódicos, carteles, pantallas, etiquetas…) y mostrar sin letras lo que
   hable de leer o estudiar.
-- **PROTAGONISTA: Sí.** El prompt lleva al final el bloque
+- **Con protagonista** («Personaje aleatorio» o «Mis personajes»). El prompt lleva al final el bloque
   `prompts/templates/storyboard_protagonist.txt` con la `description` del
   personaje (`{descripcion}`): las escenas cuyo texto habla de esa persona la
   muestran como sujeto principal, y cada escena lleva el campo
@@ -733,8 +756,8 @@ tarea (`prompts/tasks/storyboard.txt`), los criterios de diseño del tono
   declara también: como prohíbe cualquier otro campo, pedirlo solo en el prompt
   deja a Ollama atascado dentro de un texto (pasó en J2: 3 h y 448 000
   caracteres). `StoryboardValidator` exige un verdadero o falso en cada escena
-  y `storyboard.json` lo guarda. Con «No», el prompt, el esquema y las llamadas
-  son los de siempre.
+  y `storyboard.json` lo guarda. Con «Escena según el guion», el prompt, el
+  esquema y las llamadas son los de siempre.
 
 ---
 
@@ -820,8 +843,8 @@ images/scene_*.png + images/images_manifest.json
   licencia que Flux dev. El resumen dice «Calidad de imagen» y el registro, los
   pasos y la LoRA.
 
-- **Protagonista (J2).** Con «PROTAGONISTA: Sí» la petición lleva el `id` del
-  personaje (`protagonist`) y el coordinador comprueba, antes de nada, que
+- **Protagonista (J2).** Con un personaje de «Mis personajes» la petición lleva
+  el `id` del personaje (`protagonist`) y el coordinador comprueba, antes de nada, que
   existan el workflow de Kontext, su modelo y el retrato declarado (si no,
   error CONFIG). Antes de la primera escena, `ImageBuilder` hace el retrato de
   referencia con Flux (`prompts/image/protagonist_reference.txt` con la
@@ -840,13 +863,20 @@ images/scene_*.png + images/images_manifest.json
   `config/protagonist.json`: Kontext no cambia con CALIDAD DE IMAGEN. El
   retrato se copia a la entrada de ComfyUI (`input/aivc_kontext/<trabajo>/`)
   solo mientras se genera cada escena. El manifiesto guarda en esas escenas la
-  instrucción enviada y `protagonist` (personaje y retrato), y el resumen,
-  «Protagonista». Las demás escenas van con Flux como siempre. En el portátil
+  instrucción enviada y `protagonist` (personaje y retrato). Las demás escenas van con Flux como siempre. En el portátil
   de 8 GB, ~170 s por escena de Kontext frente a ~90 s de Flux.
-- **Protagonista nueva en cada vídeo (PRV).** El menú PROTAGONISTA sale de
-  `menu` de `config/protagonist.json`, en su orden: «No», «Sí, nueva en cada
-  vídeo» y una opción por personaje (su `display_name`). Con «Sí, nueva en
-  cada vídeo» la petición lleva `new_protagonist` y el coordinador comprueba
+- **Menú PROTAGONISTA (OUT).** Sale de `menu` de `config/protagonist.json`,
+  en su orden y con sus textos: «1. Escena según el guion» (`none`: la
+  petición sin protagonista; cada escena dibuja lo que pida el guion),
+  «2. Personaje aleatorio» (`new_per_video`, abajo) y «3. Mis personajes»
+  (`characters`), que abre la lista de las fichas de `characters` (con su
+  `display_name`) y «Volver». Si no hay ninguna, dice `empty_message` («Aún no
+  hay personajes guardados.») y vuelve a preguntar PROTAGONISTA. La lista
+  puede estar vacía (hoy lo está). El resumen dice siempre «Protagonista»: la
+  opción y, con una persona, quién («Personaje aleatorio · Hombre de unos 40
+  años con cicatriz»).
+- **Personaje aleatorio (PRV).** Con «Personaje aleatorio» la petición lleva
+  `new_protagonist` y el coordinador comprueba
   Kontext antes de nada; con el guion listo, `NewProtagonistWriter`
   (`app/modules/images/new_protagonist.py`) le pide a Ollama
   (`protagonist` de `config/ai.json`, sin tiempo límite) una ficha con
@@ -860,9 +890,10 @@ images/scene_*.png + images/images_manifest.json
   semilla pide la misma persona. Si tras `new_per_video.max_attempts` intentos no hay una
   ficha válida (JSON, los cuatro textos, una `description` distinta de las
   fijas), la ejecución se para con un error VALIDATION: **nunca** pasa a un
-  personaje fijo ni a «No». La ficha se guarda en `images/protagonista.json`
+  personaje fijo ni a «Escena según el guion». La ficha se guarda en `images/protagonista.json`
   (con la forma de las de `config/protagonist.json`: copiarla allí conserva a
-  esa persona) y sale en la terminal y en el registro; luego todo sigue como
+  esa persona) y sale en la terminal y en el registro («Personaje aleatorio:
+  …», tras «INVENTANDO EL PERSONAJE»); luego todo sigue como
   con un personaje fijo (retrato con la semilla del vídeo, Kontext).
 - Ollama no interviene en estas etapas: la imagen parte solo de la Visual
   Truth del storyboard.
@@ -946,8 +977,20 @@ video_clips/scene_NNN.mkv + video_clips/video_clips_manifest.json
   y cada imagen de Flux su PNG (`output/aivc_flux/<trabajo>/`). Con
   `cleanup_after_copy` de `config/comfyui.json` (activado), en cuanto se han
   copiado al proyecto se borra la carpeta de ese trabajo y las carpetas vacías
-  que creó encima; nada más de ComfyUI. Si un borrado falla, la terminal lo
-  avisa y la ejecución sigue ([apartado 19](#19-perfiles-y-configuración)).
+  que creó encima; nada más de ComfyUI. Si ComfyUI aún tiene abierto un
+  archivo, el borrado se reintenta (`retry_attempts` veces, con
+  `retry_wait_seconds` entre una y otra); si aun así falla, la carpeta se
+  apunta en `pending_file` sin aviso en pantalla y la ejecución sigue. Lo
+  apuntado se borra al empezar el siguiente vídeo con ComfyUI (`main.py`,
+  `clean_pending`, antes de GUION, IMAGEN, VIDEO y DISEÑO) o con ELIMINAR
+  OUTPUT; solo lo que esté dentro de las carpetas del programa
+  (`program_folders`). Si tampoco se puede entonces, un aviso corto
+  («… sigue en uso. Puede borrarlo a mano.») y sigue apuntado. Solo si no se
+  puede apuntar, el aviso de antes. ELIMINAR OUTPUT, además, vacía las
+  carpetas del programa (`clean_program_folders`: `aivc_flux` y
+  `aivc_wan_lossless` de `output/`, `wan_i2v` y `aivc_kontext` de `input/`).
+  Los reintentos no tocan Ollama ni Wan
+  ([apartado 19](#19-perfiles-y-configuración)).
 - DISEÑO → Video usa el mismo `VideoComponentBuilder` para su único
   clip ([apartado 7](#7-diseño)).
 - La llamada a Wan no tiene tiempo límite, a propósito
@@ -1032,8 +1075,9 @@ Todo lo que cambia entre ejecuciones está en `config/` y `prompts/`:
 | `config/translator.json` | TRADUCTOR: carpetas, idioma de Whisper, formatos, frases, traducción y nombres de los archivos ([apartado 21](#21-traductor)). Todas las claves son obligatorias: si falta una o no vale, error CONFIG que nombra el archivo y la clave |
 | `config/studio.json` | STUDIO, común a los dos formatos: `video_audio_srt.audio_tail_margin_seconds` (0,1 s), diferencia por debajo de la cual el audio de VIDEO + AUDIO \| SRT cuenta como igual al vídeo, y `word_times.file_suffix` (`_palabras.json`), final del nombre del archivo con el tiempo de cada palabra que se guarda junto a cada SRT de Whisper ([apartado 8](#8-studio)). Obligatorias: si falta una, error CONFIG que nombra el archivo |
 | `config/subtitle_safe_areas.json` | Zonas seguras de cada formato (`vertical.keep_out`: lista de zonas `{left, top, right, bottom}`, fracciones del vídeo) para los perfiles con `shrink_to_fit` sin `keep_out` ([SUBTITLES.md §5](SUBTITLES.md#5-render_style-cómo-se-ve)). Si falta o no vale, error CONFIG que nombra el archivo |
-| `config/comfyui.json` | ComfyUI: sus carpetas `input/` y `output/`, si se borra lo que deja el programa una vez copiado al proyecto y los modos de CALIDAD DE IMAGEN (ver abajo) |
-| `config/protagonist.json` | PROTAGONISTA ([apartado 16](#16-imágenes)): `kontext` (`workflow`, `model`, `model_directory`, `steps`, `guidance`) , `menu` (las opciones del menú en su orden: `none` y `new_per_video` con su `label`, y `characters`, que pone ahí una opción por personaje), `new_per_video` (`id` técnico de la protagonista nueva, `max_attempts` de Ollama y `casting`: listas `people` y `ages`, de las que la semilla del vídeo elige el punto de partida) y `characters`, cada uno con `id` técnico, `display_name` (solo menú), `subject`, `description` (storyboard y retrato), `identity` (lo que Kontext conserva), `reference_image` (null: lo genera el programa) y `reference_seed`. Se lee al mostrar el menú PROTAGONISTA. Todas las claves son obligatorias: si falta una o no vale, error CONFIG que nombra el archivo y la clave |
+| `config/comfyui.json` | ComfyUI: sus carpetas `input/` y `output/`, si se borra lo que deja el programa una vez copiado al proyecto, cómo se reintenta y dónde se apunta lo que no se pudo borrar, las carpetas del programa y los modos de CALIDAD DE IMAGEN (ver abajo) |
+| `config/delete_output.json` | ELIMINAR OUTPUT ([apartado 3](#3-flujo-de-ejecución)): `main_menu_label`, `title`, `menu` (las opciones en su orden: `one`, `all` y `back`, cada una con su `label`), los textos que salen (`projects_title`, `project_line`, `no_projects`, `all_projects`, `all_projects_single`, `project_name`, `all_projects_name`, `confirm`, `yes`, `no`, `deleted`, `kept`, `file_in_use`, `partly_deleted`) y `deleting_folder`, el nombre que lleva un proyecto mientras se borra. Los textos llevan sus campos entre llaves (`{name}`, `{size}`, `{count}`, `{folder}`). Todas las claves son obligatorias: si falta una, no vale o usa un campo que no existe, error CONFIG que nombra el archivo y la clave |
+| `config/protagonist.json` | PROTAGONISTA ([apartado 16](#16-imágenes)): `kontext` (`workflow`, `model`, `model_directory`, `steps`, `guidance`) , `menu` (las opciones del menú en su orden, cada una con su `label`: `none`, `new_per_video` y `characters`, que además lleva `title`, `empty_message` y `back_label` de la lista «Mis personajes»), `new_per_video` (`id` técnico del personaje aleatorio, `max_attempts` de Ollama y `casting`: listas `people` y `ages`, de las que la semilla del vídeo elige el punto de partida) y `characters` (las fichas guardadas; la lista puede estar vacía), cada una con `id` técnico, `display_name` (menú, registro y resumen), `subject`, `description` (storyboard y retrato), `identity` (lo que Kontext conserva), `reference_image` (null: lo genera el programa) y `reference_seed`. Se lee al mostrar el menú PROTAGONISTA. Todas las claves son obligatorias: si falta una o no vale, error CONFIG que nombra el archivo y la clave |
 | `config/voice_configs/*.json` | Una voz por documento ([apartado 13](#13-voz-y-música)) |
 | `config/comfyui_flux_workflow_api.json`, `config/comfyui_flux_kontext_workflow_api.json`, `config/comfyui_wan22_ti2v_i2v_workflow_api.json` | Workflows de ComfyUI para imágenes (Flux), escenas del protagonista (Flux Kontext) y clips (Wan) |
 | `config/profiles/<componente>/<formato>/*.json` | Perfil operacional; en VIDEO, también el documento Wan |
@@ -1123,6 +1167,10 @@ el archivo y la clave:
 | `input_directory` | Carpeta `input/` de ComfyUI (`ComfyUI/ComfyUI/input`): ahí se copia la imagen de cada clip de Wan |
 | `output_directory` | Carpeta `output/` de ComfyUI (`ComfyUI/ComfyUI/output`): ahí guarda ComfyUI cada imagen y los fotogramas de cada clip |
 | `cleanup_after_copy` | `true` (por defecto): al terminar cada imagen o clip, una vez copiado al proyecto, se borra de ComfyUI solo lo que dejó ese trabajo (su carpeta, ver [apartado 17](#17-clips-de-vídeo-i2v)). `false`: se conserva todo, como antes |
+| `cleanup.retry_attempts` | Intentos de cada borrado (5; 1 o más): ComfyUI puede tener aún abierto el archivo que se acaba de copiar |
+| `cleanup.retry_wait_seconds` | Espera entre dos intentos (1,0 s; 0 o más) |
+| `cleanup.pending_file` | JSON donde se apunta la carpeta que no se pudo borrar tras todos los intentos (`logs/comfyui_pendientes.json`, ignorada por Git); se borra al empezar el siguiente vídeo o con ELIMINAR OUTPUT, y el archivo desaparece cuando no queda nada |
+| `cleanup.program_folders` | Nombres de las carpetas que crea el programa en ComfyUI: `input_directory` (`wan_i2v`, `aivc_kontext`) y `output_directory` (`aivc_flux`, `aivc_wan_lossless`). ELIMINAR OUTPUT las vacía y solo se borra lo apuntado que esté dentro de ellas; un test comprueba que el código no usa otras |
 
 **Calidad de imagen** (sección `image_quality` del mismo archivo; la lee
 `app/modules/images/image_quality.py` al mostrar el menú y antes de la primera

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.managers.output_deletion import load_delete_output_settings
 from app.controllers.interaction.terminal import Terminal
 from app.controllers.interaction.translator_selection import TranslatorSelection
 from app.controllers.run_controller import RunController
@@ -27,6 +28,7 @@ from tests.test_menu_helpers import MenuAnswers, Typed
 PORTRAIT_FORMAT = TranslatorFormat("test_tall", "Alto", "portrait")
 LANDSCAPE_FORMAT = TranslatorFormat("test_wide", "Ancho", "landscape")
 REAL_VOICE_CONFIGS = Path(__file__).resolve().parents[1] / "config" / "voice_configs"
+REAL_DELETE_OUTPUT = Path(__file__).resolve().parents[1] / "config" / "delete_output.json"
 # The VOZ menu of GUION, as it is today (menu_order of each voice document).
 GUION_VOICE_MENU = (
     "\nVOZ\n",
@@ -367,6 +369,10 @@ def _controller(tmp_path, answers, probe=None, videos=("A.mp4",)):
     controller = RunController(terminal=terminal)
     # The real VOZ menu (the tests run from tmp_path).
     controller.common_options._voice_configs_path = REAL_VOICE_CONFIGS
+    # The real main menu, with «Eliminar output».
+    controller.navigation._delete_output_settings_loader = (
+        lambda: load_delete_output_settings(REAL_DELETE_OUTPUT)
+    )
     controller.translator_selection = TranslatorSelection(
         terminal,
         controller._exit_application,
@@ -401,6 +407,7 @@ def test_translator_asks_project_format_video_subtitles_and_voice(tmp_path, monk
         "3. Video",
         "4. Studio",
         "5. Traductor",
+        "6. Eliminar output",
         "\nPROYECTO\n",
         "\nFORMATO\n",
         "1. Alto",

@@ -6,6 +6,8 @@ from app.cli.studio_summary import print_studio_summary
 from app.cli.translator_summary import print_translator_summary
 from app.controllers.run_controller import RunController
 from app.core.execution_request import (
+    DesignExecutionRequest,
+    StandardExecutionRequest,
     StudioExecutionRequest,
     TranslatorExecutionRequest,
 )
@@ -19,6 +21,7 @@ from app.modules.studio import (
     to_studio_operational_error,
 )
 from app.shared.error_context import ErrorContext, ErrorSeverity, ExitKind
+from app.shared.comfyui_files import clean_pending, load_comfyui_settings
 from app.shared.format_catalog import FormatCatalog
 from app.shared.internal_error_log import write_internal_error_log
 from app.shared.operational_error import OperationalError
@@ -80,6 +83,7 @@ def _run_main():
     if request.overwrite_project:
         OutputManager().remove_project(request.project_name)
     _start_run_log(request.project_name)
+    _clean_pending_comfyui_files(request)
 
     studio_start = time.perf_counter()
     try:
@@ -117,6 +121,15 @@ def _run_main():
         )
 
     return 0
+
+
+def _clean_pending_comfyui_files(request):
+    """Before a video with ComfyUI, what an earlier one could not delete there."""
+    if isinstance(
+        request.route,
+        (StandardExecutionRequest, DesignExecutionRequest),
+    ):
+        clean_pending(load_comfyui_settings())
 
 
 def _present_unexpected_error(error):

@@ -1,0 +1,33 @@
+{
+    "main_menu_label": "Eliminar output",
+    "title": "ELIMINAR OUTPUT",
+    "menu": [
+        {
+            "action": "one",
+            "label": "Un proyecto"
+        },
+        {
+            "action": "all",
+            "label": "Todos los proyectos"
+        },
+        {
+            "action": "back",
+            "label": "Volver"
+        }
+    ],
+    "projects_title": "PROYECTOS",
+    "project_line": "{name} ({size} MB)",
+    "no_projects": "No hay proyectos en output/.",
+    "all_projects": "Hay {count} proyectos en output/: {size} MB en total.",
+    "all_projects_single": "Hay 1 proyecto en output/: {size} MB.",
+    "project_name": "«{name}»",
+    "all_projects_name": "los {count} proyectos",
+    "confirm": "¿Seguro que quieres borrar {name} ({size} MB)?",
+    "yes": "Sí",
+    "no": "No",
+    "deleted": "Borrado: {name}.",
+    "kept": "No se ha borrado nada.",
+    "file_in_use": "No se puede borrar «{name}»: uno de sus archivos está abierto en otro programa. No se ha borrado nada; cierra ese archivo y vuelve a intentarlo.",
+    "partly_deleted": "«{name}» se borró solo en parte: un archivo seguía abierto en otro programa. Lo que queda está en «{folder}»; cierra ese archivo y bórralo con Eliminar output.",
+    "deleting_folder": "{name}.borrando"
+}

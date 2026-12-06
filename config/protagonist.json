@@ -9,14 +9,18 @@
     "menu": [
         {
             "option": "none",
-            "label": "No (cada escena con sus propias personas)"
+            "label": "Escena según el guion"
         },
         {
             "option": "new_per_video",
-            "label": "Sí, nueva en cada vídeo"
+            "label": "Personaje aleatorio"
         },
         {
-            "option": "characters"
+            "option": "characters",
+            "label": "Mis personajes",
+            "title": "MIS PERSONAJES",
+            "empty_message": "Aún no hay personajes guardados.",
+            "back_label": "Volver"
         }
     ],
     "new_per_video": {
@@ -35,15 +39,5 @@
             ]
         }
     },
-    "characters": [
-        {
-            "id": "character_1",
-            "display_name": "Mujer de unos 30 años",
-            "subject": "woman",
-            "description": "a woman in her early 30s with an oval face, olive skin, light freckles across the nose, hazel-green eyes, thick straight dark eyebrows, shoulder-length wavy chestnut-brown hair with a middle part, small silver hoop earrings and a mustard-yellow knit sweater",
-            "identity": "same face, facial features, freckles, hazel-green eyes, eyebrows, wavy chestnut-brown hair and small silver hoop earrings",
-            "reference_image": null,
-            "reference_seed": 521431369277982
-        }
-    ]
+    "characters": []
 }

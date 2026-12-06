@@ -30,7 +30,7 @@ from app.modules.storyboard.storyboard_ai_builder import (
 )
 from app.modules.storyboard.storyboard_composer import StoryboardComposer
 from app.modules.storyboard.storyboard_validator import StoryboardValidator
-from app.shared.comfyui_files import ComfyUISettings
+from tests.comfyui_settings_helpers import comfyui_settings
 from app.shared.operational_error import OperationalError
 
 
@@ -58,7 +58,13 @@ def _document(tmp_path):
         "menu": [
             {"option": "none", "label": "No de prueba"},
             {"option": "new_per_video", "label": "Nueva de prueba"},
-            {"option": "characters"},
+            {
+                "option": "characters",
+                "label": "Lista de prueba",
+                "title": "TITULO DE PRUEBA",
+                "empty_message": "Vacía de prueba.",
+                "back_label": "Volver de prueba",
+            },
         ],
         "new_per_video": {
             "id": "dummy_new_character",
@@ -105,18 +111,16 @@ def _choice(tmp_path, reference_image=None):
 # --- config/protagonist.json ---------------------------------------------------
 
 
-def test_repository_config_declares_one_ready_character_with_kontext():
+def test_repository_config_has_no_saved_character_yet_and_kontext():
     catalog = load_protagonist(SETTINGS)
 
-    assert [character.character_id for character in catalog.characters] == [
-        "character_1"
-    ]
+    assert catalog.characters == ()
+    assert catalog.character_options() == ()
     assert catalog.kontext.workflow == Path(
         "config/comfyui_flux_kontext_workflow_api.json"
     )
     assert catalog.kontext.steps == 20
     assert catalog.kontext.guidance == 2.5
-    assert catalog.characters[0].reference_image is None
 
 
 def test_loads_every_declared_value(tmp_path):
@@ -143,7 +147,8 @@ def test_missing_file_and_bad_json_are_config_errors(tmp_path):
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        (lambda d: d.__setitem__("characters", []), "«characters» debe ser una lista"),
+        (lambda d: d.__setitem__("characters", "x"), "«characters» debe ser una lista"),
+        (lambda d: d.pop("characters"), "no declara «characters»"),
         (lambda d: d.pop("kontext"), "no declara «kontext»"),
         (lambda d: d["kontext"].__setitem__("steps", 0), "«kontext.steps» debe ser un entero"),
         (lambda d: d["kontext"].__setitem__("steps", True), "«kontext.steps» debe ser un entero"),
@@ -163,7 +168,10 @@ def test_missing_file_and_bad_json_are_config_errors(tmp_path):
         (lambda d: d["menu"].append({"option": "characters"}), "«characters» está repetida"),
         (lambda d: d["menu"].pop(1), "le falta la opción «new_per_video»"),
         (lambda d: d["menu"][0].pop("label"), "no declara «menu[0].label»"),
-        (lambda d: d["menu"][2].__setitem__("label", "X"), "«menu[2]» no lleva «label»"),
+        (lambda d: d["menu"][2].pop("label"), "no declara «menu[2].label»"),
+        (lambda d: d["menu"][2].pop("title"), "no declara «menu[2].title»"),
+        (lambda d: d["menu"][2].__setitem__("empty_message", " "), "«menu[2].empty_message» debe ser un texto"),
+        (lambda d: d["menu"][2].pop("back_label"), "no declara «menu[2].back_label»"),
         (lambda d: d.pop("new_per_video"), "no declara «new_per_video»"),
         (lambda d: d["new_per_video"].__setitem__("max_attempts", 0), "«new_per_video.max_attempts» debe ser"),
         (lambda d: d["new_per_video"].__setitem__("max_attempts", True), "«new_per_video.max_attempts» debe ser"),
@@ -216,10 +224,11 @@ def _kontext_settings(tmp_path):
 
 
 def _comfy_settings(tmp_path, cleanup):
-    return ComfyUISettings(
+    return comfyui_settings(
         input_directory=tmp_path / "comfy_input",
         output_directory=tmp_path / "comfy_output",
         cleanup_after_copy=cleanup,
+        pending_file=tmp_path / "test_pending.json",
     )
 
 
@@ -464,10 +473,16 @@ def _options(tmp_path, characters=None):
     return options, lines
 
 
+def _answers(*indexes):
+    """Selector that answers each menu with the next index (0 = first)."""
+    pending = list(indexes)
+    return lambda items: items[pending.pop(0)]
+
+
 def test_the_menu_lists_its_options_in_the_config_order_and_texts(tmp_path):
     options, lines = _options(tmp_path, [("dummy_a", "A"), ("dummy_b", "B")])
 
-    result = options.select_protagonist(writer=lines.append, selector=lambda items: items[0])
+    result = options.select_protagonist(writer=lines.append, selector=_answers(0))
 
     assert result == ProtagonistMenuOption(kind="none", label="No de prueba")
     assert result.character_id is None and not result.new_per_video
@@ -475,8 +490,53 @@ def test_the_menu_lists_its_options_in_the_config_order_and_texts(tmp_path):
         "\nPROTAGONISTA\n",
         "1. No de prueba",
         "2. Nueva de prueba",
-        "3. A",
-        "4. B",
+        "3. Lista de prueba",
+    ]
+
+
+def test_my_characters_lists_each_saved_one_and_volver(tmp_path):
+    options, lines = _options(tmp_path, [("dummy_a", "A"), ("dummy_b", "B")])
+
+    result = options.select_protagonist(writer=lines.append, selector=_answers(2, 1))
+
+    assert result == ProtagonistMenuOption(
+        kind="characters", label="B", character_id="dummy_b"
+    )
+    assert not result.new_per_video and not result.opens_characters
+    assert lines[4:] == [
+        "\nTITULO DE PRUEBA\n",
+        "1. A",
+        "2. B",
+        "3. Volver de prueba",
+    ]
+
+
+def test_volver_asks_protagonista_again(tmp_path):
+    options, lines = _options(tmp_path, [("dummy_a", "A")])
+
+    result = options.select_protagonist(writer=lines.append, selector=_answers(2, 1, 1))
+
+    assert result.new_per_video
+    assert lines.count("\nPROTAGONISTA\n") == 2
+    assert lines.count("\nTITULO DE PRUEBA\n") == 1
+
+
+def test_with_no_saved_character_it_says_so_and_asks_protagonista_again(tmp_path):
+    options, lines = _options(tmp_path, [])
+
+    result = options.select_protagonist(writer=lines.append, selector=_answers(2, 0))
+
+    assert result == ProtagonistMenuOption(kind="none", label="No de prueba")
+    assert lines == [
+        "\nPROTAGONISTA\n",
+        "1. No de prueba",
+        "2. Nueva de prueba",
+        "3. Lista de prueba",
+        "\nVacía de prueba.",
+        "\nPROTAGONISTA\n",
+        "1. No de prueba",
+        "2. Nueva de prueba",
+        "3. Lista de prueba",
     ]
 
 
@@ -490,16 +550,16 @@ def test_the_menu_order_is_the_one_of_the_config(tmp_path):
     )
     lines = []
 
-    options.select_protagonist(writer=lines.append, selector=lambda items: items[0])
+    options.select_protagonist(writer=lines.append, selector=_answers(1))
 
-    assert lines[1:] == ["1. Personaje de prueba", "2. Nueva de prueba", "3. No de prueba"]
+    assert lines[1:] == ["1. Lista de prueba", "2. Nueva de prueba", "3. No de prueba"]
 
 
 def test_the_menu_new_per_video_and_a_character(tmp_path):
     options, lines = _options(tmp_path, [("dummy_a", "A"), ("dummy_b", "B")])
 
-    new = options.select_protagonist(writer=lines.append, selector=lambda items: items[1])
-    character = options.select_protagonist(writer=lines.append, selector=lambda items: items[3])
+    new = options.select_protagonist(writer=lines.append, selector=_answers(1))
+    character = options.select_protagonist(writer=lines.append, selector=_answers(2, 1))
 
     assert new.new_per_video and new.character_id is None
     assert character.character_id == "dummy_b" and not character.new_per_video
@@ -529,14 +589,19 @@ def test_the_repository_casting_has_women_and_men_of_every_age():
     assert len(settings.ages) == 4
 
 
-def test_the_repository_menu_is_no_then_new_then_each_character():
-    labels = [option.label for option in load_protagonist(SETTINGS).menu]
+def test_the_repository_menu_is_script_then_random_then_my_characters():
+    catalog = load_protagonist(SETTINGS)
 
-    assert labels == [
-        "No (cada escena con sus propias personas)",
-        "Sí, nueva en cada vídeo",
-        "Mujer de unos 30 años",
+    assert [(option.kind, option.label) for option in catalog.menu] == [
+        ("none", "Escena según el guion"),
+        ("new_per_video", "Personaje aleatorio"),
+        ("characters", "Mis personajes"),
     ]
+    assert catalog.characters_menu.title == "MIS PERSONAJES"
+    assert catalog.characters_menu.empty_message == "Aún no hay personajes guardados."
+    assert catalog.characters_menu.back_label == "Volver"
+    assert catalog.label("none") == "Escena según el guion"
+    assert catalog.label("new_per_video") == "Personaje aleatorio"
 
 
 def test_the_request_takes_one_protagonist_option_only():

@@ -307,7 +307,7 @@ de generar la primera imagen. El archivo y la carpeta se cambian en
 
 ### Flux Kontext (PROTAGONISTA)
 
-Toda opción de PROTAGONISTA menos «1. No» genera las escenas del protagonista con **Flux Kontext
+Toda opción de PROTAGONISTA menos «1. Escena según el guion» genera las escenas del protagonista con **Flux Kontext
 dev**, en GGUF Q4_K_M, a partir de un retrato de referencia. Usa los mismos
 codificadores de texto y VAE que Flux, y sus nodos de Kontext vienen con
 ComfyUI. Hacen falta tres piezas más:
@@ -320,7 +320,7 @@ ComfyUI. Hacen falta tres piezas más:
 
 Después de instalar el nodo, reinicia ComfyUI. El modelo tiene la misma licencia
 que Flux dev (FLUX.1 [dev] Non-Commercial License). Sin el modelo, «PROTAGONISTA:
-1. No» funciona igual y las demás se paran con un error CONFIG antes de empezar; sin el
+1. Escena según el guion» funciona igual y las demás se paran con un error CONFIG antes de empezar; sin el
 nodo, ComfyUI rechaza el workflow al generar la primera escena del protagonista.
 El modelo, sus pasos y su guía se cambian en `config/protagonist.json`
 ([ARCHITECTURE.md, apartado 16](ARCHITECTURE.md#16-imágenes)).
