@@ -6,7 +6,10 @@ it runs in a separate process (``external_tts_process``): the worker
 folder, reads each segment of whole sentences and exits, freeing the GPU.
 ``synthesize_many`` reads several texts (the TRADUCTOR's phrases) with one
 load of the model. Every path and parameter comes from the voice document;
-this class only knows the worker and which options Chatterbox accepts.
+this class only knows the worker and which options Chatterbox accepts. A
+cloned voice (CV1a) declares ``reference.audio_path``: the worker prepares
+that recording once, right after loading the model, and reads every segment
+with it instead of the built-in voice.
 """
 
 from collections.abc import Callable, Mapping
@@ -53,9 +56,11 @@ _CHECKPOINT_FILES = (
     "conds.pt",
 )
 _OPTION_FIELDS = frozenset(
-    {"runtime", "model", "segmentation", "segment_trim", "synthesis"}
+    {"runtime", "model", "segmentation", "segment_trim", "synthesis", "reference"}
 )
 _MODEL_FIELDS = frozenset({"checkpoint_dir"})
+# The recording of a cloned voice (CV1a), relative to the project folder.
+_REFERENCE_FIELDS = frozenset({"audio_path"})
 # Optional arguments of ChatterboxMultilingualTTS.generate.
 _SYNTHESIS_FIELDS = frozenset(
     {
@@ -70,7 +75,8 @@ _SYNTHESIS_FIELDS = frozenset(
 
 
 class ChatterboxBackend:
-    """Synthesize one request with Chatterbox Multilingual's built-in voice.
+    """Synthesize one request with Chatterbox Multilingual's built-in voice
+    or, with ``reference``, with the voice of a recording (cloned voice).
 
     Consecutive sentences are read in one ``generate`` call up to the
     declared ``segmentation.max_characters`` (one call reads at most ~40 s);
@@ -247,7 +253,7 @@ class ChatterboxBackend:
                 f"{synthesis!r}."
             )
         reject_unknown_options(synthesis, _SYNTHESIS_FIELDS, "backend_options.synthesis")
-        return {
+        engine_request = {
             "checkpoint_dir": str(checkpoint_dir),
             "language_id": _language_id(voice.language),
             "synthesis": {
@@ -258,6 +264,20 @@ class ChatterboxBackend:
                 for name, value in synthesis.items()
             },
         }
+        if "reference" in options:
+            reference = require_options_mapping(options, "reference", "backend_options")
+            reject_unknown_options(
+                reference, _REFERENCE_FIELDS, "backend_options.reference"
+            )
+            engine_request["reference_audio"] = str(
+                resolve_project_path(
+                    reference.get("audio_path"),
+                    self._project_root,
+                    "backend_options.reference.audio_path",
+                    must_be="file",
+                )
+            )
+        return engine_request
 
 
 def _text_segments(text: str, voice: ResolvedTtsVoice) -> tuple[SpeechSegment, ...]:

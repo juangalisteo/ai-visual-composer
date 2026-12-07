@@ -8,6 +8,22 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Añadido
 
+- **Voces clonadas.** Cada WAV de `assets/voces_clonadas/` es una voz del
+  menú VOZ de GUION, IMAGEN y VIDEO, con el nombre del archivo: `Juan.wav`
+  sale como «1. Juan (voz clonada)». Las clonadas van primero, por orden
+  alfabético, y detrás las cinco de siempre; sin ningún WAV, el menú es el de
+  siempre. Las lee Chatterbox con la grabación como referencia, preparada una
+  sola vez por vídeo. Antes de crear el proyecto se comprueba que la grabación
+  existe, se puede leer y dura al menos 6 s; si no, el programa para con un
+  error en español y nunca cambia de voz por su cuenta. La voz clonada se
+  iguala al volumen de Chatterbox de serie (objetivo −16,9 LUFS; queda en
+  −17,8/−18,1, antes −23,6) sin cortar picos (pico real máximo −1,5 dBTP) y tiene su propio ritmo medido
+  (15,17 letras/s y 3,05 palabras/s), con el que se calcula la extensión de un guion por tema;
+  las escenas y los subtítulos siguen, como siempre, los tiempos reales de la
+  voz. El nombre de la voz sale en el registro y en el resumen.
+  Todo se declara en `config/cloned_voices.json`. Las grabaciones no entran
+  en Git. **Uso responsable:** solo voces propias o de alguien que haya dado
+  su permiso. El TRADUCTOR todavía no ofrece las voces clonadas.
 - **«Eliminar output» en PROYECTO, ahora seguro.** Cuando el nombre del
   proyecto ya existe, el menú tiene tres opciones: «1. Sobrescribir» (borra
   solo ese proyecto, como antes), «2. Poner otro nombre» (como antes) y

@@ -686,7 +686,7 @@ def test_typed_standard_voice_requires_voice_config_id():
             start.run_application(request=request)
         except ValueError as error:
             assert str(error) == (
-                "Generar la voz requiere voice_config_id."
+                "Generar la voz requiere voice_config_id o cloned_voice."
             )
         else:
             raise AssertionError("La ruta estándar aceptó una voz sin voice_config_id.")

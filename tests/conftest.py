@@ -38,6 +38,44 @@ def _whisper_cuda_cache_outside_the_project(request, monkeypatch, tmp_path_facto
         )
 
 
+@pytest.fixture(autouse=True)
+def _no_owner_cloned_voices(request, monkeypatch):
+    """The recordings of the folder declared in config/cloned_voices.json
+    (assets/voces_clonadas, out of Git) are each user's own: with them the VOZ
+    menu of the tests would change from one computer to another. Tests see
+    that folder empty; other folders (a test's own) are read as they are.
+    Tests that need the declared folder ask for it with
+    ``@pytest.mark.real_cloned_voices``."""
+    if "real_cloned_voices" in request.keywords:
+        return
+    from app.modules.audio.cloned_voices import (
+        DEFAULT_TTS_PROJECT_ROOT,
+        ClonedVoiceSettings,
+    )
+
+    declared = DEFAULT_TTS_PROJECT_ROOT / _declared_cloned_voices_folder()
+    discover = ClonedVoiceSettings.discover
+
+    def without_owner_recordings(settings):
+        if settings.folder == declared:
+            return ()
+        return discover(settings)
+
+    monkeypatch.setattr(ClonedVoiceSettings, "discover", without_owner_recordings)
+
+
+def _declared_cloned_voices_folder():
+    import json
+    from pathlib import Path
+
+    from app.modules.audio.cloned_voices import CLONED_VOICES_SETTINGS_PATH
+    from app.modules.audio.tts_backend_runtime import DEFAULT_TTS_PROJECT_ROOT
+
+    path = DEFAULT_TTS_PROJECT_ROOT / CLONED_VOICES_SETTINGS_PATH
+    folder = json.loads(path.read_text(encoding="utf-8"))["folder"]
+    return Path(folder)
+
+
 @pytest.fixture
 def run_log_text(tmp_path):
     """Start the real record of the run in ``tmp_path``; call it to read it."""

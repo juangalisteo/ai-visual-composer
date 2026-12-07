@@ -3,7 +3,8 @@
 Este documento es la referencia de la voz: qué voces hay, cómo se declara cada
 una, cuántas palabras se piden al guion generado, a qué ritmo lee de verdad
 Piper, cómo hace las pausas, cómo repetir el mismo audio (semilla), cómo
-funcionan Chatterbox y Kokoro y qué licencia tiene cada voz.
+funcionan Chatterbox y Kokoro, qué licencia tiene cada voz y cómo se usa una
+voz clonada.
 
 Otros documentos:
 
@@ -41,6 +42,11 @@ Otros documentos:
   4. Kokoro Alex (rápida, GPU)
   5. Kokoro Dora (rápida, GPU)
   ```
+
+- Las **voces clonadas** (un WAV en `assets/voces_clonadas/`, apartado 10) van
+  delante en GUION, IMAGEN y VIDEO, por orden alfabético; con `Juan.wav`, el
+  menú empieza por «1. Juan (voz clonada)» y las de arriba pasan a ser 2–6. El
+  TRADUCTOR no las ofrece todavía.
 
 - Si una ejecución no trae una voz elegida, `ConfigManager` usa
   `piper_davefx`: es la voz por defecto.
@@ -297,7 +303,9 @@ semillas de Python, NumPy y torch antes de cargar el modelo.
 ## 7. Chatterbox Multilingual
 
 Chatterbox Multilingual (Resemble AI) lee con una entonación más viva que
-Piper. Se usa su voz de serie (no se clona ninguna). Necesita su propio Python
+Piper. Las voces de `config/voice_configs/` usan su voz de serie; una voz
+clonada (apartado 10) usa el mismo programa con una grabación de referencia.
+Necesita su propio Python
 con torch para CUDA, así que no corre dentro del programa: `ChatterboxBackend`
 (`app/modules/audio/chatterbox_backend.py`) lo lanza como un **proceso aparte**
 con el Python de su entorno:
@@ -560,3 +568,127 @@ ella, cada ejecución da un audio algo distinto, pero de la misma duración.
 
 Los modelos y los entornos no se reparten con el proyecto: cada persona los
 descarga al instalar ([INSTALL.md](INSTALL.md)).
+
+---
+
+## 10. Voces clonadas
+
+Una voz clonada lee con el timbre de una persona a partir de una grabación
+suya. La lee Chatterbox (apartado 7), con su mismo entorno y sus mismos ajustes.
+
+**Uso responsable: clona solo tu propia voz o la de alguien que te haya dado su
+permiso.** No la uses para hacerte pasar por otra persona ni para engañar. Cada
+audio de Chatterbox lleva su marca de agua inaudible (Perth, apartado 9), que
+el programa no quita.
+
+### Cómo se añade
+
+Cada archivo WAV de `assets/voces_clonadas/` es una voz. El nombre del archivo,
+sin `.wav`, es su nombre: `Juan.wav` sale en el menú VOZ como «Juan (voz
+clonada)», y así sale también en el registro (`Voz: Juan (voz clonada)`) y en el
+resumen del vídeo. Basta con copiar la grabación: no hay que tocar ningún
+archivo de configuración ni Python. Las grabaciones no entran en Git; en Git
+solo está el `README.md` de la carpeta.
+
+- **Grabación:** voz limpia de una sola persona, sin música ni ruido, de al
+  menos 6 s (mejor 10 o más). Chatterbox toma el timbre de los primeros 10 s y
+  el estilo de los primeros 6 s; con el resto solo afina la huella de la voz.
+- **Menú:** las clonadas van delante de las de serie, por orden alfabético; la
+  primera queda como «1.». Sin ningún WAV, el menú es el de siempre.
+- **Antes de empezar** (justo después de los menús, antes de crear el
+  proyecto), el programa comprueba que la grabación existe, que FFprobe la
+  puede leer y que dura lo suficiente. Si no, para con un error que lo dice y
+  nunca cambia de voz por su cuenta:
+
+  ```text
+  La grabación de la voz clonada «Juan» («assets/voces_clonadas/Juan.wav») dura 3,2 s y hace falta al menos 6 s de voz.
+  Pon en «assets/voces_clonadas» una grabación WAV de voz limpia de al menos 6 s (lee su README.md) o elige otra voz en el menú VOZ. El programa no cambia de voz por su cuenta.
+  ```
+
+### Configuración (`config/cloned_voices.json`)
+
+| Clave | Para qué sirve | Valor |
+|---|---|---|
+| `folder` | Carpeta de las grabaciones, relativa a la del proyecto y dentro de ella | `assets/voces_clonadas` |
+| `audio_extension` | Extensión de las grabaciones (sin distinguir mayúsculas) | `.wav` |
+| `menu_position` | `first`: delante de las voces de serie; `last`: detrás | `first` |
+| `menu_label` | Cómo se muestra una voz clonada; `{name}` es el nombre del archivo | `{name} (voz clonada)` |
+| `min_reference_seconds` | Duración mínima de la grabación | 6 |
+| `voice` | El documento de voz (apartado 2) de todas las voces clonadas, sin `voice_id`, `display_name` ni `menu_order` (los da cada grabación). Tiene que declarar `pacing` y `loudness` | Chatterbox con los mismos `prosody` y `backend_options` que la voz de serie, salvo `segment_trim` (abajo) |
+
+Todas las claves son obligatorias. Un valor que no vale da un error CONFIG que
+nombra el archivo y la clave. El programa pasa la grabación a Chatterbox como
+`backend_options.reference.audio_path`; esa clave no se escribe a mano.
+
+### Bordes de los trozos (CV1b)
+
+La voz clonada recorta los bordes de cada trozo con su propio `segment_trim`:
+−40 dB y 0,02 s como la de serie, pero `keep_seconds` **0,25 s** y
+`min_sound_seconds` **0,05 s**. Con los valores de serie (0,1 y 0,15 s) se
+comía palabras: la voz clonada separa las sílabas de los bordes con consonantes
+suaves (la «p» y la «k» de «porque», la «s» final de «nosotros») por debajo de
+−40 dB, y cada sílaba suelta duraba menos de 0,15 s y contaba como golpe. En la
+prueba de CV1a se perdieron «Nues-» de «Nuestros», «-os» de «nosotros» y
+«Por-» de «Porque». Igualar el volumen antes de recortar no lo arregla
+(seguía comiéndose «nosotros», «Nikola» y «eléctrica»), y bajar el umbral
+dejaría el siseo de −45 dB que Chatterbox deja tras algunos trozos.
+
+### Una sola preparación por vídeo
+
+El proceso de Chatterbox carga el modelo una vez y prepara la grabación una vez,
+justo después de cargarlo; después lee todos los trozos con esa voz. (Si se le
+pasara la grabación en cada trozo, la volvería a preparar en cada uno: 1–3 s
+de más por trozo.)
+
+### Volumen
+
+Chatterbox copia también el volumen de la grabación: sin igualar, la voz clonada
+salía unos 7 dB más baja que la de serie (−23,6 LUFS frente a −16,8 en CV0).
+Por eso el documento de la voz clonada declara `loudness`, y `VoiceBuilder`
+iguala la voz (FFmpeg `loudnorm`, dos pasadas) antes de publicar `voz.mp3`:
+
+| Clave de `loudness` | Para qué sirve | Valor |
+|---|---|---|
+| `integrated_lufs` | Volumen al que se lleva la voz | −16,9 |
+| `true_peak_dbtp` | Pico real máximo: nada se corta | −1,5 |
+| `loudness_range_lu` | Margen de variación que `loudnorm` respeta | 11 |
+
+El objetivo es el volumen de las voces de serie, medido el 07-12-2026 con el
+`VoiceBuilder` del programa sobre el `voz.mp3` publicado de tres guiones de 30 s:
+Chatterbox −16,9 LUFS, Piper Carlfm −17,0, Piper Davefx −15,5 (la mediana de
+las cinco, −17,0). Kokoro Alex y Dora salen mucho más bajas (−26,3 y −26,7 LUFS)
+y no se tocan.
+
+En la práctica la voz clonada queda en **−17,8 a −18,1 LUFS, con el pico real
+entre −1,3 y −1,5 dBTP** (12 guiones con `Juan.wav`): a 1 dB del objetivo, en
+vez de los 7 dB de antes. No llega del todo porque la grabación de referencia es
+muy dinámica (−27,5 LUFS con picos de −1 dBTP) y Chatterbox copia esa dinámica:
+para subirla más sin cortar picos habría que comprimir la voz.
+
+`loudness` es opcional en cualquier documento de voz; las voces de
+`config/voice_configs/` no lo declaran y salen como siempre. El registro apunta
+cuánto cambió: `Volumen de la voz igualado: -23,9 -> -18,3 LUFS (pico real -1,5 dBTP; …)`.
+
+### Ritmo
+
+Ritmo declarado en `voice.pacing`: **15,17 letras/s y 3,05 palabras/s**, medido
+el 07-12-2026 con `Juan.wav`, el `VoiceBuilder` del programa (una carga del
+modelo para todos los guiones), sin semilla, y la duración del `voz.mp3`
+publicado, sobre 12 guiones reales de Ollama (los de I2: (c) y (d) de 30 y de
+60 s de cada tema). Dos se dejaron fuera porque Chatterbox metió algo que no es
+lectura: uno repitió la última frase (+1 s) y otro, unos 8 s de sonido sin
+palabras. Con los 10 restantes, estimando cada guion con los demás, las letras
+aciertan con un error medio del 4,2 % (ninguno fuera de ±10 %) y las palabras,
+del 7,6 % (3 fuera). Con los 12, 14,72 letras/s.
+
+- Lee algo más despacio que Chatterbox de serie (15,71 letras/s): un 3,5 %
+  menos de media; con los mismos tres guiones de 30 s en la misma tarde, la
+  clonada tardó entre un 15 y un 18 % más.
+- El ritmo solo sirve para calcular cuánto texto pedir a Ollama en un guion por
+  tema (y su reajuste). Las escenas y los subtítulos siguen, como con
+  cualquier voz, los tiempos reales de la voz (Whisper).
+- **Tiempo:** 801 s para los 12 guiones (unos 9 min 40 s de voz). **Memoria de
+  la GPU:** unos 5 GB mientras dura el proceso.
+- Chatterbox mete a veces sonidos que no son palabras o repite una frase (los
+  dos guiones de arriba; en otros dos, 0,55 s tras la última palabra y 0,85 s
+  en medio). Es un fallo conocido de Chatterbox que se tratará aparte.

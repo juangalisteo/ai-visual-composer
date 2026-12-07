@@ -9,6 +9,7 @@ from types import MappingProxyType
 from typing import Mapping
 
 from app.core.script_length import SpeechPacing
+from app.modules.audio.loudness import LoudnessTarget, parse_loudness
 from app.modules.audio.tts_contracts import (
     ResolvedTtsVoice,
     TtsProsody,
@@ -45,6 +46,7 @@ _VOICE_CONFIGURATION_FIELDS = frozenset(
         "backend_options",
         "seed",
         "menu_order",
+        "loudness",
     }
 )
 
@@ -61,6 +63,9 @@ class TtsVoiceConfiguration:
     # Position in the VOZ menu (presentation only); None goes after the
     # numbered ones.
     menu_order: int | None = None
+    # Level the published voice is brought to (CV1a); None publishes it as
+    # the backend wrote it.
+    loudness: LoudnessTarget | None = None
 
     def __post_init__(self):
         if self.kind != _VOICE_CONFIGURATION_KIND:
@@ -69,6 +74,10 @@ class TtsVoiceConfiguration:
             raise TypeError("voice must be a ResolvedTtsVoice.")
         if self.pacing is not None and not isinstance(self.pacing, SpeechPacing):
             raise TypeError("pacing must be a SpeechPacing or None.")
+        if self.loudness is not None and not isinstance(
+            self.loudness, LoudnessTarget
+        ):
+            raise TypeError("loudness must be a LoudnessTarget or None.")
         if not isinstance(self.display_name, str) or not self.display_name.strip():
             raise ValueError("display_name must be text.")
         object.__setattr__(self, "display_name", self.display_name.strip())
@@ -109,7 +118,21 @@ def load_tts_voice_configuration(document: Mapping[str, object]) -> TtsVoiceConf
         display_name=_required_text(document, "display_name"),
         pacing=_optional_pacing(document),
         menu_order=_optional_menu_order(document),
+        loudness=_optional_loudness(document),
     )
+
+
+def _optional_loudness(document: Mapping[str, object]) -> LoudnessTarget | None:
+    """Parse the optional level of the published voice (Spanish messages)."""
+    if "loudness" not in document:
+        return None
+    loudness = document["loudness"]
+    try:
+        return parse_loudness(
+            dict(loudness) if isinstance(loudness, Mapping) else loudness
+        )
+    except ValueError as error:
+        raise TtsVoiceConfigurationError(str(error)) from error
 
 
 def _optional_pacing(document: Mapping[str, object]) -> SpeechPacing | None:

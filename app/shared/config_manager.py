@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from app.modules.audio.cloned_voices import load_cloned_voice_settings
 from app.modules.audio.tts_contracts import TtsVoiceConfigurationError
 from app.modules.audio.voice_configuration import load_tts_voice_configuration
 from app.shared.profile_identity import OperationalProfileKey
@@ -20,6 +21,8 @@ class ConfigManager:
         subtitle_profile_resolver=None,
         operational_profile_key: OperationalProfileKey | None = None,
         voice_config_id: str | None = None,
+        cloned_voice: str | None = None,
+        cloned_voice_loader=load_cloned_voice_settings,
     ):
         if (
             operational_profile_key is not None
@@ -34,9 +37,18 @@ class ConfigManager:
             voice_config_id = voice_config_id.strip()
             if not voice_config_id:
                 raise ValueError("voice_config_id no puede estar vacío.")
+        if cloned_voice is not None:
+            if not isinstance(cloned_voice, str) or not cloned_voice.strip():
+                raise ValueError("cloned_voice debe ser el nombre de una voz clonada.")
+            if voice_config_id is not None:
+                raise ValueError(
+                    "Elija una sola voz: voice_config_id o cloned_voice."
+                )
         self.config_path = Path("config")
         self._operational_profile_key = operational_profile_key
         self._voice_config_id = voice_config_id
+        self._cloned_voice = cloned_voice
+        self._cloned_voice_loader = cloned_voice_loader
         self.profile_resolver = (
             profile_resolver
             or ProfileResolver(
@@ -90,8 +102,12 @@ class ConfigManager:
     def get_tts_voice_configuration(self):
         """Load the canonical, backend-neutral configuration of one voice.
 
-        An invalid value names the document that holds it.
+        An invalid value names the document that holds it. A cloned voice
+        (CV1a) is built from config/cloned_voices.json and its recording,
+        which is checked first (exists, readable, long enough).
         """
+        if self._cloned_voice is not None:
+            return self._cloned_voice_loader().configuration(self._cloned_voice)
         voice_config_path = self._voice_config_path()
         document = self.load_json(voice_config_path)
         try:

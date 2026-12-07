@@ -97,7 +97,7 @@ Las reglas para los agentes de IA que colaboran en el desarrollo están en [AGEN
 | **Ollama** | Modelo de lenguaje local: guion, storyboard, dirección cinematográfica y traducción |
 | **ComfyUI** (Flux + Wan) | Generación de imágenes y de clips imagen a vídeo (I2V) |
 | **Piper** | Síntesis de voz local |
-| **Chatterbox Multilingual** (Resemble AI) | Voz local más natural, en la GPU. Licencia MIT; proyecto retirado (sin mantenimiento desde agosto de 2026); cada audio lleva una marca de agua inaudible (Perth). Ver [VOICEOVER.md §9](docs/VOICEOVER.md#9-licencias-de-las-voces) |
+| **Chatterbox Multilingual** (Resemble AI) | Voz local más natural, en la GPU; también lee con una voz clonada de una grabación (`assets/voces_clonadas/`). Licencia MIT; proyecto retirado (sin mantenimiento desde agosto de 2026); cada audio lleva una marca de agua inaudible (Perth). Ver [VOICEOVER.md §9](docs/VOICEOVER.md#9-licencias-de-las-voces) |
 | **Kokoro** (hexgrad) | Voz local natural y ligera (Alex y Dora), en la GPU o en el procesador. Licencia Apache-2.0 (código y pesos). Ver [VOICEOVER.md §9](docs/VOICEOVER.md#9-licencias-de-las-voces) |
 | **OpenAI Whisper** | Transcripción y ajuste temporal de subtítulos |
 
@@ -131,7 +131,7 @@ Clonación de voz y ajuste visual de los subtítulos. Detalle y orden completo e
 
 ## Uso responsable
 
-El contenido que produce AI Visual Composer está generado con inteligencia artificial: revísalo antes de publicarlo. Cuando llegue la clonación de voz, solo se admitirán voces propias o de alguien que haya dado su permiso.
+El contenido que produce AI Visual Composer está generado con inteligencia artificial: revísalo antes de publicarlo. Clona solo tu propia voz o la de alguien que te haya dado su permiso (voces clonadas en `assets/voces_clonadas/`, ver [VOICEOVER.md §10](docs/VOICEOVER.md#10-voces-clonadas)).
 
 ## Autor
 
