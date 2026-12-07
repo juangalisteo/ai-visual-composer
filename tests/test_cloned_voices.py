@@ -152,8 +152,18 @@ def test_cloned_voice_keeps_the_synthesis_of_the_built_in_chatterbox():
         )
     )
     voice = _project_document()["voice"]
+    options = dict(voice["backend_options"])
+    built_in_options = dict(built_in["backend_options"])
+    trim = options.pop("segment_trim")
+    built_in_trim = built_in_options.pop("segment_trim")
 
-    assert voice["backend_options"] == built_in["backend_options"]
+    assert options == built_in_options
+    # Its own edge trim (CV1b): same level and window, but a wider margin and
+    # shorter bursts kept as speech, so the soft edges of words are not cut.
+    assert trim["threshold_db"] == built_in_trim["threshold_db"]
+    assert trim["window_seconds"] == built_in_trim["window_seconds"]
+    assert trim["keep_seconds"] > built_in_trim["keep_seconds"]
+    assert trim["min_sound_seconds"] < built_in_trim["min_sound_seconds"]
     assert voice["prosody"] == built_in["prosody"]
     assert voice["language"] == built_in["language"]
     # Its own pace (CV0: the cloned voice reads slower).

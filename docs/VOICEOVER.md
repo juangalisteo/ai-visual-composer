@@ -614,11 +614,24 @@ solo está el `README.md` de la carpeta.
 | `menu_position` | `first`: delante de las voces de serie; `last`: detrás | `first` |
 | `menu_label` | Cómo se muestra una voz clonada; `{name}` es el nombre del archivo | `{name} (voz clonada)` |
 | `min_reference_seconds` | Duración mínima de la grabación | 6 |
-| `voice` | El documento de voz (apartado 2) de todas las voces clonadas, sin `voice_id`, `display_name` ni `menu_order` (los da cada grabación). Tiene que declarar `pacing` y `loudness` | Chatterbox con los mismos `prosody` y `backend_options` que la voz de serie |
+| `voice` | El documento de voz (apartado 2) de todas las voces clonadas, sin `voice_id`, `display_name` ni `menu_order` (los da cada grabación). Tiene que declarar `pacing` y `loudness` | Chatterbox con los mismos `prosody` y `backend_options` que la voz de serie, salvo `segment_trim` (abajo) |
 
 Todas las claves son obligatorias. Un valor que no vale da un error CONFIG que
 nombra el archivo y la clave. El programa pasa la grabación a Chatterbox como
 `backend_options.reference.audio_path`; esa clave no se escribe a mano.
+
+### Bordes de los trozos (CV1b)
+
+La voz clonada recorta los bordes de cada trozo con su propio `segment_trim`:
+−40 dB y 0,02 s como la de serie, pero `keep_seconds` **0,25 s** y
+`min_sound_seconds` **0,05 s**. Con los valores de serie (0,1 y 0,15 s) se
+comía palabras: la voz clonada separa las sílabas de los bordes con consonantes
+suaves (la «p» y la «k» de «porque», la «s» final de «nosotros») por debajo de
+−40 dB, y cada sílaba suelta duraba menos de 0,15 s y contaba como golpe. En la
+prueba de CV1a se perdieron «Nues-» de «Nuestros», «-os» de «nosotros» y
+«Por-» de «Porque». Igualar el volumen antes de recortar no lo arregla
+(seguía comiéndose «nosotros», «Nikola» y «eléctrica»), y bajar el umbral
+dejaría el siseo de −45 dB que Chatterbox deja tras algunos trozos.
 
 ### Una sola preparación por vídeo
 
