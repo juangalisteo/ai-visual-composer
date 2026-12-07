@@ -74,6 +74,10 @@ class StandardExecutionRequest:
     # PROTAGONISTA «Personaje aleatorio» (PRV): Ollama invents the
     # character from the script. Never together with ``protagonist``.
     new_protagonist: bool = False
+    # VOZ, a cloned voice (CV1a): the name of its recording in the folder of
+    # config/cloned_voices.json, exactly as the file is called. Never
+    # together with ``voice_config_id``.
+    cloned_voice: str | None = None
 
     def __post_init__(self):
         pipeline_mode = _require_non_empty_text(self.pipeline_mode, "pipeline_mode")
@@ -118,6 +122,13 @@ class StandardExecutionRequest:
             "protagonist",
             _coerce_technical_id(self.protagonist, "protagonist"),
         )
+        if self.cloned_voice is not None:
+            _require_non_empty_text(self.cloned_voice, "cloned_voice")
+            if self.voice_config_id is not None:
+                raise ValueError(
+                    "VOZ admite una sola voz: una de config/voice_configs o "
+                    "una voz clonada."
+                )
         if not isinstance(self.new_protagonist, bool):
             raise TypeError("new_protagonist debe ser True o False.")
         if self.new_protagonist and self.protagonist is not None:

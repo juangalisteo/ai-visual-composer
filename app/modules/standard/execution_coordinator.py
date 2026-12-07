@@ -127,6 +127,10 @@ class StandardExecutionCoordinator:
             if protagonist is None
             else {"protagonist": protagonist}
         )
+        # VOZ, checked before anything is generated: a cloned voice (CV1a)
+        # stops here if its recording is missing, unreadable or too short.
+        if route.cloned_voice is not None:
+            _check_voice(config_manager)
 
         project.setup()
 
@@ -278,9 +282,9 @@ class StandardExecutionCoordinator:
                 False
             )
         ):
-            if voice_config_id is None:
+            if voice_config_id is None and route.cloned_voice is None:
                 raise ValueError(
-                    "Generar la voz requiere voice_config_id."
+                    "Generar la voz requiere voice_config_id o cloned_voice."
                 )
             voice_builder = VoiceBuilder(config_manager=config_manager)
             voice_path, voice_elapsed = self._pipeline_telemetry.measure_stage(
@@ -292,6 +296,9 @@ class StandardExecutionCoordinator:
             stage_times["Voz"] = (
                 voice_elapsed
             )
+            voice_name = getattr(voice_builder, "last_voice_name", None)
+            if voice_name is not None:
+                summary.add_detail("Voz", voice_name)
             voice_pauses = _voice_pauses(
                 voice_builder
             )
@@ -693,6 +700,21 @@ def _resolve_single_video_operational_key(profile_resolver, profile_format):
             f"{profile_format}."
         )
     return candidates[0]
+
+
+def _check_voice(config_manager):
+    """Load the chosen voice now (a cloned voice checks its recording)."""
+    try:
+        config_manager.get_tts_voice_configuration()
+    except TtsVoiceConfigurationError as error:
+        raise create_operational_error(
+            family="CONFIG",
+            user_message=f"La configuración de la voz no es válida: {error}",
+            recommended_action=(
+                "Corrige el documento de la voz o elige otra voz en el menú VOZ."
+            ),
+            operation="Preparar la voz",
+        ) from error
 
 
 def _generated_script_pacing(config_manager):

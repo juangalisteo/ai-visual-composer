@@ -84,6 +84,7 @@ def run_application(request):
     config = _config_manager_for_operational_key(
         request.operational_profile_key,
         voice_config_id=route.voice_config_id,
+        cloned_voice=route.cloned_voice,
     )
     return _STANDARD_EXECUTION_COORDINATOR.run(
         route=route,
@@ -99,10 +100,13 @@ def _config_manager_for_operational_key(
     operational_profile_key,
     *,
     voice_config_id=None,
+    cloned_voice=None,
 ):
     options = {}
     if operational_profile_key is not None:
         options["operational_profile_key"] = operational_profile_key
     if voice_config_id is not None:
         options["voice_config_id"] = voice_config_id
+    if cloned_voice is not None:
+        options["cloned_voice"] = cloned_voice
     return ConfigManager(**options)

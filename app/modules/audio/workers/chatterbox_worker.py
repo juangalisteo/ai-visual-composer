@@ -7,7 +7,9 @@
 
 It loads the model from the declared checkpoint folder, writes one 16-bit
 mono WAV per segment and the result document, and exits, so the GPU memory
-is released. The segments may belong to several texts (the TRADUCTOR's
+is released. With ``reference_audio`` (a cloned voice, CV1a) the recording is
+prepared once, right after loading, and every segment is read with that voice.
+The segments may belong to several texts (the TRADUCTOR's
 phrases): the model is loaded once for all of them, and with a seed each
 segment marked ``restore_random`` starts from the random state of right after
 loading. Only the standard library is imported at module level: the
@@ -96,6 +98,9 @@ def synthesize(request):
 
     start = time.perf_counter()
     model = ChatterboxMultilingualTTS.from_local(request["checkpoint_dir"], device)
+    reference = request.get("reference_audio")
+    if reference is not None:
+        prepare_reference(model, reference, request["synthesis"])
     loaded = time.perf_counter()
     after_load = capture_random_state(np, torch) if seed is not None else None
     segments = request["segments"]
@@ -115,6 +120,27 @@ def synthesize(request):
         "generation_seconds": round(time.perf_counter() - loaded, 2),
     }
     return int(model.sr), timings
+
+
+def prepare_reference(model, reference, synthesis):
+    """Take the voice of ``reference`` once for every segment (cloned voice).
+
+    ``generate`` then reads without ``audio_prompt_path``, so the recording
+    is not prepared again for each segment.
+    """
+    try:
+        if "exaggeration" in synthesis:
+            model.prepare_conditionals(
+                reference, exaggeration=synthesis["exaggeration"]
+            )
+        else:
+            model.prepare_conditionals(reference)
+    except Exception as error:
+        raise WorkerError(
+            "configuration",
+            f"no se pudo preparar la voz clonada con «{reference}» "
+            f"({type(error).__name__}: {error}).",
+        ) from error
 
 
 def fix_seed(seed, np, torch):

@@ -8,6 +8,7 @@ import time
 
 from app.managers.project_manager import ProjectManager
 from app.modules.audio import PUBLISHED_MP3_SAMPLE_RATE_HZ
+from app.modules.audio.loudness import LoudnessError, normalize_loudness
 from app.modules.audio.tts_contracts import (
     TtsAudioArtifact,
     TtsBackendError,
@@ -52,6 +53,9 @@ class VoiceBuilder:
         # Silences the backend wrote into the last published voice
         # (``TtsPause``, seconds of the published audio); empty otherwise.
         self.last_pauses = ()
+        # Name of the voice of the last ``build`` (its display_name, for the
+        # record and the summary); None before the first one.
+        self.last_voice_name = None
 
     def build(
         self,
@@ -86,6 +90,9 @@ class VoiceBuilder:
             configuration = self._config_manager.get_tts_voice_configuration()
             voice = configuration.voice
             display_name = configuration.display_name
+            self.last_voice_name = display_name
+            if announce:
+                ProgressLogger.info(f"Voz: {display_name}")
             backend = self._backend_registry.resolve(voice.backend_key)
             workspace_path = self._create_workspace()
             request = TtsSynthesisRequest(
@@ -102,7 +109,12 @@ class VoiceBuilder:
             # Validate neutral timing without persisting provider-specific
             # metadata. Subtitle timing now resolves from Whisper or None.
             self._timing_adapter.adapt(result.word_timings)
-            self._publish_audio(result.staged_audio, output_path)
+            staged_audio = self._level(
+                result.staged_audio,
+                getattr(configuration, "loudness", None),
+                workspace_path,
+            )
+            self._publish_audio(staged_audio, output_path)
             self.last_pauses = result.pauses
         except OperationalError:
             raise
@@ -169,12 +181,20 @@ class VoiceBuilder:
                 raise ValueError(
                     "La voz devolvió un número de audios distinto del de textos."
                 )
-            for result, path in zip(results, output_paths):
+            for number, (result, path) in enumerate(
+                zip(results, output_paths), start=1
+            ):
                 output_path = path
                 self._validate_result(result, request.workspace)
                 self._timing_adapter.adapt(result.word_timings)
                 path.parent.mkdir(parents=True, exist_ok=True)
-                self._publish_audio(result.staged_audio, path)
+                staged_audio = self._level(
+                    result.staged_audio,
+                    getattr(configuration, "loudness", None),
+                    workspace_path,
+                    number=number,
+                )
+                self._publish_audio(staged_audio, path)
         except OperationalError:
             raise
         except Exception as error:
@@ -188,6 +208,40 @@ class VoiceBuilder:
             if workspace_path is not None:
                 self._cleanup_workspace(workspace_path)
         return output_paths
+
+    @staticmethod
+    def _level(staged_audio, loudness, workspace_path, number=None):
+        """The staged voice at the declared ``loudness`` (CV1a).
+
+        Without ``loudness`` the voice is returned untouched (every voice of
+        config/voice_configs). With it, FFmpeg brings it to that level
+        without letting the true peak go over the declared limit, inside the
+        private workspace, and the record says how much it changed.
+        """
+        if loudness is None:
+            return staged_audio
+        name = "voz_volumen.wav" if number is None else f"voz_volumen_{number:03d}.wav"
+        leveled_path = Path(workspace_path) / name
+        result = normalize_loudness(
+            staged_audio.path,
+            leveled_path,
+            loudness,
+            staged_audio.sample_rate_hz,
+        )
+        ProgressLogger.detail(
+            "Volumen de la voz igualado: "
+            f"{_decibels(result.input_lufs)} -> {_decibels(result.output_lufs)} LUFS"
+            f" (pico real {_decibels(result.output_true_peak_dbtp)} dBTP; "
+            f"objetivo {_decibels(loudness.integrated_lufs)} LUFS, pico máximo "
+            f"{_decibels(loudness.true_peak_dbtp)} dBTP)"
+        )
+        return TtsAudioArtifact(
+            path=leveled_path,
+            container="wav",
+            codec="pcm_s16le",
+            sample_rate_hz=staged_audio.sample_rate_hz,
+            channels=1,
+        )
 
     def _build_one_by_one(self, texts, output_paths, on_text_read):
         paths = []
@@ -344,6 +398,10 @@ class VoiceBuilder:
             )
 
         user_message = f"No se pudo generar {voice_label}."
+        if isinstance(error, LoudnessError):
+            user_message = (
+                f"No se pudo igualar el volumen de {voice_label}: {error}"
+            )
         if isinstance(error, TtsBackendError):
             detail = error.diagnostic.detail.rstrip(".")
             user_message = f"No se pudo generar {voice_label}: {detail}."
@@ -359,3 +417,8 @@ class VoiceBuilder:
             resource=str(output_path),
             technical_metadata=technical_metadata,
         )
+
+
+def _decibels(value):
+    """«-16,8»: one decimal, with a comma."""
+    return f"{value:.1f}".replace(".", ",")

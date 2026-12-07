@@ -49,6 +49,7 @@ from app.shared.error_context import (
 from app.managers.output_deletion import MENU_OVERWRITE, MENU_RENAME
 from app.managers.output_manager import project_folder_in_output
 from app.managers.project_manager import ProjectManager
+from app.modules.audio.cloned_voices import ClonedVoiceChoice
 from app.shared.format_catalog import FormatCatalog
 from app.shared.operational_error import OperationalError
 from app.shared.profile_identity import (
@@ -316,7 +317,16 @@ class RunController:
                 pipeline_mode=pipeline_mode,
                 visual_pipeline=visual_pipeline,
                 script_source=script_source,
-                voice_config_id=voice_config,
+                voice_config_id=(
+                    None
+                    if isinstance(voice_config, ClonedVoiceChoice)
+                    else voice_config
+                ),
+                cloned_voice=(
+                    voice_config.name
+                    if isinstance(voice_config, ClonedVoiceChoice)
+                    else None
+                ),
                 music_category=music_category,
                 overlays_mode=overlays_mode,
                 intro_outro_plan=intro_outro_selection,
@@ -541,10 +551,11 @@ class RunController:
             selector=self._select_from_list,
         )
 
-    def select_voice_config(self):
+    def select_voice_config(self, include_cloned=True):
         return self.common_options.select_voice_config(
             writer=self._print,
             selector=self._select_from_list,
+            include_cloned=include_cloned,
         )
 
     def select_music_category(self):
@@ -779,8 +790,9 @@ class RunController:
             writer=self._print,
             selector=self._select_from_list,
         )
-        # The same VOZ menu as GUION, in the same order (menu_order).
-        voice_config = self.select_voice_config()
+        # The same VOZ menu as GUION, in the same order (menu_order), without
+        # the cloned voices (CV1a: TRADUCTOR stays as it was).
+        voice_config = self.select_voice_config(include_cloned=False)
         return ApplicationExecutionRequest(
             project_name=project_name,
             overwrite_project=overwrite_project,

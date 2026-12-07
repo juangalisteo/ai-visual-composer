@@ -3,6 +3,10 @@
 import json
 from pathlib import Path
 
+from app.modules.audio.cloned_voices import (
+    ClonedVoiceChoice,
+    load_cloned_voice_settings,
+)
 from app.modules.audio.tts_contracts import TtsVoiceConfigurationError
 from app.modules.audio.voice_configuration import load_tts_voice_configuration
 from app.modules.images.image_quality import load_image_quality
@@ -20,10 +24,12 @@ class CommonOptions:
         voice_configs_path=Path("config/voice_configs"),
         image_quality_loader=load_image_quality,
         protagonist_loader=load_protagonist,
+        cloned_voice_loader=load_cloned_voice_settings,
     ):
         self._terminal = terminal
         self._on_cancel = on_cancel
         self._voice_configs_path = voice_configs_path
+        self._cloned_voice_loader = cloned_voice_loader
         self._image_quality_loader = image_quality_loader
         self._protagonist_loader = protagonist_loader
 
@@ -35,7 +41,16 @@ class CommonOptions:
             return selector(items)
         return self._terminal.select_from_list(items, self._on_cancel)
 
-    def select_voice_config(self, writer=None, selector=None):
+    def select_voice_config(self, writer=None, selector=None, include_cloned=True):
+        """The voice chosen in VOZ.
+
+        A voice of config/voice_configs gives its technical id (the file
+        name); a cloned voice (CV1a), a ``ClonedVoiceChoice`` with the name
+        of its recording. The cloned voices go first or last
+        (config/cloned_voices.json, «menu_position») in alphabetical order;
+        with none, the menu is the one of always. ``include_cloned`` false
+        leaves them out (TRADUCTOR).
+        """
         configs = sorted(self._voice_configs_path.glob("*.json"))
         if not configs:
             raise FileNotFoundError(
@@ -56,10 +71,22 @@ class CommonOptions:
             (config, configuration.display_name)
             for config, configuration in entries
         )
+        if include_cloned:
+            settings = self._cloned_voice_loader()
+            cloned = tuple(
+                (ClonedVoiceChoice(voice.name), settings.label(voice.name))
+                for voice in settings.discover()
+            )
+            options = (
+                cloned + options
+                if settings.menu_position == "first"
+                else options + cloned
+            )
         self._write("\nVOZ\n", writer)
         for index, (_, display_name) in enumerate(options, start=1):
             self._write(f"{index}. {display_name}", writer)
-        return self._select(tuple(config for config, _ in options), selector).stem
+        choice = self._select(tuple(choice for choice, _ in options), selector)
+        return choice.stem if isinstance(choice, Path) else choice
 
     @staticmethod
     def _voice_configuration(config: Path):
