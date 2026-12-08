@@ -1,0 +1,658 @@
+"""Check of a cloned voice, segment by segment (CV1c).
+
+Chatterbox, with a cloned voice, sometimes does not stop at the end of a
+segment: it adds a sound without words (a grunt or a murmur) or reads part
+of the text again. The quiet-edge trim does not remove it because it is loud.
+After the voice is read, this check listens to every segment with Whisper:
+
+- after the last word of the segment's text there must be no sound and no
+  word. A sound without words is cut, leaving after the last word the same
+  margin the voice keeps at the end of every segment
+  (``backend_options.segment_trim.keep_seconds``);
+- words after the last one (a repeated sentence), a missing ending or a sound
+  stuck to the last word (a cut that would not be safe) make the segment be
+  read again with another seed, up to ``max_rereads`` times. If it is still
+  wrong, the run stops with a Spanish error; the voice is never changed.
+
+The values come from ``segment_check`` in ``config/cloned_voices.json``
+(``parse_segment_check``). The GPU never holds both models: the voice process
+has finished (and freed it) before Whisper starts, and Whisper has finished
+before a segment is read again.
+"""
+
+from array import array
+from dataclasses import dataclass, replace
+from difflib import SequenceMatcher
+import json
+import math
+import os
+from pathlib import Path
+import random
+import subprocess
+import sys
+import time
+import unicodedata
+import wave
+
+from app.modules.audio.external_tts_process import (
+    parse_segment_trim,
+    parse_segmentation,
+    split_speech_segments,
+)
+from app.modules.audio.tts_contracts import (
+    TTS_SEED_MAX,
+    TtsAudioArtifact,
+    TtsBatchSynthesisRequest,
+    TtsPause,
+    TtsSynthesisResult,
+    TtsSynthesisWorkspace,
+)
+from app.modules.subtitles.io.whisper_settings import (
+    whisper_cuda_cache_dir,
+    whisper_model_dir,
+    whisper_transcription_config,
+    whisper_triton_cache_dir,
+)
+from app.shared.operational_error import (
+    create_operational_error,
+    summarize_technical_text,
+)
+from app.shared.progress_logger import ProgressLogger
+
+
+_FULL_SCALE = 32768.0
+_CHECK_FOLDER = "comprobacion_voz"
+_CHECKED_AUDIO_NAME = "voz_comprobada.wav"
+_OPERATION = "Comprobar la voz clonada"
+_ACTION = (
+    "Vuelve a lanzar la operación (cada lectura usa otra semilla) o elige "
+    "otra voz en el menú VOZ. El programa no cambia de voz por su cuenta."
+)
+# Each key: (Spanish description for the error, lowest, highest, integer).
+_FIELDS = {
+    "max_rereads": ("las veces que se vuelve a leer un trozo", 0, 10, True),
+    "threshold_db": ("el nivel en dB a partir del que hay sonido", -120, -1, False),
+    "window_seconds": ("la ventana en segundos con que se mide el sonido", 0.005, 1, False),
+    "word_gap_seconds": ("el silencio más largo dentro de la última palabra", 0, 1, False),
+    "min_noise_seconds": ("el sonido más corto que cuenta tras la última palabra", 0, 1, False),
+    "max_word_overhang_seconds": (
+        "lo que la última palabra puede sonar tras el final que oye Whisper",
+        0,
+        2,
+        False,
+    ),
+    "word_similarity": ("el parecido mínimo entre la palabra oída y la escrita", 0.1, 1, False),
+}
+
+OK = "ok"
+TRIM = "trim"
+REREAD = "reread"
+
+
+@dataclass(frozen=True)
+class SegmentCheckSettings:
+    """``segment_check`` of ``config/cloned_voices.json``."""
+
+    max_rereads: int
+    threshold_db: float
+    window_seconds: float
+    word_gap_seconds: float
+    min_noise_seconds: float
+    max_word_overhang_seconds: float
+    word_similarity: float
+
+
+@dataclass(frozen=True)
+class HeardWord:
+    """One word Whisper heard, in seconds of its segment."""
+
+    text: str
+    start: float
+    end: float
+
+
+@dataclass(frozen=True)
+class SegmentVerdict:
+    """What the check decided for one segment."""
+
+    action: str
+    reason: str = ""
+    frames: bytes | None = None
+    # Seconds of the segment: where its last word ends and what was cut.
+    speech_end: float | None = None
+    cut_from: float | None = None
+    cut_to: float | None = None
+
+
+def parse_segment_check(value):
+    """Parse ``segment_check``; a ValueError says in Spanish what is wrong."""
+    if not isinstance(value, dict):
+        raise ValueError(
+            "debe ser un objeto con " + ", ".join(f"«{key}»" for key in _FIELDS) + "."
+        )
+    unknown = sorted(str(key) for key in value if key not in _FIELDS)
+    if unknown:
+        raise ValueError(
+            "no admite " + ", ".join(f"«{key}»" for key in unknown) + "."
+        )
+    parsed = {}
+    for key, (description, lowest, highest, integer) in _FIELDS.items():
+        if key not in value:
+            raise ValueError(f"falta «{key}» ({description}).")
+        number = value[key]
+        valid = (
+            not isinstance(number, bool)
+            and isinstance(number, (int, float))
+            and math.isfinite(number)
+            and lowest <= number <= highest
+            and (not integer or isinstance(number, int))
+        )
+        if not valid:
+            kind = "un número entero" if integer else "un número"
+            raise ValueError(
+                f"«{key}» ({description}) debe ser {kind} entre "
+                f"{_number(lowest)} y {_number(highest)}; se recibió {number!r}."
+            )
+        parsed[key] = int(number) if integer else float(number)
+    return SegmentCheckSettings(**parsed)
+
+
+class ClonedSegmentCheck:
+    """Check every segment of a cloned voice and fix it or read it again."""
+
+    def __init__(self, settings, transcribe=None, seeds=None):
+        if not isinstance(settings, SegmentCheckSettings):
+            raise TypeError("settings must be SegmentCheckSettings.")
+        self.settings = settings
+        self._transcribe = transcribe or transcribe_words
+        self._seeds = seeds or random.SystemRandom()
+
+    def apply(self, result, request, backend, voice_label):
+        """The checked voice: ``result`` itself when nothing had to change."""
+        start = time.perf_counter()
+        voice = request.voice
+        segments = split_speech_segments(
+            request.text,
+            sentence_pause_seconds=voice.prosody.sentence_pause_seconds,
+            paragraph_pause_seconds=voice.prosody.paragraph_pause_seconds,
+            max_characters=parse_segmentation(voice.backend_options),
+        )
+        keep_seconds = parse_segment_trim(
+            voice.backend_options, required=True
+        ).keep_seconds
+        sample_rate, frames = _read_wav(result.staged_audio.path)
+        pieces, pause_frames = _split_at_pauses(
+            frames, sample_rate, result.pauses, len(segments), voice_label
+        )
+        total = len(segments)
+        folder = request.workspace.path / _CHECK_FOLDER
+        readings = [1] * total
+        pending = list(range(total))
+        trimmed = 0
+        reread = 0
+        round_number = 0
+        while pending:
+            round_number += 1
+            round_folder = folder / f"ronda_{round_number}"
+            round_folder.mkdir(parents=True, exist_ok=True)
+            paths = []
+            for index in pending:
+                path = round_folder / f"trozo_{index + 1:03d}.wav"
+                _write_wav(path, sample_rate, pieces[index])
+                paths.append(path)
+            heard = self._transcribe(paths, round_folder)
+            again = []
+            for index, words in zip(pending, heard):
+                verdict = analyze_segment(
+                    pieces[index],
+                    sample_rate,
+                    words,
+                    segments[index].text,
+                    self.settings,
+                    keep_seconds,
+                )
+                if verdict.action == TRIM:
+                    pieces[index] = verdict.frames
+                    trimmed += 1
+                    ProgressLogger.detail(
+                        f"Voz clonada, trozo {index + 1} de {total}: "
+                        f"{verdict.reason} ({_seconds(verdict.cut_from)}–"
+                        f"{_seconds(verdict.cut_to)} s del trozo); recortado "
+                        "tras la última palabra."
+                    )
+                elif verdict.action == REREAD:
+                    again.append((index, verdict.reason))
+            if not again:
+                break
+            for index, reason in again:
+                if readings[index] > self.settings.max_rereads:
+                    raise _unreadable_error(
+                        voice_label, index, total, readings[index], reason
+                    )
+            seed = self._next_seed(voice.seed, round_number)
+            for index, reason in again:
+                readings[index] += 1
+                ProgressLogger.info(
+                    f"Voz clonada: el trozo {index + 1} de {total} se vuelve a "
+                    f"leer con otra semilla ({reason}; lectura "
+                    f"{readings[index]} de {self.settings.max_rereads + 1})."
+                )
+            new_pieces = self._read_again(
+                backend,
+                voice,
+                seed,
+                [segments[index].text for index, _ in again],
+                folder / f"lectura_{round_number}",
+                sample_rate,
+            )
+            for (index, _), piece in zip(again, new_pieces):
+                pieces[index] = piece
+            reread += len(again)
+            ProgressLogger.detail(
+                f"Voz clonada: semilla {seed} para volver a leer "
+                + ", ".join(str(index + 1) for index, _ in again)
+                + f" de {total}."
+            )
+            pending = [index for index, _ in again]
+
+        elapsed = time.perf_counter() - start
+        ProgressLogger.detail(
+            f"Voz clonada comprobada con Whisper en {_seconds(elapsed)} s: "
+            f"{total} trozos, {trimmed} recortados, {reread} lecturas de nuevo."
+        )
+        if not trimmed and not reread:
+            return result
+        checked_path = request.workspace.path / _CHECKED_AUDIO_NAME
+        pauses = _join(checked_path, sample_rate, pieces, pause_frames)
+        return TtsSynthesisResult(
+            staged_audio=TtsAudioArtifact(
+                path=checked_path,
+                container="wav",
+                codec="pcm_s16le",
+                sample_rate_hz=sample_rate,
+                channels=1,
+            ),
+            word_timings=result.word_timings,
+            pauses=pauses,
+            diagnostic=result.diagnostic,
+        )
+
+    def _next_seed(self, voice_seed, round_number):
+        """With a voice seed, the same seeds in every run; otherwise new ones."""
+        if voice_seed is None:
+            return self._seeds.randint(0, TTS_SEED_MAX)
+        return (voice_seed + round_number) % (TTS_SEED_MAX + 1)
+
+    @staticmethod
+    def _read_again(backend, voice, seed, texts, folder, sample_rate):
+        """Read ``texts`` again with ``seed``: one load of the model for all."""
+        folder.mkdir(parents=True, exist_ok=True)
+        voice = replace(voice, seed=seed)
+        workspace = TtsSynthesisWorkspace(workspace_id=folder.name, path=folder)
+        many = getattr(backend, "synthesize_many", None)
+        if callable(many):
+            results = tuple(
+                many(
+                    TtsBatchSynthesisRequest(
+                        texts=tuple(texts), voice=voice, workspace=workspace
+                    )
+                )
+            )
+        else:
+            from app.modules.audio.tts_contracts import TtsSynthesisRequest
+
+            results = tuple(
+                backend.synthesize(
+                    TtsSynthesisRequest(text=text, voice=voice, workspace=workspace)
+                )
+                for text in texts
+            )
+        if len(results) != len(texts):
+            raise ValueError("La voz devolvió un número de audios distinto del de textos.")
+        pieces = []
+        for result in results:
+            rate, frames = _read_wav(result.staged_audio.path)
+            if rate != sample_rate:
+                raise ValueError("El trozo leído de nuevo tiene otra frecuencia de muestreo.")
+            pieces.append(frames)
+        return pieces
+
+
+def analyze_segment(frames, sample_rate, words, text, settings, keep_seconds):
+    """Decide what to do with one segment (16-bit mono ``frames``).
+
+    ``words`` are the words Whisper heard in it and ``text`` the text it
+    reads. Nothing may sound after the last word of ``text``.
+    """
+    expected = _tokens(text)
+    heard = [word for word in words if _normalize(word.text)]
+    if not heard:
+        return SegmentVerdict(REREAD, "Whisper no oye ninguna palabra")
+    last = _last_word_index(expected, [_normalize(word.text) for word in heard], settings)
+    if last is None:
+        return SegmentVerdict(REREAD, "falta el final del texto")
+    extra = heard[last + 1:]
+    if extra:
+        shown = " ".join(word.text for word in extra[:8])
+        if len(extra) > 8:
+            shown += " …"
+        return SegmentVerdict(REREAD, f"palabras de más: «{shown}»")
+
+    whisper_end = heard[last].end
+    samples = _samples(frames)
+    window = max(1, round(settings.window_seconds * sample_rate))
+    threshold = _FULL_SCALE * 10 ** (settings.threshold_db / 20)
+    runs = _sound_runs(samples, window, threshold)
+    gap = settings.word_gap_seconds * sample_rate
+    merged = []
+    for begin, end in runs:
+        if merged and begin - merged[-1][1] < gap:
+            merged[-1] = (merged[-1][0], end)
+        else:
+            merged.append((begin, end))
+    limit = whisper_end * sample_rate
+    spoken = [run for run in merged if run[0] < limit]
+    if not spoken:
+        return SegmentVerdict(REREAD, "no se encuentra la última palabra")
+    speech_end = spoken[-1][1]
+    if speech_end - limit > settings.max_word_overhang_seconds * sample_rate:
+        return SegmentVerdict(
+            REREAD,
+            "sonido pegado a la última palabra",
+            speech_end=speech_end / sample_rate,
+        )
+    min_noise = settings.min_noise_seconds * sample_rate
+    noise = [run for run in runs if run[0] >= speech_end and run[1] - run[0] >= min_noise]
+    if not noise:
+        return SegmentVerdict(OK, speech_end=speech_end / sample_rate)
+    target = speech_end + round(keep_seconds * sample_rate)
+    cut = min(target, noise[0][0])
+    kept = samples[:cut]
+    # A fade over the last window before the cut: no click, no onset left.
+    fade = min(window, cut - speech_end)
+    for step in range(fade):
+        position = cut - fade + step
+        kept[position] = int(kept[position] * (fade - step) / (fade + 1))
+    kept.extend([0] * max(0, target - cut))
+    if sys.byteorder != "little":
+        kept.byteswap()
+    loudest = max(
+        _rms_db(samples[begin:end]) for begin, end in noise
+    )
+    return SegmentVerdict(
+        TRIM,
+        f"sonido sin palabras tras «{heard[last].text}» (hasta "
+        f"{_number(round(loudest))} dB)",
+        frames=kept.tobytes(),
+        speech_end=speech_end / sample_rate,
+        cut_from=noise[0][0] / sample_rate,
+        cut_to=noise[-1][1] / sample_rate,
+    )
+
+
+def transcribe_words(paths, output_dir):
+    """Whisper (``config/whisper.json``) over every file, in one process.
+
+    Returns the words of each file, in order. Same model and options as the
+    subtitles; no time limit.
+    """
+    paths = [Path(path) for path in paths]
+    arguments = list(whisper_transcription_config().cli_arguments())
+    if "--output_format" in arguments:
+        arguments[arguments.index("--output_format") + 1] = "json"
+    else:
+        arguments += ["--output_format", "json"]
+    command = [
+        "python",
+        "-m",
+        "whisper",
+        *(str(path) for path in paths),
+        *arguments,
+        "--model_dir",
+        str(whisper_model_dir()),
+        "--output_dir",
+        str(output_dir),
+    ]
+    cuda_cache_dir = whisper_cuda_cache_dir()
+    cuda_cache_dir.mkdir(parents=True, exist_ok=True)
+    environment = {
+        **os.environ,
+        "TRITON_CACHE_DIR": str(whisper_triton_cache_dir()),
+        "CUDA_CACHE_PATH": str(cuda_cache_dir),
+        "PYTHONIOENCODING": "utf-8",
+    }
+    try:
+        subprocess.run(
+            command,
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=environment,
+        )
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise create_operational_error(
+            family="AUDIO",
+            user_message="No se pudo comprobar la voz clonada con Whisper.",
+            recommended_action=(
+                "Comprueba la instalación de Whisper (docs/INSTALL.md) y vuelve "
+                "a lanzar la operación."
+            ),
+            operation=_OPERATION,
+            resource=str(output_dir),
+            technical_metadata={
+                "output_summary": summarize_technical_text(
+                    getattr(error, "output", None) or str(error)
+                ),
+            },
+        ) from error
+    heard = []
+    for path in paths:
+        document_path = Path(output_dir) / f"{path.stem}.json"
+        try:
+            document = json.loads(document_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            raise create_operational_error(
+                family="AUDIO",
+                user_message=(
+                    "Whisper terminó sin dejar las palabras de un trozo de la voz "
+                    "clonada."
+                ),
+                recommended_action="Vuelve a lanzar la operación.",
+                operation=_OPERATION,
+                resource=str(document_path),
+            ) from error
+        heard.append(
+            tuple(
+                HeardWord(
+                    text=str(word.get("word", "")).strip(),
+                    start=float(word.get("start", 0.0)),
+                    end=float(word.get("end", 0.0)),
+                )
+                for segment in document.get("segments", ())
+                for word in segment.get("words", ())
+            )
+        )
+    return heard
+
+
+def _last_word_index(expected, heard, settings):
+    """Index of the heard word where the text ends, or None without text.
+
+    Word alignment by edit distance (a heard word matches a written one when
+    they are alike; a misheard word costs 1, a missing or an added one too).
+    The last written word goes where the text read up to it costs least; on
+    a tie, the earliest place, so a repeated ending is always extra. A last
+    word heard as two words takes both.
+    """
+    if not expected or not heard:
+        return None
+    rows, columns = len(expected), len(heard)
+    # cost[column]: the text without its last word against heard[:column].
+    previous = list(range(columns + 1))
+    for row in range(1, rows):
+        current = [row] + [0] * columns
+        for column in range(1, columns + 1):
+            pair = 0 if _similar(expected[row - 1], heard[column - 1], settings) else 1
+            current[column] = min(
+                previous[column - 1] + pair,
+                previous[column] + 1,
+                current[column - 1] + 1,
+            )
+        previous = current
+    last = expected[-1]
+    candidates = []
+    for column in range(columns):
+        alone = _ratio(last, heard[column])
+        if column + 1 < columns:
+            joined = _ratio(last, heard[column] + heard[column + 1])
+            if joined >= settings.word_similarity and joined > alone:
+                candidates.append((previous[column], 0, column + 1))
+                continue
+        pair = 0 if alone >= settings.word_similarity else 1
+        candidates.append((previous[column] + pair, pair, column))
+    return min(candidates)[2]
+
+
+def _similar(written, spoken, settings):
+    return _ratio(written, spoken) >= settings.word_similarity
+
+
+def _ratio(written, spoken):
+    if written == spoken:
+        return 1.0
+    return SequenceMatcher(None, written, spoken).ratio()
+
+
+def _tokens(text):
+    return [token for token in (_normalize(word) for word in str(text).split()) if token]
+
+
+def _normalize(word):
+    decomposed = unicodedata.normalize("NFD", str(word).casefold())
+    return "".join(
+        character
+        for character in decomposed
+        if character.isalnum() and not unicodedata.combining(character)
+    )
+
+
+def _split_at_pauses(frames, sample_rate, pauses, count, voice_label):
+    """The segments of the joined voice and the silence after each one."""
+    if len(pauses) != count - 1:
+        raise create_operational_error(
+            family="AUDIO",
+            user_message=(
+                f"No se pueden separar los trozos de {voice_label} para "
+                "comprobarlos: las pausas no cuadran con el texto."
+            ),
+            recommended_action=_ACTION,
+            operation=_OPERATION,
+            technical_metadata={"segments": count, "pauses": len(pauses)},
+        )
+    total = len(frames) // 2
+    pieces = []
+    pause_frames = []
+    begin = 0
+    for pause in pauses:
+        start = round(pause.start_seconds * sample_rate)
+        end = round(pause.end_seconds * sample_rate)
+        pieces.append(frames[begin * 2:start * 2])
+        pause_frames.append(end - start)
+        begin = end
+    pieces.append(frames[begin * 2:total * 2])
+    return pieces, pause_frames
+
+
+def _join(path, sample_rate, pieces, pause_frames):
+    pauses = []
+    written = 0
+    with wave.open(str(path), "wb") as output:
+        output.setnchannels(1)
+        output.setsampwidth(2)
+        output.setframerate(sample_rate)
+        for index, piece in enumerate(pieces):
+            output.writeframes(piece)
+            written += len(piece) // 2
+            if index < len(pause_frames):
+                silence = pause_frames[index]
+                output.writeframes(bytes(silence * 2))
+                pauses.append(
+                    TtsPause(
+                        start_seconds=written / sample_rate,
+                        end_seconds=(written + silence) / sample_rate,
+                    )
+                )
+                written += silence
+    return tuple(pauses)
+
+
+def _read_wav(path):
+    with wave.open(str(path), "rb") as source:
+        if source.getsampwidth() != 2 or source.getnchannels() != 1:
+            raise ValueError("La voz no es un WAV mono de 16 bits.")
+        return source.getframerate(), source.readframes(source.getnframes())
+
+
+def _write_wav(path, sample_rate, frames):
+    with wave.open(str(path), "wb") as output:
+        output.setnchannels(1)
+        output.setsampwidth(2)
+        output.setframerate(sample_rate)
+        output.writeframes(frames)
+
+
+def _samples(frames):
+    samples = array("h")
+    samples.frombytes(frames)
+    if sys.byteorder != "little":
+        samples.byteswap()
+    return samples
+
+
+def _sound_runs(samples, window, threshold):
+    """(start, end) sample positions of consecutive windows over ``threshold``."""
+    runs = []
+    total = len(samples)
+    for start in range(0, total, window):
+        piece = samples[start:start + window]
+        rms = math.sqrt(sum(value * value for value in piece) / len(piece))
+        if rms < threshold:
+            continue
+        end = min(total, start + window)
+        if runs and runs[-1][1] == start:
+            runs[-1] = (runs[-1][0], end)
+        else:
+            runs.append((start, end))
+    return runs
+
+
+def _rms_db(samples):
+    if not samples:
+        return -120.0
+    rms = math.sqrt(sum(value * value for value in samples) / len(samples))
+    return 20 * math.log10(rms / _FULL_SCALE) if rms > 0 else -120.0
+
+
+def _unreadable_error(voice_label, index, total, readings, reason):
+    return create_operational_error(
+        family="AUDIO",
+        user_message=(
+            f"{voice_label[:1].upper()}{voice_label[1:]} no leyó bien el trozo "
+            f"{index + 1} de {total} en {readings} lecturas ({reason})."
+        ),
+        recommended_action=_ACTION,
+        operation=_OPERATION,
+        technical_metadata={"segment": index + 1, "readings": readings},
+    )
+
+
+def _seconds(value):
+    return f"{value:.2f}".replace(".", ",")
+
+
+def _number(value):
+    text = f"{value:.3f}".rstrip("0").rstrip(".")
+    return text.replace(".", ",")

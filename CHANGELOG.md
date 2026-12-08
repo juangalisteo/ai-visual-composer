@@ -149,6 +149,20 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Corregido
 
+- **Voz clonada: sin gruñidos ni frases repetidas al final de los trozos.**
+  Chatterbox, con una voz clonada, a veces no se callaba al terminar un trozo
+  de texto: metía un sonido sin palabras (un gruñido o un murmullo de hasta
+  −11 dB) o volvía a leer parte del texto, a veces con palabras inventadas, y
+  el recorte de bordes no lo quitaba porque es fuerte. Ahora, después de leer
+  la voz, el programa escucha cada trozo con Whisper: si suena algo sin
+  palabras tras la última palabra del texto, lo corta y deja el margen de
+  siempre (0,25 s); si hay palabras de más o el corte no sería seguro, vuelve
+  a leer ese trozo con otra semilla (hasta 3 veces) y, si sigue mal, para con
+  un error en español; nunca cambia de voz por su cuenta. Chatterbox y Whisper
+  no están nunca a la vez en la GPU. Añade unos 14–27 s a una voz de 30 s y
+  17–36 s a una de 60 s, más 50–90 s cada vez que hay que volver a leer un
+  trozo. Solo la voz clonada; las voces de serie, el TRADUCTOR y STUDIO no
+  cambian. Valores en `segment_check` de `config/cloned_voices.json`.
 - **«ADVERTENCIA: No se pudo borrar de ComfyUI …»** cuando ComfyUI aún tenía
   abierta la imagen que el programa acababa de copiar. Ahora el borrado se
   reintenta unas veces con una espera (`retry_attempts` y
