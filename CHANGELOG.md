@@ -8,6 +8,17 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Añadido
 
+- **Cuatro personajes en «Mis personajes».** PROTAGONISTA → «Mis
+  personajes» muestra «1. Hombre · 2. Mujer · 3. Alma · 4. Juan · 5. Volver».
+  Cada ficha de `config/protagonist.json` declara su retrato en
+  `assets/personajes/` (`reference_image`): el programa no dibuja uno nuevo y
+  Flux Kontext parte de esa imagen en las escenas en las que sale la persona.
+  La ficha de «Hombre» se ajusta a su retrato nuevo (pelo peinado hacia
+  atrás, barba corta, sin cicatriz). Con retrato, `reference_seed` ya es
+  opcional (los retratos hechos fuera del programa no tienen semilla); sin
+  retrato ni semilla, el programa para con un error de configuración en
+  español. Los retratos y la voz clonada `Juan.wav` (la del autor) entran
+  ahora en Git con el proyecto.
 - **Personaje «Hombre» en «Mis personajes».** PROTAGONISTA → «Mis
   personajes» muestra «1. Hombre»: la persona de la prueba del 2026-12-08
   («Personaje aleatorio»), con su ficha tal cual (descripción, rasgos que

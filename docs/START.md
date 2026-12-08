@@ -218,8 +218,9 @@ Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#
   distinta en cada vídeo y distinta de tus personajes guardados; su ficha queda
   en `images/protagonista.json`. «3. Mis personajes»: abre la lista de las
   fichas guardadas en `characters` de `config/protagonist.json`, con
-  «Volver» al final. Hoy hay una: «1. Hombre», con su retrato en
-  `assets/personajes/Hombre.png` (fuera de Git; ver el README de esa carpeta).
+  «Volver» al final. Hoy hay cuatro: «1. Hombre», «2. Mujer», «3. Alma» y
+  «4. Juan», cada uno con su retrato en `assets/personajes/` (ver el README de
+  esa carpeta).
   Si no hubiera ninguna, dice «Aún no hay personajes
   guardados.» y vuelve a preguntar PROTAGONISTA. El registro y el resumen dicen
   la opción elegida y, con una persona, quién («Personaje aleatorio · Hombre de

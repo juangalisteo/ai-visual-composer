@@ -587,8 +587,8 @@ Cada archivo WAV de `assets/voces_clonadas/` es una voz. El nombre del archivo,
 sin `.wav`, es su nombre: `Juan.wav` sale en el menú VOZ como «Juan (voz
 clonada)», y así sale también en el registro (`Voz: Juan (voz clonada)`) y en el
 resumen del vídeo. Basta con copiar la grabación: no hay que tocar ningún
-archivo de configuración ni Python. Las grabaciones no entran en Git; en Git
-solo está el `README.md` de la carpeta.
+archivo de configuración ni Python. Las grabaciones de la carpeta están en
+Git con el proyecto: `Juan.wav` es la voz del propio autor del proyecto.
 
 - **Grabación:** voz limpia de una sola persona, sin música ni ruido, de al
   menos 6 s (mejor 10 o más). Chatterbox toma el timbre de los primeros 10 s y

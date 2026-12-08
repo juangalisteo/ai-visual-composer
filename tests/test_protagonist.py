@@ -111,16 +111,29 @@ def _choice(tmp_path, reference_image=None):
 # --- config/protagonist.json ---------------------------------------------------
 
 
-def test_repository_config_saves_hombre_with_its_portrait_and_kontext():
+def test_repository_config_saves_four_characters_with_their_portraits_and_kontext():
     catalog = load_protagonist(SETTINGS)
 
-    (character,) = catalog.characters
-    assert character.character_id == "hombre"
-    assert character.display_name == "Hombre"
-    # The portrait is declared: the program uses it and never draws one.
-    assert character.reference_image == Path("assets/personajes/Hombre.png")
-    assert character.reference_seed == 2619685504240793
-    assert [option.label for option in catalog.character_options()] == ["Hombre"]
+    assert [option.label for option in catalog.character_options()] == [
+        "Hombre",
+        "Mujer",
+        "Alma",
+        "Juan",
+    ]
+    # Every portrait is declared: the program uses it and never draws one.
+    for character in catalog.characters:
+        assert character.reference_image == Path(
+            f"assets/personajes/{character.display_name}.png"
+        )
+    hombre = catalog.character("hombre")
+    assert hombre.reference_seed == 2619685504240793
+    assert "scar" not in hombre.identity
+    # The three portraits made outside the program have no seed.
+    assert [catalog.character(i).reference_seed for i in ("mujer", "alma", "juan")] == [
+        None,
+        None,
+        None,
+    ]
     assert catalog.kontext.workflow == Path(
         "config/comfyui_flux_kontext_workflow_api.json"
     )
@@ -140,6 +153,33 @@ def test_loads_every_declared_value(tmp_path):
     assert character.description == "a dummy description"
     assert character.identity == "dummy identity"
     assert character.reference_seed == 7
+
+
+@pytest.mark.parametrize("absent", [True, False])
+def test_the_seed_is_optional_with_a_declared_portrait(tmp_path, absent):
+    document = _document(tmp_path)
+    character = document["characters"][0]
+    character["reference_image"] = "dummy_portrait.png"
+    if absent:
+        character.pop("reference_seed")
+    else:
+        character["reference_seed"] = None
+
+    loaded = load_protagonist(_write(tmp_path, document)).characters[0]
+
+    assert loaded.reference_image == Path("dummy_portrait.png")
+    assert loaded.reference_seed is None
+
+
+@pytest.mark.parametrize("absent", [True, False])
+def test_without_portrait_nor_seed_it_is_a_spanish_config_error(tmp_path, absent):
+    document = _document(tmp_path)
+    if absent:
+        document["characters"][0].pop("reference_seed")
+    else:
+        document["characters"][0]["reference_seed"] = None
+
+    assert "no tiene retrato ni semilla" in _config_error(_write(tmp_path, document))
 
 
 def test_missing_file_and_bad_json_are_config_errors(tmp_path):
