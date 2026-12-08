@@ -615,6 +615,7 @@ solo está el `README.md` de la carpeta.
 | `menu_label` | Cómo se muestra una voz clonada; `{name}` es el nombre del archivo | `{name} (voz clonada)` |
 | `min_reference_seconds` | Duración mínima de la grabación | 6 |
 | `voice` | El documento de voz (apartado 2) de todas las voces clonadas, sin `voice_id`, `display_name` ni `menu_order` (los da cada grabación). Tiene que declarar `pacing` y `loudness` | Chatterbox con los mismos `prosody` y `backend_options` que la voz de serie, salvo `segment_trim` (abajo) |
+| `segment_check` | Cómo se comprueba cada trozo con Whisper después de leerlo (abajo, «Comprobación de cada trozo») | ver abajo |
 
 Todas las claves son obligatorias. Un valor que no vale da un error CONFIG que
 nombra el archivo y la clave. El programa pasa la grabación a Chatterbox como
@@ -632,6 +633,66 @@ prueba de CV1a se perdieron «Nues-» de «Nuestros», «-os» de «nosotros» y
 «Por-» de «Porque». Igualar el volumen antes de recortar no lo arregla
 (seguía comiéndose «nosotros», «Nikola» y «eléctrica»), y bajar el umbral
 dejaría el siseo de −45 dB que Chatterbox deja tras algunos trozos.
+
+### Comprobación de cada trozo (CV1c)
+
+Con la voz clonada, Chatterbox a veces no se calla al terminar un trozo: mete un
+sonido sin palabras (un gruñido o un murmullo, de hasta −11 dB) o vuelve a leer
+parte del texto, a veces con palabras inventadas. El recorte de bordes no lo
+quita porque es fuerte. Por eso, después de leer la voz y antes de igualar el
+volumen, el programa escucha cada trozo con Whisper (el mismo modelo y las
+mismas opciones que los subtítulos, `config/whisper.json`) y exige que **después
+de la última palabra del texto del trozo no suene nada**:
+
+- **Sonido sin palabras** tras la última palabra: se corta y se deja después de
+  la palabra el mismo margen que el resto de trozos (`segment_trim.keep_seconds`,
+  0,25 s). Si el sonido empieza antes de ese margen, se corta donde empieza y el
+  margen se completa con silencio. Antes del corte hay un fundido de una ventana
+  (0,02 s), para que no quede un clic. Las pausas entre trozos no cambian.
+- **Palabras de más** (una frase repetida o inventada), un trozo en el que
+  Whisper no oye nada, o un sonido pegado a la última palabra (un corte que no
+  sería seguro): el trozo **se vuelve a leer con otra semilla**, hasta
+  `max_rereads` veces. Si sigue mal, el programa para con un error en español
+  que dice qué trozo y por qué, y nunca cambia de voz por su cuenta.
+
+Dónde acaba la última palabra: Whisper dice qué palabra oída es la última del
+texto (alineando palabra a palabra, con tolerancia a palabras mal oídas o
+partidas en dos; si el final se repite, cuenta la primera vez que el texto queda
+completo). El final exacto lo da el sonido: el último tramo por encima del
+umbral que empieza antes del final que oye Whisper, uniendo silencios cortos
+dentro de la palabra.
+
+**Memoria de la GPU (8 GB):** nunca están los dos modelos a la vez. Chatterbox
+lee todos los trozos en su proceso y termina (libera la GPU); después Whisper
+oye todos los trozos en un solo proceso y termina; si hay que volver a leer,
+Chatterbox lee juntos (una carga) todos los trozos que lo necesitan, y Whisper
+los vuelve a oír.
+
+**Tiempo que añade** (medido el 08-12-2026 con `Juan.wav`, el `VoiceBuilder` del
+programa y Whisper `medium`): en una voz de 30 s, 14–27 s; en una de 60 s,
+17–36 s. Cada vez que hay que volver a leer un trozo se suman unos 50–90 s
+(cargar Chatterbox, leer el trozo y volver a oírlo). En 15 voces de prueba
+(9 con ruido y 6 de 60 s con semillas nuevas) hubo que volver a leer en 4.
+
+Con semilla en la voz, las nuevas lecturas usan la semilla + 1, + 2… (mismo
+resultado en cada ejecución); sin semilla (lo normal en la voz clonada), una
+semilla nueva al azar que queda apuntada en el registro. El registro apunta
+también cada recorte (`Voz clonada, trozo 2 de 3: sonido sin palabras tras
+«moderna.» (…)`) y el resumen (`Voz clonada comprobada con Whisper en … s: …`);
+cada nueva lectura sale además en la terminal.
+
+| Clave de `segment_check` | Para qué sirve | Valor |
+|---|---|---|
+| `max_rereads` | Cuántas veces, como mucho, se vuelve a leer un trozo (0–10) | 3 |
+| `threshold_db` | Nivel a partir del que hay sonido (como `segment_trim`) | −40 |
+| `window_seconds` | Ventana con que se mide el sonido | 0,02 |
+| `word_gap_seconds` | Silencio más largo que puede haber dentro de la última palabra | 0,15 |
+| `min_noise_seconds` | Sonido más corto que cuenta tras la última palabra | 0,05 |
+| `max_word_overhang_seconds` | Cuánto puede seguir sonando la última palabra tras el final que oye Whisper; más, y el trozo se vuelve a leer | 0,5 |
+| `word_similarity` | Parecido mínimo (0–1) entre la palabra oída y la escrita | 0,6 |
+
+Todas son obligatorias (error CONFIG que nombra la clave). Las voces de
+`config/voice_configs/` no tienen esta comprobación.
 
 ### Una sola preparación por vídeo
 
@@ -691,4 +752,5 @@ del 7,6 % (3 fuera). Con los 12, 14,72 letras/s.
   la GPU:** unos 5 GB mientras dura el proceso.
 - Chatterbox mete a veces sonidos que no son palabras o repite una frase (los
   dos guiones de arriba; en otros dos, 0,55 s tras la última palabra y 0,85 s
-  en medio). Es un fallo conocido de Chatterbox que se tratará aparte.
+  en medio). Desde CV1c la comprobación de cada trozo (arriba) lo corta o
+  vuelve a leer el trozo.

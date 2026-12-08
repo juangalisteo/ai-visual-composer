@@ -48,5 +48,14 @@
         "cfg_weight": 0.5
       }
     }
+  },
+  "segment_check": {
+    "max_rereads": 3,
+    "threshold_db": -40.0,
+    "window_seconds": 0.02,
+    "word_gap_seconds": 0.15,
+    "min_noise_seconds": 0.05,
+    "max_word_overhang_seconds": 0.5,
+    "word_similarity": 0.6
   }
 }

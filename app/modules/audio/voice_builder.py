@@ -105,6 +105,14 @@ class VoiceBuilder:
             )
             result = backend.synthesize(request)
             self._validate_result(result, request.workspace)
+            # A cloned voice (CV1c) checks every segment with Whisper; the
+            # voices of config/voice_configs have no such check.
+            segment_check = getattr(configuration, "segment_check", None)
+            if segment_check is not None:
+                result = segment_check.apply(
+                    result, request, backend, f"la voz «{display_name}»"
+                )
+                self._validate_result(result, request.workspace)
 
             # Validate neutral timing without persisting provider-specific
             # metadata. Subtitle timing now resolves from Whisper or None.

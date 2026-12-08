@@ -15,13 +15,16 @@
 - ``voice``: the ``tts_voice`` document every cloned voice uses, without
   ``voice_id``, ``display_name`` and ``menu_order`` (each WAV gives them).
   Its backend reads the WAV as ``backend_options.reference.audio_path``.
+- ``segment_check``: how every segment is checked with Whisper after it is
+  read (CV1c, ``cloned_voice_check.py``): nothing may sound after its last
+  word; a sound without words is cut and a repeated ending is read again.
 
 Every key is required: the code never invents a value. If a cloned voice
 fails (missing, unreadable or too short recording), the run stops with a
 Spanish error; the program never switches to another voice.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 import json
 import math
 import os
@@ -29,9 +32,17 @@ from pathlib import Path
 from string import Formatter
 import subprocess
 
+from app.modules.audio.cloned_voice_check import (
+    ClonedSegmentCheck,
+    SegmentCheckSettings,
+    parse_segment_check,
+)
 from app.modules.audio.tts_backend_runtime import DEFAULT_TTS_PROJECT_ROOT
 from app.modules.audio.tts_contracts import TtsVoiceConfigurationError
-from app.modules.audio.voice_configuration import load_tts_voice_configuration
+from app.modules.audio.voice_configuration import (
+    TtsVoiceConfiguration,
+    load_tts_voice_configuration,
+)
 from app.shared.operational_error import create_operational_error
 
 
@@ -45,6 +56,7 @@ _REQUIRED_KEYS = (
     "menu_label",
     "min_reference_seconds",
     "voice",
+    "segment_check",
 )
 # Each WAV gives these: the template of «voice» must not declare them.
 _PER_VOICE_FIELDS = ("voice_id", "display_name", "menu_order")
@@ -72,6 +84,17 @@ class ClonedVoiceChoice:
 
 
 @dataclass(frozen=True)
+class ClonedVoiceConfiguration(TtsVoiceConfiguration):
+    """The voice document of a cloned voice and the check of its segments.
+
+    ``VoiceBuilder`` calls ``segment_check.apply`` after the voice is read
+    (CV1c); the voices of config/voice_configs have no such check.
+    """
+
+    segment_check: ClonedSegmentCheck | None = None
+
+
+@dataclass(frozen=True)
 class ClonedVoice:
     """One recording of the folder: its name and its paths."""
 
@@ -93,6 +116,7 @@ class ClonedVoiceSettings:
     menu_label: str
     min_reference_seconds: float
     voice_template: dict
+    segment_check: SegmentCheckSettings
 
     def label(self, name):
         """The name shown in the menu, the record and the summary."""
@@ -153,7 +177,7 @@ class ClonedVoiceSettings:
         options[_REFERENCE_OPTION] = {"audio_path": voice.relative_path}
         document["backend_options"] = options
         try:
-            return load_tts_voice_configuration(document)
+            configuration = load_tts_voice_configuration(document)
         except (TtsVoiceConfigurationError, TypeError, ValueError) as error:
             raise _config_error(
                 f"En «{_display(self.source)}», «voice» no es válido: {error}",
@@ -161,6 +185,13 @@ class ClonedVoiceSettings:
                 self.source,
                 key="voice",
             ) from error
+        return ClonedVoiceConfiguration(
+            **{
+                field.name: getattr(configuration, field.name)
+                for field in fields(TtsVoiceConfiguration)
+            },
+            segment_check=ClonedSegmentCheck(self.segment_check),
+        )
 
 
 def load_cloned_voice_settings(
@@ -270,6 +301,15 @@ def load_cloned_voice_settings(
             path,
             key="voice",
         )
+    try:
+        segment_check = parse_segment_check(document["segment_check"])
+    except ValueError as error:
+        raise _config_error(
+            f"En «{_display(path)}», «segment_check» no es válido: {error}",
+            "Corrija «segment_check» (lea docs/VOICEOVER.md, «Voces clonadas»).",
+            path,
+            key="segment_check",
+        ) from error
     settings = ClonedVoiceSettings(
         source=path,
         folder=folder,
@@ -279,6 +319,7 @@ def load_cloned_voice_settings(
         menu_label=label,
         min_reference_seconds=float(seconds),
         voice_template=template,
+        segment_check=segment_check,
     )
     # The template must make a valid voice document on its own.
     _check_template(settings)
