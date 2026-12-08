@@ -8,6 +8,16 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Añadido
 
+- **Personaje «Hombre» en «Mis personajes».** PROTAGONISTA → «Mis
+  personajes» muestra «1. Hombre»: la persona de la prueba del 2026-12-08
+  («Personaje aleatorio»), con su ficha tal cual (descripción, rasgos que
+  conserva Kontext y semilla) en `characters` de `config/protagonist.json`.
+  Su retrato está en `assets/personajes/Hombre.png` y la ficha lo declara en
+  `reference_image`: el programa no dibuja un retrato nuevo y Flux Kontext
+  parte de esa imagen en todas las escenas en las que sale. Si falta la
+  imagen, el programa para con un error de configuración en español. Los
+  retratos no entran en Git: de `assets/personajes/` solo se versiona su
+  README.
 - **Voces clonadas.** Cada WAV de `assets/voces_clonadas/` es una voz del
   menú VOZ de GUION, IMAGEN y VIDEO, con el nombre del archivo: `Juan.wav`
   sale como «1. Juan (voz clonada)». Las clonadas van primero, por orden
