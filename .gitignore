@@ -129,16 +129,6 @@ input/traductor/*
 /assets/fonts/Gotham Narrow Bold.otf
 /assets/fonts/Uni Sans Heavy.otf
 
-# Cloned voices: each user's own recordings never enter Git; only the README
-# that explains how to add one and how to use them responsibly.
-/assets/voces_clonadas/*
-!/assets/voces_clonadas/README.md
-
-# Portraits of «Mis personajes»: each user's own images never enter Git; only
-# the README that explains what goes there.
-/assets/personajes/*
-!/assets/personajes/README.md
-
 # Local third-party runtimes and backups
 ComfyUI/
 runtimes/

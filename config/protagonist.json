@@ -44,10 +44,34 @@
             "id": "hombre",
             "display_name": "Hombre",
             "subject": "young man",
-            "description": "Hombre de 25 años, cara ovalada, piel morena clara, ojos marrones oscuros, cejas gruesas y negras, cabello castaño medio largo con peinado desordenado, una cicatriz pequeña en la mejilla derecha, ropa casual: camiseta azul oscuro con manga corta, pantalones vaqueros desgastados y zapatillas blancas.",
-            "identity": "same face, facial features, brown eyes, brown medium-length hair with messy style, small scar on the right cheek, blue shirt, faded jeans, white sneakers",
+            "description": "Hombre de unos 25 años, cara ovalada, piel morena clara, ojos marrones oscuros, cejas gruesas y oscuras, pelo castaño oscuro peinado hacia atrás con volumen, barba corta; camiseta azul marino de manga corta, vaqueros oscuros desgastados con un roto en la rodilla, zapatillas blancas y los brazos sueltos.",
+            "identity": "same face, facial features, brown eyes, thick dark eyebrows, dark brown hair swept back with volume, short beard, navy blue crew-neck t-shirt, dark faded jeans with a rip at the knee, white sneakers",
             "reference_image": "assets/personajes/Hombre.png",
             "reference_seed": 2619685504240793
+        },
+        {
+            "id": "mujer",
+            "display_name": "Mujer",
+            "subject": "young woman",
+            "description": "Mujer de unos 28 años, cara ovalada, piel morena clara, ojos marrones, pelo castaño largo y suelto con mechas más claras, sonrisa suave; chaqueta beige ligera abierta, camiseta blanca de manga corta, collar dorado fino, vaqueros azules rectos, zapatillas blancas y las manos en los bolsillos.",
+            "identity": "same face, facial features, oval face, light tan skin, brown eyes, long loose brown hair with lighter highlights, soft smile, open light beige jacket, white short-sleeve t-shirt, thin gold necklace, straight blue jeans, white sneakers",
+            "reference_image": "assets/personajes/Mujer.png"
+        },
+        {
+            "id": "alma",
+            "display_name": "Alma",
+            "subject": "young woman",
+            "description": "Mujer de unos 28 años, pelo castaño largo con mechas más claras, ojos marrones, sonrisa suave; camiseta de tirantes color crema de canalé, collar dorado fino, vaqueros azules rectos, zapatillas blancas y las manos en los bolsillos.",
+            "identity": "same face, facial features, brown eyes, long brown hair with lighter highlights, soft smile, cream ribbed tank top, thin gold necklace, straight blue jeans, white sneakers",
+            "reference_image": "assets/personajes/Alma.png"
+        },
+        {
+            "id": "juan",
+            "display_name": "Juan",
+            "subject": "man",
+            "description": "Hombre de unos 35 años, pelo oscuro muy corto, barba poblada oscura, ojos marrones; parka beige abierta con capucha, jersey de cuello alto rojo teja de punto, vaqueros claros y zapatillas blancas.",
+            "identity": "same face, facial features, brown eyes, very short dark hair, full dark beard, open beige hooded parka, rust red knit turtleneck sweater, light blue jeans, white sneakers",
+            "reference_image": "assets/personajes/Juan.png"
         }
     ]
 }

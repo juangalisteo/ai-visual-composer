@@ -17,7 +17,8 @@ archivo falta, no se puede leer o es demasiado corto, el programa para con un
 error que lo explica y nunca cambia de voz por su cuenta. Más detalles en
 [docs/VOICEOVER.md](../../docs/VOICEOVER.md), apartado «Voces clonadas».
 
-Las grabaciones no entran en Git: solo este README.
+Las grabaciones de esta carpeta están en Git con el proyecto: `Juan.wav` es
+la voz del propio autor del proyecto.
 
 ## Uso responsable
 

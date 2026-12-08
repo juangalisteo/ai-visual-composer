@@ -14,3 +14,5 @@ repos:
       - id: check-merge-conflict
       - id: check-added-large-files
         args: [--maxkb=5120]
+        # Las voces clonadas son grabaciones WAV de varios MB (Juan.wav, ~6,6 MB).
+        exclude: ^assets/voces_clonadas/

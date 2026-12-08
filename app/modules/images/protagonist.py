@@ -22,9 +22,10 @@
   English: the storyboard and the reference portrait use it), its
   ``identity`` (the features Kontext must keep), a ``reference_image`` (null:
   the program generates the portrait with Flux) and the ``reference_seed`` of
-  that portrait.
+  that portrait (optional, absent or null, when ``reference_image`` is
+  declared: nothing is drawn then).
 
-Every key is required: the code never invents a value. With a protagonist
+Every other key is required: the code never invents a value. With a protagonist
 the storyboard marks ``uses_protagonist`` in each scene; the marked scenes are
 generated with Kontext from the reference portrait, the rest with Flux as
 always. Kontext keeps its own ``steps``: CALIDAD DE IMAGEN only changes Flux.
@@ -79,7 +80,8 @@ class ProtagonistCharacter:
     description: str
     identity: str
     reference_image: Path | None
-    reference_seed: int
+    # None only with ``reference_image``: the portrait is not drawn.
+    reference_seed: int | None
 
 
 @dataclass(frozen=True)
@@ -236,8 +238,8 @@ def load_protagonist(path=PROTAGONIST_SETTINGS_PATH) -> ProtagonistCatalog:
             f"En «{_display(path)}», «characters» debe ser una lista de "
             "personajes (puede estar vacía).",
             "Declare cada personaje con «id», «display_name», «subject», "
-            "«description», «identity», «reference_image» y «reference_seed», "
-            "o deje la lista vacía: [].",
+            "«description», «identity» y «reference_image» (con null, también "
+            "«reference_seed»), o deje la lista vacía: [].",
             path,
             key="characters",
         )
@@ -591,8 +593,20 @@ def _character(raw_character, index, path):
             path,
             key=f"{where}.reference_image",
         )
-    seed = _require_key(raw_character, "reference_seed", path, f"{where}.reference_seed")
-    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+    # Optional (absent or null) only with a declared portrait: the seed only
+    # draws the portrait, so a character with an image needs none.
+    seed = raw_character.get("reference_seed")
+    if seed is None:
+        if reference_image is None:
+            raise _config_error(
+                f"En «{_display(path)}», «{where}» no tiene retrato ni semilla: "
+                "hace falta «reference_image» o «reference_seed».",
+                "Escriba en «reference_image» la ruta del retrato, o en "
+                "«reference_seed» la semilla con la que el programa lo dibuja.",
+                path,
+                key=f"{where}.reference_seed",
+            )
+    elif isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
         raise _config_error(
             f"En «{_display(path)}», «{where}.reference_seed» debe ser un "
             "entero de 0 o más.",
