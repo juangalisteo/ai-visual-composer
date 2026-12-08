@@ -39,5 +39,15 @@
             ]
         }
     },
-    "characters": []
+    "characters": [
+        {
+            "id": "hombre",
+            "display_name": "Hombre",
+            "subject": "young man",
+            "description": "Hombre de 25 años, cara ovalada, piel morena clara, ojos marrones oscuros, cejas gruesas y negras, cabello castaño medio largo con peinado desordenado, una cicatriz pequeña en la mejilla derecha, ropa casual: camiseta azul oscuro con manga corta, pantalones vaqueros desgastados y zapatillas blancas.",
+            "identity": "same face, facial features, brown eyes, brown medium-length hair with messy style, small scar on the right cheek, blue shirt, faded jeans, white sneakers",
+            "reference_image": "assets/personajes/Hombre.png",
+            "reference_seed": 2619685504240793
+        }
+    ]
 }

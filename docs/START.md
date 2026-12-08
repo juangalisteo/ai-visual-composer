@@ -218,12 +218,15 @@ Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#
   distinta en cada vídeo y distinta de tus personajes guardados; su ficha queda
   en `images/protagonista.json`. «3. Mis personajes»: abre la lista de las
   fichas guardadas en `characters` de `config/protagonist.json`, con
-  «Volver» al final. Hoy no hay ninguna guardada: dice «Aún no hay personajes
+  «Volver» al final. Hoy hay una: «1. Hombre», con su retrato en
+  `assets/personajes/Hombre.png` (fuera de Git; ver el README de esa carpeta).
+  Si no hubiera ninguna, dice «Aún no hay personajes
   guardados.» y vuelve a preguntar PROTAGONISTA. El registro y el resumen dicen
   la opción elegida y, con una persona, quién («Personaje aleatorio · Hombre de
   unos 40 años con cicatriz»). Con una
   protagonista, el storyboard marca las escenas en las que sale; el programa
-  hace primero su retrato de referencia con Flux (`images/protagonista.png`) y
+  hace primero su retrato de referencia con Flux (`images/protagonista.png`;
+  si la ficha declara `reference_image`, usa esa imagen y no dibuja otra) y
   esas escenas las genera **Flux Kontext** a partir del retrato: la misma cara
   en todas. Cada una tarda unos 3 min en el
   portátil de 8 GB (el doble que una Normal, también en «Rápida»). Necesita el

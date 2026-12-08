@@ -876,7 +876,9 @@ images/scene_*.png + images/images_manifest.json
   (`characters`), que abre la lista de las fichas de `characters` (con su
   `display_name`) y «Volver». Si no hay ninguna, dice `empty_message` («Aún no
   hay personajes guardados.») y vuelve a preguntar PROTAGONISTA. La lista
-  puede estar vacía (hoy lo está). El resumen dice siempre «Protagonista»: la
+  puede estar vacía (hoy tiene «Hombre», con `reference_image`
+  `assets/personajes/Hombre.png`: esa carpeta queda fuera de Git salvo su
+  README). El resumen dice siempre «Protagonista»: la
   opción y, con una persona, quién («Personaje aleatorio · Hombre de unos 40
   años con cicatriz»).
 - **Personaje aleatorio (PRV).** Con «Personaje aleatorio» la petición lleva

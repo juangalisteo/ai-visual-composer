@@ -111,11 +111,16 @@ def _choice(tmp_path, reference_image=None):
 # --- config/protagonist.json ---------------------------------------------------
 
 
-def test_repository_config_has_no_saved_character_yet_and_kontext():
+def test_repository_config_saves_hombre_with_its_portrait_and_kontext():
     catalog = load_protagonist(SETTINGS)
 
-    assert catalog.characters == ()
-    assert catalog.character_options() == ()
+    (character,) = catalog.characters
+    assert character.character_id == "hombre"
+    assert character.display_name == "Hombre"
+    # The portrait is declared: the program uses it and never draws one.
+    assert character.reference_image == Path("assets/personajes/Hombre.png")
+    assert character.reference_seed == 2619685504240793
+    assert [option.label for option in catalog.character_options()] == ["Hombre"]
     assert catalog.kontext.workflow == Path(
         "config/comfyui_flux_kontext_workflow_api.json"
     )
