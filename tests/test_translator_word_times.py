@@ -157,7 +157,21 @@ def test_a_style_of_another_format_or_without_subtitles_is_refused():
         resolve_profiles(REAL, "vertical", False, subtitle_profile_key=PREMIUM)
 
 
-def test_a_highlighted_word_is_painted_as_srt_video_with_its_words_file(tmp_path):
+def _cues(path):
+    cues = []
+    for block in path.read_text(encoding="utf-8").strip().split("\n\n"):
+        lines = block.splitlines()
+        begin, finish = (
+            sum(float(part) * factor for part, factor in zip(
+                stamp.replace(",", ".").split(":"), (3600, 60, 1)
+            ))
+            for stamp in lines[1].split(" --> ")
+        )
+        cues.append((round(begin, 3), round(finish, 3), " ".join(lines[2:])))
+    return cues
+
+
+def test_a_highlighted_word_splits_each_phrase_as_guion_with_its_words_file(tmp_path):
     rendered = []
 
     class Service:
@@ -165,37 +179,87 @@ def test_a_highlighted_word_is_painted_as_srt_video_with_its_words_file(tmp_path
             rendered.append((plan, options))
             return output_path, 3.0, ("ffmpeg",)
 
+    # Two phrases one right after the other: no block takes words of both.
+    phrases = (
+        SimpleNamespace(start=0.0, end=3.0, spanish="En el centro de la teoría está esta creencia"),
+        SimpleNamespace(start=3.0, end=5.0, spanish="de que estás salvando al mundo."),
+    )
+    timeline = SimpleNamespace(phrases=phrases)
     profiles = resolve_profiles(REAL, "vertical", True, subtitle_profile_key=PREMIUM)
     timing = phrase_word_times(
-        ((phrase.start, phrase.end, phrase.spanish) for phrase in TIMELINE.phrases),
-        _heard(("Hola", 0.3, 0.6), ("qué", 0.7, 0.9), ("tal", 0.95, 1.3)),
+        ((phrase.start, phrase.end, phrase.spanish) for phrase in phrases),
+        _heard(("En", 0.1, 0.3), ("centro", 0.5, 0.9), ("salvando", 3.6, 4.1)),
     ).timing
     output = tmp_path / "output" / "p" / "video" / "p.mp4"
     work = tmp_path / "work"
     work.mkdir()
     result = FinalVideoMaker(service=Service()).make(
-        profiles, TIMELINE, tmp_path / "v.mp4", tmp_path / "mix.wav", output, work,
+        profiles, timeline, tmp_path / "v.mp4", tmp_path / "mix.wav", output, work,
         word_timing=timing,
     )
     subtitles = output.parent.parent / "subtitles"
-    # The SRT as it is (the translation), in the profile's text case.
-    assert result.painted_subtitle_path == subtitles / "p_pintado.srt"
-    assert result.painted_subtitle_path.read_text(encoding="utf-8") == (
-        "1\n00:00:00,200 --> 00:00:01,400\nHOLA QUÉ TAL\n\n"
-        "2\n00:00:01,600 --> 00:00:03,000\nADIÓS AMIGO\n"
+    assert result.painted_subtitle_path == subtitles / "p_three_two_words.srt"
+    cues = _cues(result.painted_subtitle_path)
+    assert len(cues) > len(phrases)
+    # The words of the translation, in order, in the profile's case and signs.
+    assert " ".join(text for _, _, text in cues) == (
+        "EN EL CENTRO DE LA TEORÍA ESTÁ ESTA CREENCIA DE QUE ESTÁS SALVANDO AL MUNDO"
     )
+    # The limits of the profile, as in GUION: one line of at most 14 characters.
+    assert all(len(text) <= 14 for _, _, text in cues)
+    # Each block inside its phrase, none over the next one.
+    for begin, finish, text in cues:
+        phrase = next(p for p in phrases if p.start <= begin < p.end)
+        assert finish <= phrase.end
+        assert set(text.lower().split()) <= set(phrase.spanish.lower().replace(".", "").split())
+    assert all(cues[i][1] <= cues[i + 1][0] for i in range(len(cues) - 1))
     assert result.word_times_path == subtitles / "p_palabras.json"
     saved = json.loads(result.word_times_path.read_text(encoding="utf-8"))["words"]
-    assert [word["text"] for word in saved] == ["Hola", "qué", "tal", "adiós", "amigo"]
-    assert saved[0] == {"text": "Hola", "start": 0.3, "end": 0.6}
+    assert saved[2] == {"text": "centro", "start": 0.5, "end": 0.9}
     plan, options = rendered[0]
     assert plan.subtitle_path == result.painted_subtitle_path
-    assert [word.text for word in options["subtitle_timing"].words] == [
-        "Hola", "qué", "tal", "adiós", "amigo",
-    ]
+    # Every block lights up its words with their time.
     assert AssSubtitleBuilder().cues_without_word_times(
         result.painted_subtitle_path, options["subtitle_timing"]
     ) == 0
+
+
+def test_any_other_style_shares_each_phrase_among_its_blocks_by_letters(tmp_path):
+    class Service:
+        def render(self, plan, output_path, profile, subtitle_profile=None, **options):
+            assert "subtitle_timing" not in options
+            return output_path, 3.0, ("ffmpeg",)
+
+    phrases = (
+        SimpleNamespace(
+            start=0.0, end=4.0,
+            spanish="Si puedo ayudar a salvar al mundo de problemas, estoy dispuesto a hacerlo.",
+        ),
+        SimpleNamespace(start=4.0, end=5.0, spanish="Estoy dispuesto."),
+    )
+    key = SubtitleProfileKey(
+        ProfileComponent.STUDIO, "horizontal", "modo_conciencia_linea_unica", "design"
+    )
+    profiles = resolve_profiles(REAL, "horizontal", True, subtitle_profile_key=key)
+    output = tmp_path / "output" / "p" / "video" / "p.mp4"
+    work = tmp_path / "work"
+    work.mkdir()
+    result = FinalVideoMaker(service=Service()).make(
+        profiles, SimpleNamespace(phrases=phrases), tmp_path / "v.mp4",
+        tmp_path / "mix.wav", output, work,
+    )
+    assert result.word_times_path is None
+    cues = _cues(result.painted_subtitle_path)
+    assert " ".join(text for _, _, text in cues) == " ".join(p.spanish for p in phrases)
+    assert all(len(text) <= 60 for _, _, text in cues)
+    first = [cue for cue in cues if cue[1] <= 4.0]
+    assert len(first) > 1
+    assert first[0][0] == 0.0 and first[-1][1] == 4.0
+    # Back to back, each block's time by its letters.
+    assert all(first[i][1] == first[i + 1][0] for i in range(len(first) - 1))
+    for begin, finish, text in first:
+        assert finish - begin == pytest.approx(4.0 * len(text) / sum(len(t) for _, _, t in first), abs=0.15)
+    assert cues[-1] == (4.0, 5.0, "Estoy dispuesto.")
 
 
 @needs_ffmpeg

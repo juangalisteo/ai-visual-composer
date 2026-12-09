@@ -18,6 +18,10 @@ text as it is, with the words file beside it. That file is made here:
 
 A phrase where Whisper heard nothing shares its whole time by letters, as
 the TRADUCTOR always did; the terminal says how many words got Whisper's time.
+
+Each phrase is its own segment of the timing (TRS2): the cue modes split
+segment by segment, so a block of the profile never takes words of two
+phrases and starts and ends inside its phrase.
 """
 
 from dataclasses import dataclass
@@ -77,7 +81,7 @@ def phrase_word_times(phrases, heard_words):
     ``heard_words`` are Whisper's (``text``, ``start``, ``end``) on the same
     clock. See the module for how they are matched.
     """
-    timed = []
+    segments = []
     heard_count = 0
     for start, end, text in phrases:
         first_ms = _milliseconds(start)
@@ -92,23 +96,25 @@ def phrase_word_times(phrases, heard_words):
         ]
         spans, matched = _phrase_spans(written, inside, first_ms, last_ms)
         heard_count += matched
-        timed.extend(
+        words = tuple(
             WordTiming(text=word, start=begin / 1000, end=finish / 1000, source="whisper")
             for word, (begin, finish) in zip(written, spans)
         )
-    if not timed:
+        segments.append(
+            SpeechSegment(start=words[0].start, end=words[-1].end, words=words)
+        )
+    if not segments:
         return None
+    timing = SubtitleTiming(
+        source="whisper",
+        segments=tuple(segments),
+        duration=segments[-1].end,
+        reliability="secondary",
+    )
     return PhraseWordTimes(
-        timing=SubtitleTiming(
-            source="whisper",
-            segments=(
-                SpeechSegment(start=timed[0].start, end=timed[-1].end, words=tuple(timed)),
-            ),
-            duration=timed[-1].end,
-            reliability="secondary",
-        ),
+        timing=timing,
         heard=heard_count,
-        total=len(timed),
+        total=len(timing.words),
     )
 
 

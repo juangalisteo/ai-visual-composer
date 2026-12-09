@@ -1284,7 +1284,7 @@ voz en su sitio → <proyecto>_voz_es.mp3; mezcla sobre el inglés bajo (trabajo
    ↓  phrase_word_times         cada palabra de la traducción con su tiempo
    ↓  FinalVideoMaker           subtítulos (si se piden) y render de VIDEO + AUDIO | SRT de STUDIO
 video/<proyecto>.mp4, subtitles/<proyecto>.srt y subtitles/<proyecto>_<modo>.srt
-   (o, con palabra activa, subtitles/<proyecto>_pintado.srt y subtitles/<proyecto>_palabras.json)
+   (con palabra activa, también subtitles/<proyecto>_palabras.json)
    ↓
 resumen (print_translator_summary)
 ```
@@ -1355,28 +1355,33 @@ resumen (print_translator_summary)
   (`studio_profile`: `studio_vertical`, `studio_horizontal`); el de subtítulos es
   el elegido (o, si no viaja ninguno, el por defecto). Se resuelven al empezar,
   antes de Whisper. Con subtítulos, el texto es la traducción y cada frase dura
-  lo que su voz en español (`subtitles/<proyecto>.srt`). Dos maneras, según el
-  estilo:
+  lo que su voz en español (`subtitles/<proyecto>.srt`). En **todos** los
+  estilos cada frase se parte como en GUION (TRS2): `persist_render_subtitle`
+  de STUDIO la pasa a los bloques del perfil con su modo de `cue_policy` (sus
+  límites de líneas y caracteres), y `subtitles/<proyecto>_<modo>.srt` es lo
+  que se pinta. Así todos los bloques salen al tamaño del perfil; «encoger hasta
+  caber» queda para una palabra que no cabe sola. Las palabras son las de la
+  traducción, con las mayúsculas y los signos que quita el perfil (como en
+  GUION). Dos maneras de dar tiempo a los bloques, según el estilo:
   - **Estilo que ilumina la palabra que suena**
     (`StudioWordTimes.lights_up_words`: efecto de palabra dentro de la frase,
-    como PREMIUM «Negrita con contorno»): se pinta como en STUDIO SRT + VIDEO.
-    Tras el doblaje, Whisper escucha la voz en español (`voice_language`,
-    `word_times.py`); cada palabra **de la traducción** (nunca las que escribe
-    Whisper) toma el tiempo de la palabra oída que le corresponde dentro de su
-    frase (`difflib`, sin mayúsculas ni tildes); las que no se oyen reparten por
-    letras el tiempo que queda entre sus vecinas, y todas quedan dentro de su
-    frase, en milisegundos enteros. Eso se guarda como
-    `subtitles/<proyecto>_palabras.json` (`StudioWordTimes.save`), y el SRT se
-    pinta tal cual, solo con las mayúsculas del perfil
-    (`subtitles/<proyecto>_pintado.srt`), con «encoger hasta caber» y las zonas
-    seguras de `config/subtitle_safe_areas.json`. Así cada línea se ilumina con
-    esos tiempos (`for_srt_video`). El resumen dice cuántas palabras tomaron el
-    tiempo de Whisper.
-  - **Cualquier otro estilo** (el por defecto incluido, como antes de TRS):
-    `persist_render_subtitle` de STUDIO, sin tiempos por palabra, lo pasa a los
-    bloques del perfil repartiendo el tiempo de cada frase por letras (A1, como
-    CONVERTIR): `subtitles/<proyecto>_<modo>.srt` es lo que se pinta. Sin
-    Whisper en español. El render es el de VIDEO + AUDIO | SRT
+    como PREMIUM «Negrita con contorno»). Tras el doblaje, Whisper escucha la
+    voz en español (`voice_language`, `word_times.py`); cada palabra **de la
+    traducción** (nunca las que escribe Whisper) toma el tiempo de la palabra
+    oída que le corresponde dentro de su frase (`difflib`, sin mayúsculas ni
+    tildes); las que no se oyen reparten por letras el tiempo que queda entre
+    sus vecinas, y todas quedan dentro de su frase, en milisegundos enteros.
+    Cada frase es un segmento de esos tiempos, así que ningún bloque junta
+    palabras de dos frases: cada uno va de su primera palabra a la última,
+    dentro de su frase. Los tiempos se guardan como
+    `subtitles/<proyecto>_palabras.json` (`StudioWordTimes.save`) y cada palabra
+    se ilumina a su tiempo (`for_srt_video`), con las zonas seguras de
+    `config/subtitle_safe_areas.json`. El resumen dice cuántas palabras tomaron
+    el tiempo de Whisper.
+  - **Cualquier otro estilo** (el por defecto incluido): sin tiempos por
+    palabra, el tiempo de cada frase se reparte entre sus bloques por letras,
+    de seguido y dentro de la frase (A1, como CONVERTIR). Sin Whisper en
+    español. El render es el de VIDEO + AUDIO | SRT
   (`StudioVideoAudioSrtService`: escalado al perfil, subtítulos, contrato de
   salida y validación) con el audio doblado y `freeze_last_frame`, capacidad
   nueva del plan que solo usa el TRADUCTOR: si el audio dura más que el vídeo,

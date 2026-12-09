@@ -9,20 +9,22 @@
   names the key.
 - **Subtitles** (when asked for). The text is the translation; each phrase
   lasts where its Spanish voice is (``DubTimeline``), in
-  ``subtitles/<proyecto>.srt``. Two ways, as STUDIO paints:
+  ``subtitles/<proyecto>.srt``. Every profile splits each phrase into its
+  own blocks as GUION does (TRS2): STUDIO's ``persist_render_subtitle``, the
+  cue mode of the profile with its limits of lines and characters, so every
+  block is painted at the profile's size; ``subtitles/<proyecto>_<modo>.srt``
+  is what is painted. «Encoger hasta caber» is left for a word that does not
+  fit alone. Two ways to time the blocks:
 
   - A profile that lights up the word that sounds
-    (``StudioWordTimes.lights_up_words``, such as PREMIUM) paints that SRT as
-    STUDIO's SRT + VIDEO does: the text as it is, only in the profile's text
-    case (``subtitles/<proyecto>_pintado.srt``), with the words file beside
-    it (``subtitles/<proyecto>_palabras.json``, from ``word_times.py``), so
-    each word lights up at its time; «encoger hasta caber» and the safe
-    areas of ``config/subtitle_safe_areas.json`` are those of the profile.
-  - Any other profile (the default one included, as before TRS) is turned
-    into the cues of the profile with STUDIO's ``persist_render_subtitle``
-    and no word times, so each phrase's time is shared among its words by
-    their letters (A1, as CONVERTIR): ``subtitles/<proyecto>_<modo>.srt`` is
-    what is painted.
+    (``StudioWordTimes.lights_up_words``, such as PREMIUM) splits with the
+    time of each word (``word_times.py``, one segment per phrase, so a block
+    never takes words of two phrases), saved beside the SRT as
+    ``subtitles/<proyecto>_palabras.json``; each block lasts from its first
+    word to its last one and each word lights up at its time.
+  - Any other profile (the default one included) has no word times: each
+    phrase's time is shared among its blocks by their letters (A1, as
+    CONVERTIR), inside the phrase.
 - **Render.** STUDIO's VIDEO + AUDIO | SRT render
   (``StudioVideoAudioSrtService``: scale to the profile, subtitles, output
   validation) with the dubbed audio and ``freeze_last_frame``: if the voice
@@ -193,7 +195,8 @@ class FinalVideoMaker:
         word_timing=None,
     ):
         """The final video; ``word_timing`` (``word_times.py``) only with a
-        profile that lights up the word that sounds."""
+        profile that lights up the word that sounds: its blocks take those
+        times."""
         output_path = Path(output_path)
         subtitle_path = None
         painted = None
@@ -211,29 +214,24 @@ class FinalVideoMaker:
                 newline="\n",
             )
             subtitle_path = self.studio.persist_subtitle_base(work_srt, output_path)
+            word_times = None
             if word_timing is not None:
-                # As SRT + VIDEO: the SRT as it is, with its words file.
                 word_times = self.word_times or StudioWordTimes()
                 words_path = word_times.save(word_timing, subtitle_path)
-                painted = self.studio.persist_render_subtitle(
-                    base_subtitle_path=subtitle_path,
-                    output_path=output_path,
-                    subtitle_profile=subtitle_profile,
-                    render_fps=profiles.profile.fps,
-                    original=True,
-                )
+            # As GUION: each phrase split into the blocks of the profile.
+            painted = self.studio.persist_render_subtitle(
+                base_subtitle_path=subtitle_path,
+                output_path=output_path,
+                subtitle_profile=subtitle_profile,
+                render_fps=profiles.profile.fps,
+                timing=word_timing,
+            )
+            if word_times is not None:
                 timing = word_times.for_srt_video(
                     subtitle_path, painted, subtitle_profile
                 )
                 if timing is not None:
                     render_options["subtitle_timing"] = timing
-            else:
-                painted = self.studio.persist_render_subtitle(
-                    base_subtitle_path=subtitle_path,
-                    output_path=output_path,
-                    subtitle_profile=subtitle_profile,
-                    render_fps=profiles.profile.fps,
-                )
         plan = StudioVideoAudioSrtPlan(
             video_path=Path(video_path),
             audio_path=Path(mix_path),

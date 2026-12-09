@@ -489,10 +489,12 @@ Luego trabaja solo, sin pausas para revisar:
   suena (PREMIUM «Negrita con contorno», «Palabra en color»…) funcionan como en
   STUDIO SRT + VIDEO: antes del vídeo, Whisper escucha la voz en español para
   saber cuándo suena cada palabra de la traducción (la pantalla lo dice:
-  «ESCUCHANDO LA VOZ EN ESPAÑOL»), cada frase se pinta entera, encogida si hace
-  falta para caber, fuera de las zonas seguras, y la palabra que suena se
-  ilumina a su tiempo. Los demás estilos reparten el tiempo de cada frase entre
-  sus palabras, como siempre.
+  «ESCUCHANDO LA VOZ EN ESPAÑOL»), y la palabra que suena se ilumina a su
+  tiempo, fuera de las zonas seguras. En todos los estilos cada frase se parte
+  en trozos como en GUION (con los límites de líneas y letras del estilo), así
+  que todos los subtítulos salen del mismo tamaño; cada trozo empieza y acaba
+  dentro de su frase. Los estilos que no iluminan la palabra reparten el tiempo
+  de cada frase entre sus trozos según sus letras.
 
 Sale en `output/<proyecto>/`:
 
@@ -503,8 +505,8 @@ Sale en `output/<proyecto>/`:
 | `<proyecto>_bilingue.txt` | Cada frase con su tiempo, en inglés y debajo en español, para leerlo de corrido |
 | `<proyecto>_voz_es.mp3` | La voz en español sola, cada frase en su sitio |
 | `video/<proyecto>.mp4` | El vídeo doblado (con subtítulos si los pediste) |
-| `subtitles/<proyecto>.srt` y `subtitles/<proyecto>_<modo>.srt` | Con subtítulos: las frases en español con los tiempos de la voz, y lo que se pinta (una palabra o una línea por bloque) |
-| `subtitles/<proyecto>_pintado.srt` y `subtitles/<proyecto>_palabras.json` | En lugar de `_<modo>.srt`, con un estilo que ilumina la palabra: las frases tal cual, con las mayúsculas del estilo, y cuándo suena cada palabra (el mismo archivo de palabras que STUDIO) |
+| `subtitles/<proyecto>.srt` y `subtitles/<proyecto>_<modo>.srt` | Con subtítulos: las frases en español con los tiempos de la voz, y lo que se pinta (cada frase partida en los trozos del estilo) |
+| `subtitles/<proyecto>_palabras.json` | Además, con un estilo que ilumina la palabra: cuándo suena cada palabra de la traducción (el mismo archivo de palabras que STUDIO) |
 | `registro.txt` | El registro de la ejecución (como en todas las rutas) |
 
 Al final sale el resumen con el formato, el vídeo, cuántas frases y palabras

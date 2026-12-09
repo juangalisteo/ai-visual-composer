@@ -18,8 +18,7 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   para antes de los menús con un error de configuración en español.
 - **La palabra que suena, a su tiempo, en la traducción.** Los estilos que
   iluminan la palabra que suena (PREMIUM «Negrita con contorno», «Palabra en
-  color»…) funcionan como en STUDIO SRT + VIDEO: el texto es exactamente la
-  traducción, cada frase se pinta entera, encogida hasta caber y fuera de las
+  color»…) iluminan cada palabra de la traducción a su tiempo, fuera de las
   zonas seguras de `config/subtitle_safe_areas.json`. Para saber cuándo suena
   cada palabra, Whisper escucha la voz en español ya doblada
   (`voice_language`, nuevo en `config/translator.json`) y cada palabra de la
@@ -28,6 +27,14 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   `subtitles/<proyecto>_palabras.json` junto al SRT, y el resumen dice cuántas
   palabras tomaron el tiempo de Whisper. Con los demás estilos no se escucha
   nada y todo es como antes.
+- **Subtítulos del TRADUCTOR del mismo tamaño en todos los estilos.** Cada
+  frase de la traducción se parte en trozos como en GUION, con los límites de
+  líneas y letras del estilo elegido, en lugar de pintarse entera y encogida:
+  ya no salen unos subtítulos grandes y otros pequeños. Cada trozo empieza y
+  acaba dentro de su frase. Con palabra activa, cada trozo usa el tiempo de sus
+  palabras; con los demás estilos, el tiempo de la frase se reparte entre sus
+  trozos según sus letras. Las palabras son las de la traducción, con las
+  mayúsculas y los signos que quita el estilo, como en GUION.
 
 ---
 
