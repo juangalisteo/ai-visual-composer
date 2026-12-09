@@ -602,27 +602,68 @@ def test_a_chosen_built_in_voice_leaves_cloned_voice_empty(tmp_path):
     assert request.route.cloned_voice is None
 
 
-def test_translator_asks_the_voice_without_the_cloned_ones():
-    controller = RunController(terminal=MenuAnswers())
-    controller.common_options = Mock()
-    controller.common_options.select_voice_config.return_value = "piper_davefx"
-    controller.select_project_name = Mock()
-
-    controller.select_voice_config(include_cloned=False)
-
-    assert controller.common_options.select_voice_config.call_args.kwargs[
-        "include_cloned"
-    ] is False
-
-
-def test_translator_route_leaves_the_cloned_voices_out():
+def test_translator_asks_the_voice_with_the_cloned_ones():
+    # CV1d: the TRADUCTOR's VOZ menu is GUION's, cloned voices included.
     source = (REPOSITORY_ROOT / "app/controllers/run_controller.py").read_text(
         encoding="utf-8"
     )
     translator = source[source.index("translator_selection.select_subtitles") :]
     translator = translator[: translator.index("return ApplicationExecutionRequest")]
 
-    assert "self.select_voice_config(include_cloned=False)" in translator
+    assert "self.select_voice_config()" in translator
+    assert "include_cloned=False" not in translator
+
+
+def _translator_route(**voice):
+    from app.core.execution_request import TranslatorExecutionRequest
+    from app.modules.translator.video_input import TranslatorVideo
+
+    video = TranslatorVideo(Path("v.mp4"), 1.0, 2, 4, 0)
+    return TranslatorExecutionRequest("test_tall", video, True, **voice)
+
+
+def test_translator_request_carries_a_cloned_voice_by_its_name():
+    route = _translator_route(cloned_voice="María José")
+
+    assert route.cloned_voice == "María José"
+    assert route.voice_config_id is None
+    assert _translator_route(voice_config_id="test_voice").cloned_voice is None
+
+
+@pytest.mark.parametrize("voice", (
+    {},
+    {"cloned_voice": "  "},
+    {"voice_config_id": "test_voice", "cloned_voice": "Juan"},
+))
+def test_translator_request_needs_exactly_one_voice(voice):
+    with pytest.raises((TypeError, ValueError)):
+        _translator_route(**voice)
+
+
+def test_translator_stops_in_spanish_before_whisper_without_the_recording(tmp_path):
+    from app.modules.translator.execution_coordinator import (
+        TranslatorExecutionCoordinator,
+    )
+
+    settings = _settings(tmp_path)
+    transcriber = Mock()
+    coordinator = TranslatorExecutionCoordinator(
+        settings=Mock(),
+        translator=Mock(),
+        transcriber=transcriber,
+        voice_config=ConfigManager(
+            cloned_voice="Juan", cloned_voice_loader=lambda: settings
+        ),
+    )
+
+    with pytest.raises(OperationalError) as caught:
+        coordinator.run(route=_translator_route(cloned_voice="Juan"), project=Mock())
+
+    assert caught.value.context.user_message == (
+        "No se encuentra la voz clonada «Juan»: falta «test_voices/Juan.wav»."
+    )
+    assert "no cambia de voz por su cuenta" in caught.value.context.recommended_action
+    transcriber.transcribe.assert_not_called()
 
 
 # --- the request and the configuration of the run ---------------------------
@@ -1683,3 +1724,239 @@ def test_whisper_failure_is_a_spanish_error(tmp_path, monkeypatch):
     assert caught.value.context.user_message == (
         "No se pudo comprobar la voz clonada con Whisper."
     )
+
+
+# --- CV1d: the TRADUCTOR's phrases, checked all at once ----------------------
+
+
+def _batch(tmp_path, *phrases, seed=None):
+    """The results of a batch read: each phrase, its segments' frames.
+
+    ``phrases`` are ``(text, [frames of each segment])``; the segments are
+    joined with a pause of 0.35 s, as the voice does it.
+    """
+    from app.modules.audio.tts_contracts import TtsBatchSynthesisRequest
+
+    results = []
+    for number, (_, pieces) in enumerate(phrases, start=1):
+        path = tmp_path / f"chatterbox_audio_{number:03d}.wav"
+        pause = _tone(0.35, 0)
+        pauses = []
+        frames = b""
+        for index, piece in enumerate(pieces):
+            frames += piece
+            if index < len(pieces) - 1:
+                start = len(frames) // 2 / RATE
+                pauses.append(TtsPause(start, start + 0.35))
+                frames += pause
+        _write_frames(path, frames)
+        results.append(_result(path, tuple(pauses)))
+    voice = load_tts_voice_configuration(
+        {**_project_document()["voice"], "voice_id": "Juan", "display_name": "Juan",
+         "backend_options": {**_project_document()["voice"]["backend_options"],
+                             "reference": {"audio_path": "x.wav"}},
+         **({} if seed is None else {"seed": seed})}
+    ).voice
+    request = TtsBatchSynthesisRequest(
+        texts=tuple(text for text, _ in phrases),
+        voice=voice,
+        workspace=TtsSynthesisWorkspace(workspace_id="ws", path=tmp_path),
+    )
+    return tuple(results), request
+
+
+CLEAN_HELLO = _tone(1.0) + _tone(KEEP, 0)
+CLEAN_BYE = _tone(0.6) + _tone(KEEP, 0)
+THANKS = _words(("Gracias.", 0.0, 0.6))
+REPEATED_BYE = _words(("Adiós.", 0.0, 0.3), ("Adiós.", 0.3, 0.6))
+
+
+def test_batch_check_hears_every_phrase_in_one_whisper_process(tmp_path, run_log_text):
+    results, request = _batch(
+        tmp_path,
+        ("Hola mundo.\n\nAdiós.", [CLEAN_HELLO, CLEAN_BYE]),
+        ("Gracias.", [CLEAN_BYE]),
+    )
+    whisper = _Whisper({
+        "frase_001_trozo_001.wav": HELLO,
+        "frase_001_trozo_002.wav": BYE,
+        "frase_002_trozo_001.wav": THANKS,
+    })
+
+    checked = ClonedSegmentCheck(CHECK, transcribe=whisper).apply_many(
+        results, request, _CheckBackend(()), "la voz «Juan»"
+    )
+
+    assert checked == results
+    assert checked[0] is results[0] and checked[1] is results[1]
+    assert whisper.files == [[
+        "frase_001_trozo_001.wav", "frase_001_trozo_002.wav", "frase_002_trozo_001.wav",
+    ]]
+    assert "2 frases, 3 trozos, 0 recortados, 0 lecturas de nuevo" in run_log_text()
+
+
+def test_batch_check_cuts_only_the_phrase_with_noise(tmp_path, run_log_text):
+    noisy = _tone(0.6) + _tone(0.4, 0) + _tone(0.7, 12000) + _tone(KEEP, 0)
+    results, request = _batch(
+        tmp_path,
+        ("Hola mundo.\n\nAdiós.", [CLEAN_HELLO, CLEAN_BYE]),
+        ("Gracias.", [noisy]),
+    )
+    whisper = _Whisper({
+        "frase_001_trozo_001.wav": HELLO,
+        "frase_001_trozo_002.wav": BYE,
+        "frase_002_trozo_001.wav": THANKS,
+    })
+
+    checked = ClonedSegmentCheck(CHECK, transcribe=whisper).apply_many(
+        results, request, _CheckBackend(()), "la voz «Juan»"
+    )
+
+    assert checked[0] is results[0]
+    assert checked[1].staged_audio.path == tmp_path / "voz_comprobada_002.wav"
+    assert checked[1].pauses == ()
+    with wave.open(str(checked[1].staged_audio.path), "rb") as voice:
+        seconds = voice.getnframes() / RATE
+    assert seconds == pytest.approx(0.6 + KEEP, abs=0.03)
+    assert (
+        "Voz clonada, trozo 1 de 1 de la frase 2 de 2: sonido sin palabras tras "
+        "«Gracias.»"
+    ) in run_log_text()
+
+
+def test_batch_check_reads_every_wrong_segment_again_with_one_load(tmp_path, run_log_text):
+    results, request = _batch(
+        tmp_path,
+        ("Hola mundo.\n\nAdiós.", [CLEAN_HELLO, CLEAN_BYE]),
+        ("Adiós.", [CLEAN_BYE]),
+        seed=1234,
+    )
+    whisper = _Whisper(
+        {
+            "frase_001_trozo_001.wav": HELLO,
+            "frase_001_trozo_002.wav": REPEATED_BYE,
+            "frase_002_trozo_001.wav": REPEATED_BYE,
+        },
+        {"frase_001_trozo_002.wav": BYE, "frase_002_trozo_001.wav": BYE},
+    )
+    backend = _CheckBackend([_tone(0.5) + _tone(KEEP, 0)] * 2)
+
+    checked = ClonedSegmentCheck(CHECK, transcribe=whisper).apply_many(
+        results, request, backend, "la voz «Juan»"
+    )
+
+    assert backend.calls == [(("Adiós.", "Adiós."), 1235)]
+    assert whisper.files[1] == ["frase_001_trozo_002.wav", "frase_002_trozo_001.wav"]
+    (pause,) = checked[0].pauses
+    assert pause.start_seconds == pytest.approx(1.0 + KEEP, abs=0.001)
+    with wave.open(str(checked[1].staged_audio.path), "rb") as voice:
+        assert voice.getnframes() / RATE == pytest.approx(0.5 + KEEP, abs=0.03)
+    record = run_log_text()
+    assert (
+        "Voz clonada: el trozo 2 de 2 de la frase 1 de 2 se vuelve a leer con otra "
+        "semilla (palabras de más: «Adiós.»; lectura 2 de 4)."
+    ) in record
+    assert (
+        "semilla 1235 para volver a leer trozo 2 de 2 de la frase 1 de 2; "
+        "trozo 1 de 1 de la frase 2 de 2."
+    ) in record
+
+
+def test_batch_segment_still_wrong_names_its_phrase_in_spanish(tmp_path):
+    results, request = _batch(
+        tmp_path, ("Hola.", [CLEAN_BYE]), ("Adiós.", [CLEAN_BYE]), seed=10
+    )
+    rounds = [{"frase_001_trozo_001.wav": _words(("Hola.", 0.0, 0.6)),
+               "frase_002_trozo_001.wav": REPEATED_BYE}] + [
+        {"frase_002_trozo_001.wav": REPEATED_BYE} for _ in range(CHECK.max_rereads)
+    ]
+    backend = _CheckBackend([_tone(0.5)] * CHECK.max_rereads)
+
+    with pytest.raises(OperationalError) as caught:
+        ClonedSegmentCheck(CHECK, transcribe=_Whisper(*rounds)).apply_many(
+            results, request, backend, "la voz «Juan (voz clonada)»"
+        )
+
+    context = caught.value.context
+    assert context.user_message == (
+        "La voz «Juan (voz clonada)» no leyó bien el trozo 1 de 1 de la frase 2 de 2 "
+        f"en {CHECK.max_rereads + 1} lecturas (palabras de más: «Adiós.»)."
+    )
+    assert context.technical_metadata == {
+        "segment": 1, "readings": CHECK.max_rereads + 1, "phrase": 2,
+    }
+    assert "no cambia de voz por su cuenta" in context.recommended_action
+
+
+class _BatchBackend:
+    backend_key = "test_backend"
+
+    def __init__(self, *sources):
+        self.sources = sources
+
+    def synthesize(self, request):
+        raise AssertionError("build_many reads every phrase with one load.")
+
+    def synthesize_many(self, request, on_text_read=None):
+        results = []
+        for number, _ in enumerate(request.texts, start=1):
+            staged = request.workspace.path / f"voz_{number}.wav"
+            staged.write_bytes(self.sources[number - 1].read_bytes())
+            results.append(_result(staged))
+            if on_text_read is not None:
+                on_text_read(number)
+        return tuple(results)
+
+
+def _cloned(configuration, check):
+    return ClonedVoiceConfiguration(
+        **{name: getattr(configuration, name) for name in ("voice", "display_name", "loudness")},
+        segment_check=check,
+    )
+
+
+def test_build_many_checks_only_a_voice_that_declares_the_check(tmp_path):
+    source = _loud(tmp_path / "fuente.wav")
+    calls = []
+
+    class _Check:
+        def apply_many(self, results, request, backend, voice_label):
+            calls.append((request.texts, voice_label, len(results)))
+            return results
+
+    plain = _voice()
+    outputs = [tmp_path / "frase_1.wav", tmp_path / "frase_2.wav"]
+    for configuration in (plain, _cloned(plain, _Check())):
+        VoiceBuilder(
+            config_manager=_Manager(configuration),
+            backend_registry=TtsBackendRegistry((_BatchBackend(source, source),)),
+            workspace_parent=tmp_path / "ws",
+        ).build_many(("Hola.", "Adiós."), outputs)
+
+    assert calls == [(("Hola.", "Adiós."), "la voz «Voz de prueba»", 2)]
+    assert list((tmp_path / "ws").iterdir()) == []
+
+
+def test_build_many_levels_every_phrase_with_the_same_gain(tmp_path, run_log_text):
+    # Leveled one by one, a quiet phrase would end as loud as a loud one (or
+    # held down by its own peaks): with one gain, they keep their difference.
+    loud = _loud(tmp_path / "fuerte.wav", amplitude=0.1)
+    quiet = _loud(tmp_path / "suave.wav", amplitude=0.04)
+    difference = _ebur128(loud)[0] - _ebur128(quiet)[0]
+    loudness = {"integrated_lufs": -16.9, "true_peak_dbtp": -1.5, "loudness_range_lu": 11}
+    outputs = [tmp_path / "frase_1.wav", tmp_path / "frase_2.wav"]
+
+    VoiceBuilder(
+        config_manager=_Manager(_voice(loudness)),
+        backend_registry=TtsBackendRegistry((_BatchBackend(loud, quiet),)),
+        workspace_parent=tmp_path / "ws",
+    ).build_many(("Hola.", "Adiós."), outputs)
+
+    first, second = (_ebur128(output) for output in outputs)
+    assert first[0] - second[0] == pytest.approx(difference, abs=0.5)
+    assert max(first[1], second[1]) < 0
+    for source, output in ((loud, outputs[0]), (quiet, outputs[1])):
+        with wave.open(str(source)) as before, wave.open(str(output)) as after:
+            assert after.getnframes() == before.getnframes()
+    assert run_log_text().count("Volumen de la voz igualado: ") == 1
+    assert list((tmp_path / "ws").iterdir()) == []

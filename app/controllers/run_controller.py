@@ -852,9 +852,10 @@ class RunController:
             writer=self._print,
             selector=self._select_from_list,
         )
-        # The same VOZ menu as GUION, in the same order (menu_order), without
-        # the cloned voices (CV1a: TRADUCTOR stays as it was).
-        voice_config = self.select_voice_config(include_cloned=False)
+        # The same VOZ menu as GUION (CV1d): the cloned voices where
+        # config/cloned_voices.json puts them, then the others by menu_order.
+        voice_config = self.select_voice_config()
+        cloned = isinstance(voice_config, ClonedVoiceChoice)
         return ApplicationExecutionRequest(
             project_name=project_name,
             overwrite_project=overwrite_project,
@@ -864,7 +865,8 @@ class RunController:
                 profile_format=translator_format.format_id,
                 video=video,
                 subtitles=subtitles,
-                voice_config_id=voice_config,
+                voice_config_id=None if cloned else voice_config,
+                cloned_voice=voice_config.name if cloned else None,
             ),
         )
 

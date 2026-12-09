@@ -1,5 +1,6 @@
 """TRADUCTOR, part A: menu, settings, input folder and the format check."""
 
+from dataclasses import replace
 import json
 import shutil
 import subprocess
@@ -9,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.managers.output_deletion import load_existing_project_settings
+from app.modules.audio.cloned_voices import load_cloned_voice_settings
 from app.controllers.interaction.back_navigation import load_menu_navigation
 from app.controllers.interaction.terminal import Terminal
 from app.controllers.interaction.translator_selection import TranslatorSelection
@@ -31,6 +33,7 @@ LANDSCAPE_FORMAT = TranslatorFormat("test_wide", "Ancho", "landscape")
 REAL_VOICE_CONFIGS = Path(__file__).resolve().parents[1] / "config" / "voice_configs"
 REAL_EXISTING_PROJECT = Path(__file__).resolve().parents[1] / "config" / "existing_project.json"
 REAL_MENU_NAVIGATION = Path(__file__).resolve().parents[1] / "config" / "menu_navigation.json"
+REAL_CLONED_VOICES = Path(__file__).resolve().parents[1] / "config" / "cloned_voices.json"
 # The VOZ menu of GUION, as it is today (menu_order of each voice document),
 # with «Volver» last as in every menu but the main one (VOLVER).
 GUION_VOICE_MENU = (
@@ -353,7 +356,7 @@ def test_real_videos_are_checked_by_orientation_rotation_and_sound(tmp_path):
 # --- menu ---------------------------------------------------------------------------
 
 
-def _controller(tmp_path, answers, probe=None, videos=("A.mp4",)):
+def _controller(tmp_path, answers, probe=None, videos=("A.mp4",), cloned_voice_loader=None):
     folder = tmp_path / "input" / "test_folder"
     folder.mkdir(parents=True)
     for name in videos:
@@ -374,8 +377,13 @@ def _controller(tmp_path, answers, probe=None, videos=("A.mp4",)):
         terminal=terminal,
         menu_navigation_loader=lambda: load_menu_navigation(REAL_MENU_NAVIGATION),
     )
-    # The real VOZ menu (the tests run from tmp_path).
+    # The real VOZ menu (the tests run from tmp_path); the owner's recordings
+    # are not seen (conftest), so there are no cloned voices unless a test
+    # gives its own folder.
     controller.common_options._voice_configs_path = REAL_VOICE_CONFIGS
+    controller.common_options._cloned_voice_loader = cloned_voice_loader or (
+        lambda: load_cloned_voice_settings(REAL_CLONED_VOICES)
+    )
     # The real menu of an existing project in PROYECTO.
     controller.existing_project_selection._settings_loader = (
         lambda: load_existing_project_settings(REAL_EXISTING_PROJECT)
@@ -458,6 +466,28 @@ def test_the_translator_voice_menu_is_the_one_of_guion(tmp_path):
     controller.common_options._voice_configs_path = REAL_VOICE_CONFIGS
     assert controller.select_voice_config() == "piper_davefx"
     assert guion.messages == list(GUION_VOICE_MENU)
+
+
+def test_the_cloned_voices_go_first_in_the_translator_voice_menu(tmp_path, monkeypatch):
+    # CV1d: the same rule as GUION; the first one is option 1.
+    monkeypatch.chdir(tmp_path)
+    voices = tmp_path / "test_voices"
+    voices.mkdir()
+    (voices / "Juan.wav").write_bytes(b"x")
+    settings = replace(
+        load_cloned_voice_settings(REAL_CLONED_VOICES),
+        folder=voices,
+        folder_text="test_voices",
+    )
+    answers = MenuAnswers("Traductor", Typed("test_project"), "Alto", "Sí", "Juan (voz clonada)")
+    controller, _ = _controller(tmp_path, answers, cloned_voice_loader=lambda: settings)
+    route = controller.run().route
+    assert (route.cloned_voice, route.voice_config_id) == ("Juan", None)
+    assert answers.messages[answers.messages.index("\nVOZ\n"):] == [
+        "\nVOZ\n",
+        "1. Juan (voz clonada)",
+        *(f"{int(line[0]) + 1}{line[1:]}" for line in GUION_VOICE_MENU[1:]),
+    ]
 
 
 def test_no_subtitles_and_another_voice_travel_in_the_request(tmp_path, monkeypatch):

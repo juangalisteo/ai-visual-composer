@@ -8,6 +8,15 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Añadido
 
+- **Voz clonada en el TRADUCTOR.** El menú VOZ del TRADUCTOR es ya el de
+  GUION: las voces clonadas de `assets/voces_clonadas/` van delante («1. Juan
+  (voz clonada)») y detrás las de serie; sin grabaciones, el menú es el de
+  siempre. Lleva lo mismo que en GUION: la grabación se prepara una vez para
+  todas las frases, Whisper comprueba los trozos de todas las frases en un solo
+  proceso (corta ruidos sin palabras y vuelve a leer, con una sola carga, los
+  trozos con palabras de más) y el volumen se iguala con una sola ganancia para
+  todas las frases, de modo que ninguna queda más floja que otra. Si la voz
+  falla, error en español y nunca cambia de voz sola (docs/VOICEOVER.md §10).
 - **«Volver» en todos los menús.** Todos los menús menos el principal llevan
   «Volver» como última opción: vuelve al paso anterior con lo que ya se había
   elegido antes de él, y desde el primer paso de GUION, IMAGEN, VIDEO, STUDIO

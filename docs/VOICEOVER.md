@@ -44,9 +44,9 @@ Otros documentos:
   ```
 
 - Las **voces clonadas** (un WAV en `assets/voces_clonadas/`, apartado 10) van
-  delante en GUION, IMAGEN y VIDEO, por orden alfabético; con `Juan.wav`, el
-  menú empieza por «1. Juan (voz clonada)» y las de arriba pasan a ser 2–6. El
-  TRADUCTOR no las ofrece todavía.
+  delante en GUION, IMAGEN, VIDEO y TRADUCTOR, por orden alfabético; con
+  `Juan.wav`, el menú empieza por «1. Juan (voz clonada)» y las de arriba pasan
+  a ser 2–6.
 
 - Si una ejecución no trae una voz elegida, `ConfigManager` usa
   `piper_davefx`: es la voz por defecto.
@@ -729,6 +729,31 @@ para subirla más sin cortar picos habría que comprimir la voz.
 `loudness` es opcional en cualquier documento de voz; las voces de
 `config/voice_configs/` no lo declaran y salen como siempre. El registro apunta
 cuánto cambió: `Volumen de la voz igualado: -23,9 -> -18,3 LUFS (pico real -1,5 dBTP; …)`.
+
+### En el TRADUCTOR (CV1d)
+
+El TRADUCTOR ofrece las voces clonadas igual que GUION (delante, la primera
+como «1.»; sin WAV, el menú de siempre) y la voz clonada lleva lo mismo que en
+GUION, adaptado a sus frases:
+
+- **Una carga y una preparación:** Chatterbox lee todas las frases en un solo
+  proceso (`synthesize_many`) y prepara la grabación una vez.
+- **Comprobación con Whisper:** después, un solo proceso de Whisper oye los
+  trozos de todas las frases (`frase_003_trozo_001.wav`…); los que hay que
+  volver a leer se leen juntos, con una carga. El registro nombra la frase:
+  `Voz clonada, trozo 1 de 1 de la frase 2 de 6: …`. Chatterbox y Whisper
+  nunca están a la vez en la GPU.
+- **Volumen con una sola ganancia:** las frases se unen, se igualan juntas con
+  `loudness` y se vuelven a separar en las mismas muestras (`loudnorm` no
+  cambia la duración ni mueve el sonido). Igualadas una a una, cada frase
+  subía lo que le dejaban sus propios picos: en la prueba de CV1d, de +3,3 a
+  +9,6 dB, y quedaban 5,2 dB entre la más floja y la más fuerte; con una sola
+  ganancia, 1,4 dB (Chatterbox de serie, 1,5 dB).
+
+Prueba de CV1d (09-12-2026, `TRUMP.mp4`, 28 s, 6 frases): voz a −18,0 LUFS con
+pico −1,4 dBFS; las 66 palabras que oye Whisper son las 66 del texto, sin ruido
+fuera de las frases; ninguna frase desplazada y 0,02 s añadidos (con la de
+serie, 0,95 s).
 
 ### Ritmo
 
