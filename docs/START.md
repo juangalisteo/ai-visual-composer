@@ -203,9 +203,12 @@ Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#
 - **SUBTÍTULOS → FAMILIA → PERFIL:** el estilo de los subtítulos. Las familias y
   los perfiles de cada componente y formato están en
   [SUBTITLES.md](SUBTITLES.md#3-perfiles-por-componente-y-formato).
-- **VOZ:** «1. Chatterbox (natural, GPU)», «2. Piper Carlfm (rápida, CPU)»,
-  «3. Piper Davefx (rápida, CPU)», «4. Kokoro Alex (rápida, GPU)» o «5. Kokoro
-  Dora (rápida, GPU)» ([VOICEOVER.md](VOICEOVER.md#1-voces)).
+- **VOZ:** primero las voces clonadas de `assets/voces_clonadas/`
+  («1. Juan (voz clonada)», la voz por defecto); después las de serie:
+  «Chatterbox (natural, GPU)», «Piper Carlfm (rápida, CPU)», «Piper Davefx
+  (rápida, CPU)», «Kokoro Alex (rápida, GPU)» y «Kokoro Dora (rápida, GPU)».
+  Sin voces clonadas, la 1 es Chatterbox
+  ([VOICEOVER.md](VOICEOVER.md#1-voces)).
 - **MÚSICA:** «1. Aleatoria» (una pista al azar de `assets/music/`, por debajo
   de la voz) o «2. Sin música».
 - **CALIDAD DE IMAGEN:** «1. Normal (mejor calidad)», Flux con 20 pasos, como

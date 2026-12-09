@@ -571,7 +571,9 @@ AudioMixer                         mezcla la voz con la música → audio/audio_
 - **Voces.** El menú VOZ lista los documentos de `config/voice_configs/` en el
   orden que declara su `menu_order` y con su `display_name` («Chatterbox
   (natural, GPU)», «Piper Carlfm (rápida, CPU)», «Piper Davefx (rápida, CPU)»,
-  «Kokoro Alex (rápida, GPU)», «Kokoro Dora (rápida, GPU)»).
+  «Kokoro Alex (rápida, GPU)», «Kokoro Dora (rápida, GPU)»). Delante van las
+  voces clonadas de `assets/voces_clonadas/` («1. Juan (voz clonada)»); la
+  primera del menú es la voz por defecto.
   Qué declara cada documento y cómo se añade una voz:
   [VOICEOVER.md](VOICEOVER.md#2-documento-de-voz).
 - **Backend.** `TtsBackendRegistry` (`app/modules/audio/`) solo resuelve claves
@@ -1427,7 +1429,7 @@ repetirlo.
 
 ## 24. Estado de versión
 
-- **Última versión cerrada:** `v3.0.1` (tag de Git; la anterior, `v3.0.0`).
+- **Última versión cerrada:** `v3.1.0` (tag de Git; la anterior, `v3.0.1`).
   Sus cambios están en [CHANGELOG.md](../CHANGELOG.md).
 - **Lo que venga después** se anota en el bloque [Unreleased] del CHANGELOG.
 

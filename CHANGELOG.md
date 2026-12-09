@@ -4,19 +4,49 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ---
 
-## [Unreleased]
+## [3.1.0] - 2026-12-09
+
+### Resumen
+
+La versión de la voz clonada: el programa lee los vídeos con tu propia voz a
+partir de una grabación, en GUION, IMAGEN, VIDEO y el TRADUCTOR, y es la voz por
+defecto si hay alguna. Además, cuatro personajes fijos con retrato en «Mis
+personajes», «Volver» en todos los menús, subtítulos PREMIUM y una persona
+protagonista que se mantiene igual en todas sus escenas.
 
 ### Añadido
 
-- **Voz clonada en el TRADUCTOR.** El menú VOZ del TRADUCTOR es ya el de
-  GUION: las voces clonadas de `assets/voces_clonadas/` van delante («1. Juan
-  (voz clonada)») y detrás las de serie; sin grabaciones, el menú es el de
-  siempre. Lleva lo mismo que en GUION: la grabación se prepara una vez para
-  todas las frases, Whisper comprueba los trozos de todas las frases en un solo
-  proceso (corta ruidos sin palabras y vuelve a leer, con una sola carga, los
-  trozos con palabras de más) y el volumen se iguala con una sola ganancia para
-  todas las frases, de modo que ninguna queda más floja que otra. Si la voz
-  falla, error en español y nunca cambia de voz sola (docs/VOICEOVER.md §10).
+- **Voces clonadas.** Cada WAV de `assets/voces_clonadas/` es una voz del menú
+  VOZ de GUION, IMAGEN, VIDEO y el TRADUCTOR, con el nombre del archivo:
+  `Juan.wav` (la voz del autor, en Git con el proyecto) sale como «1. Juan (voz
+  clonada)». Las clonadas van primero, por orden alfabético, y detrás las cinco
+  de serie; la primera del menú es la voz por defecto. Sin ningún WAV, el menú
+  es el de siempre. Las lee Chatterbox con la grabación como referencia,
+  preparada una sola vez por vídeo. Antes de crear el proyecto (en el
+  TRADUCTOR, antes de Whisper) se comprueba que la grabación existe, se puede
+  leer y dura al menos 6 s; si no, el programa para con un error en español y
+  nunca cambia de voz por su cuenta.
+  - **Volumen:** se iguala al de Chatterbox de serie (objetivo −16,9 LUFS;
+    queda en −17,8/−18,1, antes −23,6) sin cortar picos (pico real máximo
+    −1,5 dBTP). En el TRADUCTOR, todas las frases llevan la misma ganancia, de
+    modo que ninguna queda más floja que otra (antes, hasta 5,2 dB entre
+    frases; ahora 1,4).
+  - **Ritmo propio medido** (15,17 letras/s y 3,05 palabras/s), con el que se
+    calcula la extensión de un guion por tema; las escenas y los subtítulos
+    siguen, como siempre, los tiempos reales de la voz.
+  - **Sin ruidos ni palabras cortadas:** ver «Corregido».
+  - El nombre de la voz sale en el registro y en el resumen. Todo se declara
+    en `config/cloned_voices.json`. **Uso responsable:** solo voces propias o
+    de alguien que haya dado su permiso (docs/VOICEOVER.md §10).
+- **«Mis personajes»: Hombre, Mujer, Alma y Juan, con retrato.** PROTAGONISTA
+  → «Mis personajes» muestra «1. Hombre · 2. Mujer · 3. Alma · 4. Juan ·
+  5. Volver». Cada ficha de `config/protagonist.json` declara su retrato en
+  `assets/personajes/` (`reference_image`, en Git con el proyecto): el
+  programa no dibuja uno nuevo y Flux Kontext parte de esa imagen en las
+  escenas en las que sale la persona. Con retrato, `reference_seed` es
+  opcional (los retratos hechos fuera del programa no tienen semilla); si
+  falta la imagen, o no hay retrato ni semilla, el programa para con un error
+  de configuración en español.
 - **«Volver» en todos los menús.** Todos los menús menos el principal llevan
   «Volver» como última opción: vuelve al paso anterior con lo que ya se había
   elegido antes de él, y desde el primer paso de GUION, IMAGEN, VIDEO, STUDIO
@@ -26,43 +56,6 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   confirmación «¿Eliminar?» (su «No» ya vuelve). «0» sigue cancelando. El
   texto está en `config/menu_navigation.json`; «Mis personajes» usa ya ese
   mismo «Volver» (su `back_label` sale de `config/protagonist.json`).
-- **Cuatro personajes en «Mis personajes».** PROTAGONISTA → «Mis
-  personajes» muestra «1. Hombre · 2. Mujer · 3. Alma · 4. Juan · 5. Volver».
-  Cada ficha de `config/protagonist.json` declara su retrato en
-  `assets/personajes/` (`reference_image`): el programa no dibuja uno nuevo y
-  Flux Kontext parte de esa imagen en las escenas en las que sale la persona.
-  La ficha de «Hombre» se ajusta a su retrato nuevo (pelo peinado hacia
-  atrás, barba corta, sin cicatriz). Con retrato, `reference_seed` ya es
-  opcional (los retratos hechos fuera del programa no tienen semilla); sin
-  retrato ni semilla, el programa para con un error de configuración en
-  español. Los retratos y la voz clonada `Juan.wav` (la del autor) entran
-  ahora en Git con el proyecto.
-- **Personaje «Hombre» en «Mis personajes».** PROTAGONISTA → «Mis
-  personajes» muestra «1. Hombre»: la persona de la prueba del 2026-12-08
-  («Personaje aleatorio»), con su ficha tal cual (descripción, rasgos que
-  conserva Kontext y semilla) en `characters` de `config/protagonist.json`.
-  Su retrato está en `assets/personajes/Hombre.png` y la ficha lo declara en
-  `reference_image`: el programa no dibuja un retrato nuevo y Flux Kontext
-  parte de esa imagen en todas las escenas en las que sale. Si falta la
-  imagen, el programa para con un error de configuración en español. Los
-  retratos no entran en Git: de `assets/personajes/` solo se versiona su
-  README.
-- **Voces clonadas.** Cada WAV de `assets/voces_clonadas/` es una voz del
-  menú VOZ de GUION, IMAGEN y VIDEO, con el nombre del archivo: `Juan.wav`
-  sale como «1. Juan (voz clonada)». Las clonadas van primero, por orden
-  alfabético, y detrás las cinco de siempre; sin ningún WAV, el menú es el de
-  siempre. Las lee Chatterbox con la grabación como referencia, preparada una
-  sola vez por vídeo. Antes de crear el proyecto se comprueba que la grabación
-  existe, se puede leer y dura al menos 6 s; si no, el programa para con un
-  error en español y nunca cambia de voz por su cuenta. La voz clonada se
-  iguala al volumen de Chatterbox de serie (objetivo −16,9 LUFS; queda en
-  −17,8/−18,1, antes −23,6) sin cortar picos (pico real máximo −1,5 dBTP) y tiene su propio ritmo medido
-  (15,17 letras/s y 3,05 palabras/s), con el que se calcula la extensión de un guion por tema;
-  las escenas y los subtítulos siguen, como siempre, los tiempos reales de la
-  voz. El nombre de la voz sale en el registro y en el resumen.
-  Todo se declara en `config/cloned_voices.json`. Las grabaciones no entran
-  en Git. **Uso responsable:** solo voces propias o de alguien que haya dado
-  su permiso. El TRADUCTOR todavía no ofrece las voces clonadas.
 - **«Eliminar output» en PROYECTO, ahora seguro.** Cuando el nombre del
   proyecto ya existe, el menú tiene tres opciones: «1. Sobrescribir» (borra
   solo ese proyecto, como antes), «2. Poner otro nombre» (como antes) y
@@ -188,6 +181,12 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Corregido
 
+- **Voz clonada: ya no se come palabras al principio y al final de cada
+  trozo.** El recorte de bordes tiraba como si fueran golpes las sílabas
+  sueltas del borde («nosotros», «porque»): 6 de 22 bordes perdían voz. Ahora
+  deja 0,25 s de margen y respeta los sonidos cortos (`keep_seconds` y
+  `min_sound_seconds` de `config/cloned_voices.json`): Whisper oye todas las
+  palabras (0 diferencias en 396). Las voces de serie no cambian.
 - **Voz clonada: sin gruñidos ni frases repetidas al final de los trozos.**
   Chatterbox, con una voz clonada, a veces no se callaba al terminar un trozo
   de texto: metía un sonido sin palabras (un gruñido o un murmullo de hasta
@@ -200,8 +199,8 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   un error en español; nunca cambia de voz por su cuenta. Chatterbox y Whisper
   no están nunca a la vez en la GPU. Añade unos 14–27 s a una voz de 30 s y
   17–36 s a una de 60 s, más 50–90 s cada vez que hay que volver a leer un
-  trozo. Solo la voz clonada; las voces de serie, el TRADUCTOR y STUDIO no
-  cambian. Valores en `segment_check` de `config/cloned_voices.json`.
+  trozo (en el TRADUCTOR, todas las frases en un solo paso de Whisper). Solo
+  la voz clonada; las voces de serie y STUDIO no cambian. Valores en `segment_check` de `config/cloned_voices.json`.
 - **«ADVERTENCIA: No se pudo borrar de ComfyUI …»** cuando ComfyUI aún tenía
   abierta la imagen que el programa acababa de copiar. Ahora el borrado se
   reintenta unas veces con una espera (`retry_attempts` y

@@ -579,11 +579,10 @@ class RunController:
             selector=self._select_from_list,
         )
 
-    def select_voice_config(self, include_cloned=True):
+    def select_voice_config(self):
         return self.common_options.select_voice_config(
             writer=self._print,
             selector=self._select_from_list,
-            include_cloned=include_cloned,
         )
 
     def select_music_category(self):
