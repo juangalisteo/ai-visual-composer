@@ -100,13 +100,7 @@ class StudioWordTimes:
         """
         if not self.path_for(source_subtitle_path).is_file():
             return None
-        style = SubtitleConfigLoader().load_render_style(subtitle_profile.render_style)
-        effect = style.word_effect
-        if (
-            not style.dynamic
-            or effect is None
-            or effect.name not in SubtitleConfigLoader.IN_SENTENCE_WORD_EFFECTS
-        ):
+        if not self.lights_up_words(subtitle_profile):
             return None
         timing = self.load(source_subtitle_path)
         if timing is None:
@@ -125,6 +119,21 @@ class StudioWordTimes:
                 "reparte por letras."
             )
         return timing
+
+    @staticmethod
+    def lights_up_words(subtitle_profile):
+        """True when the profile lights up the word that sounds in its line.
+
+        Those are the profiles that use the words file (a dynamic style with
+        a word effect inside the sentence, such as a highlighted word).
+        """
+        style = SubtitleConfigLoader().load_render_style(subtitle_profile.render_style)
+        effect = style.word_effect
+        return bool(
+            style.dynamic
+            and effect is not None
+            and effect.name in SubtitleConfigLoader.IN_SENTENCE_WORD_EFFECTS
+        )
 
     @staticmethod
     def _timing(document):

@@ -4,6 +4,33 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ---
 
+## [Sin publicar]
+
+### Añadido
+
+- **Los estilos de subtítulos de STUDIO, también en el TRADUCTOR.** Tras
+  «¿Quieres subtítulos? Sí» salen FAMILIA y PERFIL con los mismos estilos que
+  STUDIO tiene para el formato del vídeo (vertical u horizontal) y «Volver» al
+  final. El estilo de siempre del TRADUCTOR (ESTILO ESTÁNDAR: «Palabra única»
+  en vertical, «Línea única» en horizontal) es el primero de los dos menús:
+  «1» y «1» pintan lo de antes. Ese estilo por defecto sigue en
+  `config/translator.json` (`subtitle_profile`) y, si no existe, el programa
+  para antes de los menús con un error de configuración en español.
+- **La palabra que suena, a su tiempo, en la traducción.** Los estilos que
+  iluminan la palabra que suena (PREMIUM «Negrita con contorno», «Palabra en
+  color»…) funcionan como en STUDIO SRT + VIDEO: el texto es exactamente la
+  traducción, cada frase se pinta entera, encogida hasta caber y fuera de las
+  zonas seguras de `config/subtitle_safe_areas.json`. Para saber cuándo suena
+  cada palabra, Whisper escucha la voz en español ya doblada
+  (`voice_language`, nuevo en `config/translator.json`) y cada palabra de la
+  traducción toma el tiempo de la que oyó; las que no oye reparten por letras
+  el tiempo que queda entre sus vecinas. Sale
+  `subtitles/<proyecto>_palabras.json` junto al SRT, y el resumen dice cuántas
+  palabras tomaron el tiempo de Whisper. Con los demás estilos no se escucha
+  nada y todo es como antes.
+
+---
+
 ## [3.1.0] - 2026-12-09
 
 ### Resumen

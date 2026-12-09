@@ -453,8 +453,11 @@ con subtítulos en español si los pides, además del texto.
    dice: el vídeo nunca se deforma. Sin sonido, también para con un aviso.
 5. **VIDEO**: si hay un solo vídeo, se coge sin preguntar; si hay varios, se
    elige por su nombre.
-6. **¿Quieres subtítulos?**: «1. Sí» o «2. No». El estilo no se pregunta: cada
-   formato tiene el suyo.
+6. **¿Quieres subtítulos?**: «1. Sí» o «2. No». Con «Sí», **FAMILIA** y
+   **PERFIL**: los mismos estilos que STUDIO tiene para ese formato (vertical u
+   horizontal), con «Volver» al final. El primero de los dos menús es el estilo
+   de siempre del TRADUCTOR (ESTILO ESTÁNDAR: en vertical, «Palabra única»; en
+   horizontal, «Línea única»): «1» y «1» lo dejan como antes.
 7. **VOZ**: el mismo menú que en GUION, con las mismas voces y en el mismo
    orden. Si la voz elegida falla, el programa para con un aviso: nunca cambia
    de voz por su cuenta. Con Chatterbox, el modelo se carga **una vez** para
@@ -481,8 +484,15 @@ Luego trabaja solo, sin pausas para revisar:
   palabra; si la voz acaba después que el vídeo, el último fotograma se queda
   quieto lo que haga falta. El inglés suena debajo, muy bajo.
 - **Vídeo final**, con el mismo render que STUDIO (tamaño y calidad de su
-  perfil vertical u horizontal). Con subtítulos, el texto es la traducción:
-  en vertical, una palabra cada vez; en horizontal, en una línea.
+  perfil vertical u horizontal). Con subtítulos, el texto es siempre la
+  traducción, en el estilo elegido. Los estilos que iluminan la palabra que
+  suena (PREMIUM «Negrita con contorno», «Palabra en color»…) funcionan como en
+  STUDIO SRT + VIDEO: antes del vídeo, Whisper escucha la voz en español para
+  saber cuándo suena cada palabra de la traducción (la pantalla lo dice:
+  «ESCUCHANDO LA VOZ EN ESPAÑOL»), cada frase se pinta entera, encogida si hace
+  falta para caber, fuera de las zonas seguras, y la palabra que suena se
+  ilumina a su tiempo. Los demás estilos reparten el tiempo de cada frase entre
+  sus palabras, como siempre.
 
 Sale en `output/<proyecto>/`:
 
@@ -494,16 +504,18 @@ Sale en `output/<proyecto>/`:
 | `<proyecto>_voz_es.mp3` | La voz en español sola, cada frase en su sitio |
 | `video/<proyecto>.mp4` | El vídeo doblado (con subtítulos si los pediste) |
 | `subtitles/<proyecto>.srt` y `subtitles/<proyecto>_<modo>.srt` | Con subtítulos: las frases en español con los tiempos de la voz, y lo que se pinta (una palabra o una línea por bloque) |
+| `subtitles/<proyecto>_pintado.srt` y `subtitles/<proyecto>_palabras.json` | En lugar de `_<modo>.srt`, con un estilo que ilumina la palabra: las frases tal cual, con las mayúsculas del estilo, y cuándo suena cada palabra (el mismo archivo de palabras que STUDIO) |
 | `registro.txt` | El registro de la ejecución (como en todas las rutas) |
 
 Al final sale el resumen con el formato, el vídeo, cuántas frases y palabras
 hay, cuántas se partieron, cuántas hubo que pedir otra vez a Ollama, la voz,
 cuántas frases se aceleraron o se retrasaron y cuántos segundos se añadieron,
-los subtítulos, los archivos y lo que tardó cada paso.
+los subtítulos (y, con palabra que se ilumina, cuántas palabras tomaron el
+tiempo que oyó Whisper), los archivos y lo que tardó cada paso.
 
-Los valores (carpetas, idioma de Whisper, cómo se cortan las frases, cuántas
+Los valores (carpetas, idiomas de Whisper, cómo se cortan las frases, cuántas
 veces se pide una frase, cuánto se acelera la voz, el volumen del inglés, los
-perfiles de cada formato, nombres de los archivos) están en
+perfiles y el estilo por defecto de cada formato, nombres de los archivos) están en
 `config/translator.json`, y el modelo de Ollama en la sección `translator` de
 `config/ai.json`: [ARCHITECTURE.md, apartado 21](ARCHITECTURE.md#21-traductor).
 

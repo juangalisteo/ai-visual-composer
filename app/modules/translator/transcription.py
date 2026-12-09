@@ -3,8 +3,9 @@
 It is the transcription STUDIO uses for a video (the audio taken out with
 FFmpeg, ``SubtitleBuilder`` and its Triton and CUDA caches inside the
 project), with one change: the language is ``source_language`` of
-``config/translator.json``. The model and the device stay those of
-``config/whisper.json``, whose ``language`` (GUION and STUDIO) is not touched.
+``config/translator.json`` (or, to time the words of the dubbed voice, its
+``voice_language``, given as ``language``: ``word_times.py``). The model and
+the device stay those of ``config/whisper.json``, whose ``language`` (GUION and STUDIO) is not touched.
 The work files go to a subfolder of ``work_dir``, removed at the end.
 """
 
@@ -23,15 +24,16 @@ from app.shared.progress_logger import ProgressLogger
 
 class TranslatorTranscriber:
 
-    def __init__(self, settings, preparation_service=None):
+    def __init__(self, settings, preparation_service=None, language=None):
         self.settings = settings
         self._preparation_service = preparation_service
+        self._language = language
 
     def preparation_service(self):
         if self._preparation_service is None:
             config = replace(
                 whisper_transcription_config(),
-                language=self.settings.source_language(),
+                language=(self._language or self.settings.source_language)(),
             )
             self._preparation_service = ExternalMediaSubtitlePreparationService(
                 subtitle_builder=SubtitleBuilder(transcription_config=config),

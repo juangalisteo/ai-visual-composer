@@ -67,7 +67,10 @@ config/profiles/<componente>/<formato>/<familia>/subtitulos/<archivo>.json
   otro, va delante. Un valor que no sea un entero desde 1, o una clave de más en
   `familia.json`, es un error CONFIG con el archivo. Así, PREMIUM sale la última
   y «Negrita con contorno» antes que «Cine documental». En VIDEO + AUDIO |
-  SRT, el menú SUBTÍTULOS pregunta antes «1. Sí / 2. No». Qué modos piden
+  SRT, el menú SUBTÍTULOS pregunta antes «1. Sí / 2. No». El TRADUCTOR, tras
+  «¿Quieres subtítulos? Sí», ofrece esos mismos menús FAMILIA y PERFIL de
+  STUDIO para su formato, con su estilo por defecto el primero
+  ([ARCHITECTURE.md, apartado 21](ARCHITECTURE.md#21-traductor)). Qué modos piden
   subtítulos: [ARCHITECTURE.md](ARCHITECTURE.md#6-modos-de-ejecución) (ruta
   estándar) y [ARCHITECTURE.md](ARCHITECTURE.md#8-studio) (STUDIO).
 - **Añadir un perfil o una familia** es añadir archivos con modos y efectos que

@@ -118,7 +118,7 @@ devuelve una `ApplicationExecutionRequest` (`app/core/execution_request.py`):
 | `project_name` | Nombre del proyecto (menú PROYECTO) |
 | `overwrite_project` | Si `output/<proyecto>/` ya existía y se eligió «1. Sobrescribir»: se borra esa carpeta (y nada más) antes de empezar. Tras «3. Eliminar output» es `False`: la carpeta ya no existe |
 | `operational_profile_key` | `OperationalProfileKey` del perfil elegido (`None` en TRADUCTOR, que no usa perfiles) |
-| `subtitle_profile_key` | `SubtitleProfileKey` elegida, o `None` si la ejecución no lleva subtítulos |
+| `subtitle_profile_key` | `SubtitleProfileKey` elegida, o `None` si la ejecución no lleva subtítulos (en TRADUCTOR, el estilo de STUDIO elegido) |
 | `route` | `StandardExecutionRequest`, `StudioExecutionRequest`, `DesignExecutionRequest` o `TranslatorExecutionRequest` |
 
 Cada tipo de ruta comprueba sus datos al construirse; por ejemplo,
@@ -1257,16 +1257,19 @@ cortaban generaciones válidas ([AGENTS.md](../AGENTS.md) §8).
 ## 21. TRADUCTOR
 
 Para **entender y escuchar en español vídeos ajenos en inglés** (solo inglés →
-español). Uso: [START.md, apartado 8](START.md#8-traductor). Su petición no
-lleva identidad de perfil: lleva el formato elegido, el vídeo ya comprobado,
-si quiere subtítulos y la voz; los perfiles de STUDIO del vídeo final son
-fijos por formato en `config/translator.json`. Código en `app/modules/translator/`, menús en
+español). Uso: [START.md, apartado 8](START.md#8-traductor). Su ruta lleva
+el formato elegido, el vídeo ya comprobado, si quiere subtítulos y la voz; con
+subtítulos, el estilo elegido viaja en `subtitle_profile_key` (TRS). El perfil
+de STUDIO del vídeo final es fijo por formato en `config/translator.json`, que
+también dice el estilo por defecto de cada formato. Código en
+`app/modules/translator/`, menús en
 `app/controllers/interaction/translator_selection.py`.
 
 ```text
-menú: Traductor → PROYECTO → FORMATO → VIDEO → ¿Quieres subtítulos? → VOZ (el de GUION)
+menú: Traductor → PROYECTO → FORMATO → VIDEO → ¿Quieres subtítulos? → [FAMILIA → PERFIL] → VOZ (el de GUION)
    ↓  TranslatorVideoInput     .mp4 de input/traductor/; orientación (con la rotación) y audio
 TranslatorExecutionRequest(profile_format, video, subtitles, voice_config_id | cloned_voice)
+   + subtitle_profile_key      con «Sí», el estilo de STUDIO elegido
    ↓  TranslatorExecutionCoordinator
 ajustes y prompts               leídos antes de Whisper (un CONFIG para aquí)
    ↓  TranslatorTranscriber     Whisper de STUDIO con source_language («English»)
@@ -1277,8 +1280,11 @@ frases → <proyecto>_en.srt
 traducciones comprobadas 1 a 1 → <proyecto>_es.srt y <proyecto>_bilingue.txt
    ↓  Dubber                    VoiceBuilder frase a frase (la voz del menú), atempo, colocación y mezcla
 voz en su sitio → <proyecto>_voz_es.mp3; mezcla sobre el inglés bajo (trabajo)
+   ↓  DubbedVoiceListener       solo con un estilo que ilumina la palabra: Whisper (voice_language) sobre la voz
+   ↓  phrase_word_times         cada palabra de la traducción con su tiempo
    ↓  FinalVideoMaker           subtítulos (si se piden) y render de VIDEO + AUDIO | SRT de STUDIO
 video/<proyecto>.mp4, subtitles/<proyecto>.srt y subtitles/<proyecto>_<modo>.srt
+   (o, con palabra activa, subtitles/<proyecto>_pintado.srt y subtitles/<proyecto>_palabras.json)
    ↓
 resumen (print_translator_summary)
 ```
@@ -1336,18 +1342,41 @@ resumen (print_translator_summary)
   vídeo, el vídeo dura más. El resumen cuenta las frases aceleradas, las
   desplazadas y los segundos añadidos; cada frase (inicio en inglés, duración,
   velocidad, sitio) queda en `registro.txt`.
+- **Estilo de subtítulos** (TRS). Con «Sí», los menús FAMILIA y PERFIL son los
+  de STUDIO VIDEO + AUDIO | SRT para ese formato
+  (`SubtitleSelection.select_studio_video_audio_srt_subtitle_profile`): las
+  mismas familias y perfiles, descubiertos en `config/profiles/studio/<formato>/`,
+  y «Volver» al final. El estilo por defecto del formato (`subtitle_profile` de
+  `config/translator.json`: vertical → «Palabra única», horizontal → «Línea
+  única», familia `estandar`) sale el primero en los dos menús (`first`): «1» y
+  «1» pintan lo de siempre. Se comprueba antes de los menús; si no existe, error
+  CONFIG que nombra la clave.
 - **Vídeo final** (`final_video.py`, T2). Cada formato nombra su perfil de STUDIO
-  (`studio_profile`: `studio_vertical`, `studio_horizontal`) y su perfil fijo de
-  subtítulos (`subtitle_profile`: vertical → «Palabra única», horizontal →
-  «Línea única», familia `estandar`); se resuelven al empezar, antes de Whisper,
-  y si no existen, error CONFIG que nombra la clave. Con subtítulos, el texto es
-  la traducción y cada frase dura lo que su voz en español
-  (`subtitles/<proyecto>.srt`); `persist_render_subtitle` de STUDIO, sin tiempos
-  por palabra, lo pasa a los bloques del perfil repartiendo el tiempo de cada
-  frase por letras (A1, como CONVERTIR): `subtitles/<proyecto>_<modo>.srt` es lo
-  que se pinta. No se pasa Whisper en español sobre la voz: el sitio de cada
-  frase ya se sabe y el texto es exactamente la traducción (Whisper lo
-  reescribiría y habría que alinearlo). El render es el de VIDEO + AUDIO | SRT
+  (`studio_profile`: `studio_vertical`, `studio_horizontal`); el de subtítulos es
+  el elegido (o, si no viaja ninguno, el por defecto). Se resuelven al empezar,
+  antes de Whisper. Con subtítulos, el texto es la traducción y cada frase dura
+  lo que su voz en español (`subtitles/<proyecto>.srt`). Dos maneras, según el
+  estilo:
+  - **Estilo que ilumina la palabra que suena**
+    (`StudioWordTimes.lights_up_words`: efecto de palabra dentro de la frase,
+    como PREMIUM «Negrita con contorno»): se pinta como en STUDIO SRT + VIDEO.
+    Tras el doblaje, Whisper escucha la voz en español (`voice_language`,
+    `word_times.py`); cada palabra **de la traducción** (nunca las que escribe
+    Whisper) toma el tiempo de la palabra oída que le corresponde dentro de su
+    frase (`difflib`, sin mayúsculas ni tildes); las que no se oyen reparten por
+    letras el tiempo que queda entre sus vecinas, y todas quedan dentro de su
+    frase, en milisegundos enteros. Eso se guarda como
+    `subtitles/<proyecto>_palabras.json` (`StudioWordTimes.save`), y el SRT se
+    pinta tal cual, solo con las mayúsculas del perfil
+    (`subtitles/<proyecto>_pintado.srt`), con «encoger hasta caber» y las zonas
+    seguras de `config/subtitle_safe_areas.json`. Así cada línea se ilumina con
+    esos tiempos (`for_srt_video`). El resumen dice cuántas palabras tomaron el
+    tiempo de Whisper.
+  - **Cualquier otro estilo** (el por defecto incluido, como antes de TRS):
+    `persist_render_subtitle` de STUDIO, sin tiempos por palabra, lo pasa a los
+    bloques del perfil repartiendo el tiempo de cada frase por letras (A1, como
+    CONVERTIR): `subtitles/<proyecto>_<modo>.srt` es lo que se pinta. Sin
+    Whisper en español. El render es el de VIDEO + AUDIO | SRT
   (`StudioVideoAudioSrtService`: escalado al perfil, subtítulos, contrato de
   salida y validación) con el audio doblado y `freeze_last_frame`, capacidad
   nueva del plan que solo usa el TRADUCTOR: si el audio dura más que el vídeo,
@@ -1366,7 +1395,8 @@ nombra el archivo y la clave:
 | `input_dir` | Carpeta de los vídeos (`input/traductor`), relativa y dentro del proyecto |
 | `work_dir` | Carpeta de trabajo (`tmp/translator`), relativa y dentro del proyecto |
 | `source_language` | Idioma de los vídeos como lo nombra Whisper (`English`) |
-| `formats` | Formatos del menú, cada uno con su `display_name`, su `studio_profile` (`profile_id` del perfil de STUDIO) y su `subtitle_profile` (`family` y `profile_id`); tienen que estar en `config/formats.json` con `orientation` |
+| `voice_language` | Idioma de la voz doblada como lo nombra Whisper (`Spanish`): con un estilo que ilumina la palabra, Whisper escucha la voz en él para dar su tiempo a cada palabra |
+| `formats` | Formatos del menú, cada uno con su `display_name`, su `studio_profile` (`profile_id` del perfil de STUDIO) y su `subtitle_profile` (`family` y `profile_id`: el estilo por defecto, el primero de FAMILIA y PERFIL); tienen que estar en `config/formats.json` con `orientation` |
 | `phrases` | `end_marks` (`.` `?` `!`), `closing_marks` (comillas y paréntesis), `no_cut_words` («Mr.»…, sin distinguir mayúsculas) y `pause_seconds` (`0.8`) |
 | `long_phrases` | `max_seconds` (`8`), `min_part_seconds` (`2`; como mucho la mitad de `max_seconds`), `split_marks` (`,` `;` `:`) y `pause_seconds` (`0.3`) |
 | `translation` | `context_phrases` (`2`), `max_attempts` (`3`) y `length_check`: `min_ratio` (`0.6`), `max_ratio` (`2.5`) y `slack_characters` (`20`) |

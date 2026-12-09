@@ -2,6 +2,7 @@
     "input_dir": "input/traductor",
     "work_dir": "tmp/translator",
     "source_language": "English",
+    "voice_language": "Spanish",
     "formats": {
         "vertical": {
             "display_name": "Vertical",

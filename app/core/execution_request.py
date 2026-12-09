@@ -203,8 +203,9 @@ class TranslatorExecutionRequest:
     The voice is the one chosen in the VOZ menu (the same as GUION's): the
     technical id of a document of config/voice_configs in ``voice_config_id``
     or, for a cloned voice (CV1d), the name of its recording in
-    ``cloned_voice``; exactly one of them. The subtitle profile is not
-    chosen: each format has a fixed one in ``config/translator.json``.
+    ``cloned_voice``; exactly one of them. With subtitles, the style chosen
+    in FAMILIA and PERFIL (every STUDIO style of the format, TRS) travels in
+    ``ApplicationExecutionRequest.subtitle_profile_key``.
     """
 
     profile_format: str

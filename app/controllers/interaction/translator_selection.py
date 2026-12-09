@@ -1,7 +1,9 @@
 """Menus of TRADUCTOR: the format, the video of its input folder and subtitles."""
 
+from app.modules.translator.final_video import default_subtitle_key
 from app.modules.translator.settings import TranslatorSettings
 from app.modules.translator.video_input import TranslatorVideoInput
+from app.shared.profile_identity import OperationalProfileKey, ProfileComponent
 
 
 class TranslatorSelection:
@@ -42,6 +44,37 @@ class TranslatorSelection:
         self._write("1. Sí", writer)
         self._write("2. No", writer)
         return self._select((True, False), selector)
+
+    def select_subtitle_profile(
+        self,
+        translator_format,
+        subtitle_selection,
+        writer=None,
+        selector=None,
+        family_label=None,
+        presentation_families=None,
+    ):
+        """The subtitle style: FAMILIA and PERFIL of STUDIO for the format (TRS).
+
+        The same styles as STUDIO's VIDEO + AUDIO | SRT, with the format's
+        default (``subtitle_profile`` of ``config/translator.json``) first in
+        both menus: «1» and «1» paint what the TRADUCTOR always painted.
+        """
+        format_id = translator_format.format_id
+        default = default_subtitle_key(self._settings, format_id)
+        studio_key = OperationalProfileKey(
+            ProfileComponent.STUDIO,
+            format_id,
+            self._settings.output_profiles(format_id).studio_profile_id,
+        )
+        return subtitle_selection.select_studio_video_audio_srt_subtitle_profile(
+            studio_key,
+            writer=writer,
+            selector=selector,
+            family_label=family_label,
+            presentation_families=presentation_families,
+            first=default,
+        )
 
     def select_video(self, translator_format, writer=None, selector=None):
         """The video of the input folder (by name if there are several), checked."""
