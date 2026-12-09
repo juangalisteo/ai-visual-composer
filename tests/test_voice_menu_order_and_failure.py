@@ -232,9 +232,11 @@ def test_voice_menu_is_the_same_wherever_a_voice_is_chosen(
     request = controller.run()
 
     assert request.route.voice_config_id == "chatterbox_multilingual"
-    assert [message.strip("\n") for message in terminal.messages[-len(CURRENT_MENU):]] == [
+    shown = [message.strip("\n") for message in terminal.messages]
+    # The voices, and then «Volver», last as in every menu (VOLVER).
+    assert shown[-len(CURRENT_MENU) - 1:] == [
         line.strip("\n") for line in CURRENT_MENU
-    ]
+    ] + [f"{len(CURRENT_MENU)}. Volver"]
 
 
 # --- a failing voice stops the program; no other voice is tried -------------

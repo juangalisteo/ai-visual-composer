@@ -1,4 +1,9 @@
 from app.controllers.interaction import labels
+from app.controllers.interaction.back_navigation import (
+    AnswerReplay,
+    StepBack,
+    load_menu_navigation,
+)
 from app.controllers.interaction.common_options import CommonOptions
 from app.controllers.interaction.contracts import (
     StudioOperationalSelection,
@@ -104,6 +109,7 @@ class RunController:
         format_catalog=None,
         translator_selection=None,
         existing_project_selection=None,
+        menu_navigation_loader=None,
     ):
         self.profile_resolver = (
             profile_resolver
@@ -217,8 +223,27 @@ class RunController:
                 self._exit_application,
             )
         )
+        self._menu_navigation_loader = (
+            menu_navigation_loader or load_menu_navigation
+        )
+        self._menu_navigation = None
+        self._answers = AnswerReplay()
 
     def run(self):
+        """The request built from the menus.
+
+        «Volver» (back_navigation) goes through the menus again from the main
+        menu with the answers kept, but the last one, and shows its menu.
+        """
+        self._answers = AnswerReplay()
+        while True:
+            self._answers.start()
+            try:
+                return self._run_menus()
+            except StepBack:
+                self._answers.step_back()
+
+    def _run_menus(self):
         visual_pipeline = self.select_visual_pipeline()
         script_source = "generated"
         design_target = ""
@@ -343,9 +368,10 @@ class RunController:
         )
 
     def select_visual_pipeline(self):
+        # The main menu is the only one without «Volver».
         return self.navigation.select_visual_pipeline(
             writer=self._print,
-            selector=self._select_from_list,
+            selector=self._select_main_menu,
         )
 
     def select_script_destination(self):
@@ -493,9 +519,11 @@ class RunController:
         )
 
     def _select_studio_montage_order(self, candidates):
-        return self.studio_montage_selection.select_order(
-            candidates,
-            writer=self._print,
+        return self._answers.answer(
+            lambda: self.studio_montage_selection.select_order(
+                candidates,
+                writer=self._print,
+            )
         )
 
     def select_studio_montage_transitions(self):
@@ -590,6 +618,8 @@ class RunController:
     def ask_project(self):
         """Project name and whether its existing folder is overwritten.
 
+        One step for «Volver»: going back past it asks the name again.
+
         A new name asks nothing more. A name whose folder already exists in
         output/ asks «1. Sobrescribir · 2. Poner otro nombre · 3. Eliminar
         output» (config/existing_project.json); the second asks the name
@@ -597,6 +627,9 @@ class RunController:
         exists (answer «No», a file open, or default_project, which is never
         deleted); once it is gone, the video goes on with this name.
         """
+        return self._answers.answer(self._ask_project)
+
+    def _ask_project(self):
         while True:
             project_name = self.ask_project_name()
             project = ProjectManager(project_name=project_name)
@@ -624,10 +657,39 @@ class RunController:
         self,
         items
     ):
-        return self.terminal.select_from_list(
-            items,
-            self._exit_application,
+        """The item chosen in a menu, which offers «Volver» as its last option."""
+        return self._select(items, back=True)
+
+    def _select_main_menu(self, items):
+        """The item chosen in the main menu: it has no «Volver»."""
+        return self._select(items, back=False)
+
+    def _select(self, items, back):
+        items = tuple(items)
+
+        def ask():
+            choices = len(items)
+            if back:
+                self._print(f"{choices + 1}. {self._back_label()}")
+                choices += 1
+            index = self.terminal.select_from_list(
+                tuple(range(choices)),
+                self._exit_application,
+            )
+            if index == len(items):
+                raise StepBack()
+            return index
+
+        index = self._answers.answer(
+            ask,
+            valid=lambda kept: kept < len(items),
         )
+        return items[index]
+
+    def _back_label(self):
+        if self._menu_navigation is None:
+            self._menu_navigation = self._menu_navigation_loader()
+        return self._menu_navigation.back_label
 
     def _label(
         self,
@@ -895,4 +957,7 @@ class RunController:
         self,
         message
     ):
+        # Going back answers the menus before by itself, without showing them.
+        if self._answers.replaying:
+            return
         self.terminal.write(message)

@@ -19,8 +19,7 @@
             "option": "characters",
             "label": "Mis personajes",
             "title": "MIS PERSONAJES",
-            "empty_message": "Aún no hay personajes guardados.",
-            "back_label": "Volver"
+            "empty_message": "Aún no hay personajes guardados."
         }
     ],
     "new_per_video": {
