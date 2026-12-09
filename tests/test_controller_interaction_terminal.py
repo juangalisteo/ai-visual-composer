@@ -59,9 +59,14 @@ def test_run_controller_delegates_terminal_and_keeps_cancellation_owner():
     controller = RunController(terminal=terminal)
 
     controller._print("mensaje")
+    # Every menu but the main one ends with «Volver» (VOLVER); the terminal
+    # chooses among the positions.
     assert controller._select_from_list(("uno", "dos")) == "uno"
-    assert terminal.messages == ["mensaje"]
-    assert terminal.items == ("uno", "dos")
+    assert terminal.messages == ["mensaje", "3. Volver"]
+    assert terminal.items == (0, 1, 2)
+    assert controller._select_main_menu(("uno", "dos")) == "uno"
+    assert terminal.messages == ["mensaje", "3. Volver"]
+    assert terminal.items == (0, 1)
 
     with pytest.raises(OperationalError):
         terminal.callback()

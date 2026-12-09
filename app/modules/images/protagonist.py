@@ -10,8 +10,8 @@
   asks for), ``new_per_video`` (a new person in each video, PRV) and
   ``characters`` (OUT: opens the list of saved characters, each one with its
   ``display_name``; it also declares that list's ``title``, the
-  ``empty_message`` shown when there is none, and the ``back_label`` of the
-  option that goes back to PROTAGONISTA).
+  ``empty_message`` shown when there is none; its «Volver» is the one of
+  every menu, config/menu_navigation.json).
 - ``new_per_video``: the technical ``id`` of the invented character, the
   ``max_attempts`` of Ollama to invent a valid one and the ``casting``: lists
   of ``people`` and ``ages`` (Spanish text for the prompt); the seed of the
@@ -128,7 +128,6 @@ class CharactersMenu:
 
     title: str
     empty_message: str
-    back_label: str
 
 
 @dataclass(frozen=True)
@@ -317,7 +316,6 @@ def _menu(document, path):
                 empty_message=_require_text(
                     raw_option, "empty_message", path, where
                 ),
-                back_label=_require_text(raw_option, "back_label", path, where),
             )
     missing = [kind for kind in _MENU_OPTIONS if kind not in seen]
     if missing:
@@ -332,8 +330,8 @@ def _menu_error(path, problem, *, key="menu"):
     return _config_error(
         f"En «{_display(path)}», {problem}.",
         "Declare en «menu» una vez cada opción con su «label»: «none», "
-        "«new_per_video» y «characters» (esta, además, con «title», "
-        "«empty_message» y «back_label»).",
+        "«new_per_video» y «characters» (esta, además, con «title» y "
+        "«empty_message»).",
         path,
         key=key,
     )

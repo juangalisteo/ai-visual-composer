@@ -128,8 +128,9 @@ class CommonOptions:
         Its options, their order and their texts come from
         config/protagonist.json («menu»): «Escena según el guion»,
         «Personaje aleatorio» and «Mis personajes», which opens the list of
-        saved characters (with «Volver»). With no saved character it says so
-        and PROTAGONISTA is asked again.
+        saved characters. Its «Volver», as in every menu, is the selector's
+        (back_navigation): it shows PROTAGONISTA again. With no saved
+        character it says so and PROTAGONISTA is asked again.
         """
         catalog = self._protagonist_loader()
         while True:
@@ -144,7 +145,7 @@ class CommonOptions:
                 return character
 
     def _select_character(self, catalog, writer, selector):
-        """The saved character chosen; None to ask PROTAGONISTA again."""
+        """The saved character chosen; None (none saved) to ask PROTAGONISTA again."""
         menu = catalog.characters_menu
         characters = catalog.character_options()
         if not characters:
@@ -153,8 +154,7 @@ class CommonOptions:
         self._write(f"\n{menu.title}\n", writer)
         for index, character in enumerate(characters, start=1):
             self._write(f"{index}. {character.label}", writer)
-        self._write(f"{len(characters) + 1}. {menu.back_label}", writer)
-        return self._select(characters + (None,), selector)
+        return self._select(characters, selector)
 
     def select_overlays_mode(self, writer=None, selector=None):
         options = ["on", "off"]

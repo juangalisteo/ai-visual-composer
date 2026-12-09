@@ -147,6 +147,23 @@ renombrado falla a medias, dice dónde queda lo que falta. Los textos están en
 `config/existing_project.json` ([apartado 19](#19-perfiles-y-configuración)).
 El menú principal solo tiene los componentes.
 
+**«Volver».** Todos los menús numerados menos el principal llevan «Volver»
+como última opción (texto: `back_label` de `config/menu_navigation.json`); no
+lo llevan el menú de un proyecto que ya existe («Poner otro nombre» ya vuelve
+al nombre) ni la confirmación «¿Eliminar?» (el «No» ya vuelve), ni las dos
+preguntas de texto («Nombre:» y el orden de montaje). Hay una sola forma de
+volver para todos (`app/controllers/interaction/back_navigation.py`): el
+selector de `RunController` añade la línea y, si se elige, lanza `StepBack`;
+`run()` guarda las respuestas dadas desde el menú principal (`AnswerReplay`:
+la posición elegida en cada menú y, como un solo paso, el resultado de
+PROYECTO y el del orden de montaje) y, al volver, recorre los menús otra vez
+desde el principio contestando él mismo con todas menos la última, sin
+mostrar nada. Así se ve otra vez el menú anterior con lo elegido antes; desde
+el primer paso de un componente, el menú principal. Ningún menú sabe cuál es
+su paso anterior y todos los menús van antes de generar nada, así que no hay
+ninguno sin «Volver» por haber empezado ya el trabajo. «0» sigue cancelando
+como siempre.
+
 **El despachador.** `run_application(request)` (`app/core/start.py`) prepara el
 `ConfigManager` con la clave operacional (y la voz elegida, en la ruta estándar)
 y el `ProjectManager` del proyecto, y entrega la ruta a su coordinador:
@@ -874,7 +891,7 @@ images/scene_*.png + images/images_manifest.json
   petición sin protagonista; cada escena dibuja lo que pida el guion),
   «2. Personaje aleatorio» (`new_per_video`, abajo) y «3. Mis personajes»
   (`characters`), que abre la lista de las fichas de `characters` (con su
-  `display_name`) y «Volver». Si no hay ninguna, dice `empty_message` («Aún no
+  `display_name`) y «Volver» (el de todos los menús, [apartado 3](#3-flujo-de-ejecución)). Si no hay ninguna, dice `empty_message` («Aún no
   hay personajes guardados.») y vuelve a preguntar PROTAGONISTA. La lista
   puede estar vacía (hoy tiene «Hombre», «Mujer», «Alma» y «Juan», cada uno
   con su `reference_image` en `assets/personajes/`, versionada con el
@@ -1082,8 +1099,9 @@ Todo lo que cambia entre ejecuciones está en `config/` y `prompts/`:
 | `config/studio.json` | STUDIO, común a los dos formatos: `video_audio_srt.audio_tail_margin_seconds` (0,1 s), diferencia por debajo de la cual el audio de VIDEO + AUDIO \| SRT cuenta como igual al vídeo, y `word_times.file_suffix` (`_palabras.json`), final del nombre del archivo con el tiempo de cada palabra que se guarda junto a cada SRT de Whisper ([apartado 8](#8-studio)). Obligatorias: si falta una, error CONFIG que nombra el archivo |
 | `config/subtitle_safe_areas.json` | Zonas seguras de cada formato (`vertical.keep_out`: lista de zonas `{left, top, right, bottom}`, fracciones del vídeo) para los perfiles con `shrink_to_fit` sin `keep_out` ([SUBTITLES.md §5](SUBTITLES.md#5-render_style-cómo-se-ve)). Si falta o no vale, error CONFIG que nombra el archivo |
 | `config/comfyui.json` | ComfyUI: sus carpetas `input/` y `output/`, si se borra lo que deja el programa una vez copiado al proyecto, cómo se reintenta y dónde se apunta lo que no se pudo borrar, las carpetas del programa y los modos de CALIDAD DE IMAGEN (ver abajo) |
+| `config/menu_navigation.json` | `back_label`: el texto de «Volver», la última opción de todos los menús menos el principal ([apartado 3](#3-flujo-de-ejecución)). Obligatoria: si falta o no es un texto, error CONFIG que nombra el archivo y la clave |
 | `config/existing_project.json` | PROYECTO con un nombre que ya existe ([apartado 3](#3-flujo-de-ejecución)): `title`, `menu` (las opciones en su orden: `overwrite`, `rename` y `delete_output`, cada una con su `label`), `invalid_option`, los textos de «Eliminar output» (`confirm`, `yes`, `no`, `no_projects`, `deleted`, `kept`, `file_in_use`, `partly_deleted`) y `deleting_folder`, el nombre que lleva un proyecto mientras se borra. Los textos llevan sus campos entre llaves (`{name}`, `{folder}`). Todas las claves son obligatorias: si falta una, no vale o usa un campo que no existe, error CONFIG que nombra el archivo y la clave |
-| `config/protagonist.json` | PROTAGONISTA ([apartado 16](#16-imágenes)): `kontext` (`workflow`, `model`, `model_directory`, `steps`, `guidance`) , `menu` (las opciones del menú en su orden, cada una con su `label`: `none`, `new_per_video` y `characters`, que además lleva `title`, `empty_message` y `back_label` de la lista «Mis personajes»), `new_per_video` (`id` técnico del personaje aleatorio, `max_attempts` de Ollama y `casting`: listas `people` y `ages`, de las que la semilla del vídeo elige el punto de partida) y `characters` (las fichas guardadas; la lista puede estar vacía), cada una con `id` técnico, `display_name` (menú, registro y resumen), `subject`, `description` (storyboard y retrato), `identity` (lo que Kontext conserva), `reference_image` (null: lo genera el programa) y `reference_seed`. Se lee al mostrar el menú PROTAGONISTA. Todas las claves son obligatorias: si falta una o no vale, error CONFIG que nombra el archivo y la clave |
+| `config/protagonist.json` | PROTAGONISTA ([apartado 16](#16-imágenes)): `kontext` (`workflow`, `model`, `model_directory`, `steps`, `guidance`) , `menu` (las opciones del menú en su orden, cada una con su `label`: `none`, `new_per_video` y `characters`, que además lleva `title` y `empty_message` de la lista «Mis personajes»; su «Volver» es el de `config/menu_navigation.json`), `new_per_video` (`id` técnico del personaje aleatorio, `max_attempts` de Ollama y `casting`: listas `people` y `ages`, de las que la semilla del vídeo elige el punto de partida) y `characters` (las fichas guardadas; la lista puede estar vacía), cada una con `id` técnico, `display_name` (menú, registro y resumen), `subject`, `description` (storyboard y retrato), `identity` (lo que Kontext conserva), `reference_image` (null: lo genera el programa) y `reference_seed`. Se lee al mostrar el menú PROTAGONISTA. Todas las claves son obligatorias: si falta una o no vale, error CONFIG que nombra el archivo y la clave |
 | `config/voice_configs/*.json` | Una voz por documento ([apartado 13](#13-voz-y-música)) |
 | `config/comfyui_flux_workflow_api.json`, `config/comfyui_flux_kontext_workflow_api.json`, `config/comfyui_wan22_ti2v_i2v_workflow_api.json` | Workflows de ComfyUI para imágenes (Flux), escenas del protagonista (Flux Kontext) y clips (Wan) |
 | `config/profiles/<componente>/<formato>/*.json` | Perfil operacional; en VIDEO, también el documento Wan |

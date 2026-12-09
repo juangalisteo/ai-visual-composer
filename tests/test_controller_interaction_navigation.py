@@ -132,8 +132,10 @@ def test_run_controller_delegates_all_navigation_selectors():
     controller = RunController(navigation=navigation)
     writer = Mock()
     selector = Mock()
+    main_selector = Mock()
     controller._print = writer
     controller._select_from_list = selector
+    controller._select_main_menu = main_selector
 
     assert controller.select_visual_pipeline() == "image"
     assert controller.select_script_destination() == "video"
@@ -146,7 +148,11 @@ def test_run_controller_delegates_all_navigation_selectors():
     assert controller.select_studio_montage_transitions() is False
 
     common = {"writer": writer, "selector": selector}
-    navigation.select_visual_pipeline.assert_called_once_with(**common)
+    # The main menu is the only one without «Volver» (VOLVER).
+    navigation.select_visual_pipeline.assert_called_once_with(
+        writer=writer,
+        selector=main_selector,
+    )
     navigation.select_script_destination.assert_called_once_with(**common)
     navigation.select_design_target.assert_called_once_with(**common)
     navigation.select_pipeline_mode.assert_called_once_with(

@@ -114,6 +114,13 @@ AI VISUAL COMPOSER
 | Studio | Terminar vídeos, audios y SRT que ya tienes | [7](#7-studio) |
 | Traductor | Entender en español un vídeo que habla en inglés | [8](#8-traductor) |
 
+**«Volver».** Todos los menús menos este llevan «Volver» como última opción
+(en los ejemplos de esta guía no se escribe): vuelve al paso anterior con lo
+que ya habías elegido antes de él; en el primer paso de cada componente,
+vuelve a este menú. No lo llevan el menú de un proyecto que ya existe ni la
+confirmación «¿Eliminar?», ni las preguntas de texto («Nombre:» y el orden de
+montaje). «0» sigue cancelando.
+
 Tres preguntas salen en casi todas las rutas:
 
 - **FORMATO** («1. Vertical 9:16», «2. Horizontal 16:9»): tamaño y orientación

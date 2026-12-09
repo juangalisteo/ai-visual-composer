@@ -8,6 +8,15 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Añadido
 
+- **«Volver» en todos los menús.** Todos los menús menos el principal llevan
+  «Volver» como última opción: vuelve al paso anterior con lo que ya se había
+  elegido antes de él, y desde el primer paso de GUION, IMAGEN, VIDEO, STUDIO
+  o TRADUCTOR, al menú principal. Ya no hace falta salir con 0 y empezar de
+  nuevo por una equivocación. No lo llevan el menú principal, el menú de un
+  proyecto que ya existe («Poner otro nombre» ya vuelve al nombre) ni la
+  confirmación «¿Eliminar?» (su «No» ya vuelve). «0» sigue cancelando. El
+  texto está en `config/menu_navigation.json`; «Mis personajes» usa ya ese
+  mismo «Volver» (su `back_label` sale de `config/protagonist.json`).
 - **Cuatro personajes en «Mis personajes».** PROTAGONISTA → «Mis
   personajes» muestra «1. Hombre · 2. Mujer · 3. Alma · 4. Juan · 5. Volver».
   Cada ficha de `config/protagonist.json` declara su retrato en

@@ -63,7 +63,6 @@ def _document(tmp_path):
                 "label": "Lista de prueba",
                 "title": "TITULO DE PRUEBA",
                 "empty_message": "Vacía de prueba.",
-                "back_label": "Volver de prueba",
             },
         ],
         "new_per_video": {
@@ -216,7 +215,6 @@ def test_missing_file_and_bad_json_are_config_errors(tmp_path):
         (lambda d: d["menu"][2].pop("label"), "no declara «menu[2].label»"),
         (lambda d: d["menu"][2].pop("title"), "no declara «menu[2].title»"),
         (lambda d: d["menu"][2].__setitem__("empty_message", " "), "«menu[2].empty_message» debe ser un texto"),
-        (lambda d: d["menu"][2].pop("back_label"), "no declara «menu[2].back_label»"),
         (lambda d: d.pop("new_per_video"), "no declara «new_per_video»"),
         (lambda d: d["new_per_video"].__setitem__("max_attempts", 0), "«new_per_video.max_attempts» debe ser"),
         (lambda d: d["new_per_video"].__setitem__("max_attempts", True), "«new_per_video.max_attempts» debe ser"),
@@ -539,7 +537,9 @@ def test_the_menu_lists_its_options_in_the_config_order_and_texts(tmp_path):
     ]
 
 
-def test_my_characters_lists_each_saved_one_and_volver(tmp_path):
+def test_my_characters_lists_each_saved_one(tmp_path):
+    # Its «Volver» is the one of every menu, added by the selector of
+    # RunController (VOLVER, tests/test_back_navigation.py).
     options, lines = _options(tmp_path, [("dummy_a", "A"), ("dummy_b", "B")])
 
     result = options.select_protagonist(writer=lines.append, selector=_answers(2, 1))
@@ -552,18 +552,7 @@ def test_my_characters_lists_each_saved_one_and_volver(tmp_path):
         "\nTITULO DE PRUEBA\n",
         "1. A",
         "2. B",
-        "3. Volver de prueba",
     ]
-
-
-def test_volver_asks_protagonista_again(tmp_path):
-    options, lines = _options(tmp_path, [("dummy_a", "A")])
-
-    result = options.select_protagonist(writer=lines.append, selector=_answers(2, 1, 1))
-
-    assert result.new_per_video
-    assert lines.count("\nPROTAGONISTA\n") == 2
-    assert lines.count("\nTITULO DE PRUEBA\n") == 1
 
 
 def test_with_no_saved_character_it_says_so_and_asks_protagonista_again(tmp_path):
@@ -644,7 +633,6 @@ def test_the_repository_menu_is_script_then_random_then_my_characters():
     ]
     assert catalog.characters_menu.title == "MIS PERSONAJES"
     assert catalog.characters_menu.empty_message == "Aún no hay personajes guardados."
-    assert catalog.characters_menu.back_label == "Volver"
     assert catalog.label("none") == "Escena según el guion"
     assert catalog.label("new_per_video") == "Personaje aleatorio"
 

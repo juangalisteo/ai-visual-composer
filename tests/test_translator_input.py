@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.managers.output_deletion import load_existing_project_settings
+from app.controllers.interaction.back_navigation import load_menu_navigation
 from app.controllers.interaction.terminal import Terminal
 from app.controllers.interaction.translator_selection import TranslatorSelection
 from app.controllers.run_controller import RunController
@@ -29,7 +30,9 @@ PORTRAIT_FORMAT = TranslatorFormat("test_tall", "Alto", "portrait")
 LANDSCAPE_FORMAT = TranslatorFormat("test_wide", "Ancho", "landscape")
 REAL_VOICE_CONFIGS = Path(__file__).resolve().parents[1] / "config" / "voice_configs"
 REAL_EXISTING_PROJECT = Path(__file__).resolve().parents[1] / "config" / "existing_project.json"
-# The VOZ menu of GUION, as it is today (menu_order of each voice document).
+REAL_MENU_NAVIGATION = Path(__file__).resolve().parents[1] / "config" / "menu_navigation.json"
+# The VOZ menu of GUION, as it is today (menu_order of each voice document),
+# with «Volver» last as in every menu but the main one (VOLVER).
 GUION_VOICE_MENU = (
     "\nVOZ\n",
     "1. Chatterbox (natural, GPU)",
@@ -37,6 +40,7 @@ GUION_VOICE_MENU = (
     "3. Piper Davefx (rápida, CPU)",
     "4. Kokoro Alex (rápida, GPU)",
     "5. Kokoro Dora (rápida, GPU)",
+    "6. Volver",
 )
 
 
@@ -366,7 +370,10 @@ def _controller(tmp_path, answers, probe=None, videos=("A.mp4",)):
     )
     settings.formats = lambda format_catalog=None, _f=settings.formats: _f(_catalog(tmp_path))
     terminal = Terminal(reader=answers.read, writer=answers.write)
-    controller = RunController(terminal=terminal)
+    controller = RunController(
+        terminal=terminal,
+        menu_navigation_loader=lambda: load_menu_navigation(REAL_MENU_NAVIGATION),
+    )
     # The real VOZ menu (the tests run from tmp_path).
     controller.common_options._voice_configs_path = REAL_VOICE_CONFIGS
     # The real menu of an existing project in PROYECTO.
@@ -411,9 +418,35 @@ def test_translator_asks_project_format_video_subtitles_and_voice(tmp_path, monk
         "\nFORMATO\n",
         "1. Alto",
         "2. Ancho",
+        "3. Volver",
         "\n¿Quieres subtítulos?\n",
         "1. Sí",
         "2. No",
+        "3. Volver",
+        *GUION_VOICE_MENU,
+    ]
+
+
+def test_volver_goes_back_one_step_and_back_to_the_project_name(tmp_path, monkeypatch):
+    # VOLVER: «Volver» in FORMATO asks the name again; in VOZ, the subtitles.
+    monkeypatch.chdir(tmp_path)
+    answers = MenuAnswers(
+        "Traductor", Typed("test_project"), "Volver", Typed("other_project"), "Alto",
+        "No", "Volver", "Sí", "Kokoro Alex (rápida, GPU)",
+    )
+    controller, _ = _controller(tmp_path, answers)
+    request = controller.run()
+    assert request.project_name == "other_project"
+    assert (request.route.subtitles, request.route.voice_config_id) == (True, "kokoro_alex")
+    shown = answers.messages[answers.messages.index("5. Traductor") + 1:]
+    assert shown == [
+        "\nPROYECTO\n",
+        "\nFORMATO\n", "1. Alto", "2. Ancho", "3. Volver",
+        "\nPROYECTO\n",
+        "\nFORMATO\n", "1. Alto", "2. Ancho", "3. Volver",
+        "\n¿Quieres subtítulos?\n", "1. Sí", "2. No", "3. Volver",
+        *GUION_VOICE_MENU,
+        "\n¿Quieres subtítulos?\n", "1. Sí", "2. No", "3. Volver",
         *GUION_VOICE_MENU,
     ]
 
@@ -449,8 +482,8 @@ def test_several_videos_are_chosen_by_name_and_an_existing_project_is_asked(tmp_
     assert request.route.profile_format == "test_wide"
     assert request.route.video.path == Path("input/test_folder/b.mp4")
     menu = answers.messages[answers.messages.index("\nVIDEO\n"):]
-    assert menu[:3] == ["\nVIDEO\n", "1. a.mp4", "2. b.mp4"]
-    assert menu[3] == "\n¿Quieres subtítulos?\n"
+    assert menu[:4] == ["\nVIDEO\n", "1. a.mp4", "2. b.mp4", "3. Volver"]
+    assert menu[4] == "\n¿Quieres subtítulos?\n"
 
 
 def test_the_wrong_format_stops_before_the_request(tmp_path, monkeypatch):
