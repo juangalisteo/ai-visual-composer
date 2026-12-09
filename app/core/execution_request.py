@@ -200,15 +200,18 @@ class DesignExecutionRequest:
 class TranslatorExecutionRequest:
     """One TRADUCTOR run: format, checked video, subtitles or not and the voice.
 
-    ``voice_config_id`` is the voice document chosen in the VOZ menu (the
-    same as GUION's); the subtitle profile is not chosen: each format has a
-    fixed one in ``config/translator.json``.
+    The voice is the one chosen in the VOZ menu (the same as GUION's): the
+    technical id of a document of config/voice_configs in ``voice_config_id``
+    or, for a cloned voice (CV1d), the name of its recording in
+    ``cloned_voice``; exactly one of them. The subtitle profile is not
+    chosen: each format has a fixed one in ``config/translator.json``.
     """
 
     profile_format: str
     video: TranslatorVideo
     subtitles: bool
-    voice_config_id: str
+    voice_config_id: str | None = None
+    cloned_voice: str | None = None
 
     def __post_init__(self):
         object.__setattr__(
@@ -221,6 +224,14 @@ class TranslatorExecutionRequest:
         _require_optional_path(self.video.path, "video.path")
         if not isinstance(self.subtitles, bool):
             raise TypeError("subtitles debe ser True o False.")
+        if self.cloned_voice is not None:
+            _require_non_empty_text(self.cloned_voice, "cloned_voice")
+            if self.voice_config_id is not None:
+                raise ValueError(
+                    "VOZ admite una sola voz: una de config/voice_configs o "
+                    "una voz clonada."
+                )
+            return
         object.__setattr__(
             self,
             "voice_config_id",

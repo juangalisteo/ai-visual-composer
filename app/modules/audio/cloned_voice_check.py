@@ -14,6 +14,10 @@ After the voice is read, this check listens to every segment with Whisper:
   read again with another seed, up to ``max_rereads`` times. If it is still
   wrong, the run stops with a Spanish error; the voice is never changed.
 
+The TRADUCTOR (CV1d) reads its phrases in one batch: ``apply_many`` checks the
+segments of every phrase with one Whisper process per round and reads the
+wrong ones again with one load of the voice.
+
 The values come from ``segment_check`` in ``config/cloned_voices.json``
 (``parse_segment_check``). The GPU never holds both models: the voice process
 has finished (and freed it) before Whisper starts, and Whisper has finished
@@ -112,6 +116,16 @@ class HeardWord:
 
 
 @dataclass(frozen=True)
+class _Segment:
+    """One segment to check: of which text, its place there and its text."""
+
+    text_index: int
+    index: int
+    count: int
+    text: str
+
+
+@dataclass(frozen=True)
 class SegmentVerdict:
     """What the check decided for one segment."""
 
@@ -169,24 +183,96 @@ class ClonedSegmentCheck:
 
     def apply(self, result, request, backend, voice_label):
         """The checked voice: ``result`` itself when nothing had to change."""
-        start = time.perf_counter()
-        voice = request.voice
-        segments = split_speech_segments(
-            request.text,
-            sentence_pause_seconds=voice.prosody.sentence_pause_seconds,
-            paragraph_pause_seconds=voice.prosody.paragraph_pause_seconds,
-            max_characters=parse_segmentation(voice.backend_options),
+        (checked,) = self._check(
+            (result,),
+            (request.text,),
+            request.voice,
+            request.workspace.path,
+            backend,
+            voice_label,
+            batch=False,
         )
+        return checked
+
+    def apply_many(self, results, request, backend, voice_label):
+        """``apply`` for every text of a batch (the TRADUCTOR's phrases, CV1d).
+
+        ``results`` are those of ``request`` (a ``TtsBatchSynthesisRequest``),
+        one per text and in order. Every round checks the segments of every
+        text with one Whisper process, and the segments to read again are read
+        with one load of the voice. Returns one result per text: the same
+        object when nothing of that text had to change.
+        """
+        results = tuple(results)
+        if len(results) != len(request.texts):
+            raise ValueError("Cada texto de la voz necesita su audio para comprobarlo.")
+        return self._check(
+            results,
+            request.texts,
+            request.voice,
+            request.workspace.path,
+            backend,
+            voice_label,
+            batch=True,
+        )
+
+    def _check(self, results, texts, voice, workspace_path, backend, voice_label, batch):
+        start = time.perf_counter()
+        max_characters = parse_segmentation(voice.backend_options)
         keep_seconds = parse_segment_trim(
             voice.backend_options, required=True
         ).keep_seconds
-        sample_rate, frames = _read_wav(result.staged_audio.path)
-        pieces, pause_frames = _split_at_pauses(
-            frames, sample_rate, result.pauses, len(segments), voice_label
-        )
+        text_count = len(texts)
+        # One entry per segment of every text: (text, segment, its text).
+        segments = []
+        pieces = []
+        pause_frames = []
+        sample_rate = None
+        for text_index, (result, text) in enumerate(zip(results, texts)):
+            text_segments = split_speech_segments(
+                text,
+                sentence_pause_seconds=voice.prosody.sentence_pause_seconds,
+                paragraph_pause_seconds=voice.prosody.paragraph_pause_seconds,
+                max_characters=max_characters,
+            )
+            rate, frames = _read_wav(result.staged_audio.path)
+            if sample_rate is None:
+                sample_rate = rate
+            elif rate != sample_rate:
+                raise ValueError("Los audios de la voz tienen frecuencias de muestreo distintas.")
+            text_pieces, text_pauses = _split_at_pauses(
+                frames, rate, result.pauses, len(text_segments), voice_label
+            )
+            pause_frames.append(text_pauses)
+            for segment_index, segment in enumerate(text_segments):
+                segments.append(
+                    _Segment(
+                        text_index=text_index,
+                        index=segment_index,
+                        count=len(text_segments),
+                        text=segment.text,
+                    )
+                )
+            pieces.extend(text_pieces)
+
+        def label(position):
+            segment = segments[position]
+            text = f"trozo {segment.index + 1} de {segment.count}"
+            if batch:
+                text += f" de la frase {segment.text_index + 1} de {text_count}"
+            return text
+
+        def file_name(position):
+            segment = segments[position]
+            name = f"trozo_{segment.index + 1:03d}.wav"
+            if batch:
+                name = f"frase_{segment.text_index + 1:03d}_{name}"
+            return name
+
         total = len(segments)
-        folder = request.workspace.path / _CHECK_FOLDER
+        folder = workspace_path / _CHECK_FOLDER
         readings = [1] * total
+        changed = set()
         pending = list(range(total))
         trimmed = 0
         reread = 0
@@ -196,86 +282,119 @@ class ClonedSegmentCheck:
             round_folder = folder / f"ronda_{round_number}"
             round_folder.mkdir(parents=True, exist_ok=True)
             paths = []
-            for index in pending:
-                path = round_folder / f"trozo_{index + 1:03d}.wav"
-                _write_wav(path, sample_rate, pieces[index])
+            for position in pending:
+                path = round_folder / file_name(position)
+                _write_wav(path, sample_rate, pieces[position])
                 paths.append(path)
             heard = self._transcribe(paths, round_folder)
             again = []
-            for index, words in zip(pending, heard):
+            for position, words in zip(pending, heard):
                 verdict = analyze_segment(
-                    pieces[index],
+                    pieces[position],
                     sample_rate,
                     words,
-                    segments[index].text,
+                    segments[position].text,
                     self.settings,
                     keep_seconds,
                 )
                 if verdict.action == TRIM:
-                    pieces[index] = verdict.frames
+                    pieces[position] = verdict.frames
+                    changed.add(segments[position].text_index)
                     trimmed += 1
                     ProgressLogger.detail(
-                        f"Voz clonada, trozo {index + 1} de {total}: "
+                        f"Voz clonada, {label(position)}: "
                         f"{verdict.reason} ({_seconds(verdict.cut_from)}–"
                         f"{_seconds(verdict.cut_to)} s del trozo); recortado "
                         "tras la última palabra."
                     )
                 elif verdict.action == REREAD:
-                    again.append((index, verdict.reason))
+                    again.append((position, verdict.reason))
             if not again:
                 break
-            for index, reason in again:
-                if readings[index] > self.settings.max_rereads:
+            for position, reason in again:
+                if readings[position] > self.settings.max_rereads:
                     raise _unreadable_error(
-                        voice_label, index, total, readings[index], reason
+                        voice_label,
+                        label(position),
+                        readings[position],
+                        reason,
+                        _error_metadata(segments[position], readings[position], batch),
                     )
             seed = self._next_seed(voice.seed, round_number)
-            for index, reason in again:
-                readings[index] += 1
+            for position, reason in again:
+                readings[position] += 1
                 ProgressLogger.info(
-                    f"Voz clonada: el trozo {index + 1} de {total} se vuelve a "
+                    f"Voz clonada: el {label(position)} se vuelve a "
                     f"leer con otra semilla ({reason}; lectura "
-                    f"{readings[index]} de {self.settings.max_rereads + 1})."
+                    f"{readings[position]} de {self.settings.max_rereads + 1})."
                 )
             new_pieces = self._read_again(
                 backend,
                 voice,
                 seed,
-                [segments[index].text for index, _ in again],
+                [segments[position].text for position, _ in again],
                 folder / f"lectura_{round_number}",
                 sample_rate,
             )
-            for (index, _), piece in zip(again, new_pieces):
-                pieces[index] = piece
+            for (position, _), piece in zip(again, new_pieces):
+                pieces[position] = piece
+                changed.add(segments[position].text_index)
             reread += len(again)
+            if batch:
+                which = "; ".join(label(position) for position, _ in again)
+            else:
+                which = (
+                    ", ".join(str(segments[position].index + 1) for position, _ in again)
+                    + f" de {total}"
+                )
             ProgressLogger.detail(
-                f"Voz clonada: semilla {seed} para volver a leer "
-                + ", ".join(str(index + 1) for index, _ in again)
-                + f" de {total}."
+                f"Voz clonada: semilla {seed} para volver a leer {which}."
             )
-            pending = [index for index, _ in again]
+            pending = [position for position, _ in again]
 
         elapsed = time.perf_counter() - start
+        texts_note = f"{text_count} frases, " if batch else ""
         ProgressLogger.detail(
             f"Voz clonada comprobada con Whisper en {_seconds(elapsed)} s: "
-            f"{total} trozos, {trimmed} recortados, {reread} lecturas de nuevo."
+            f"{texts_note}{total} trozos, {trimmed} recortados, {reread} "
+            "lecturas de nuevo."
         )
-        if not trimmed and not reread:
-            return result
-        checked_path = request.workspace.path / _CHECKED_AUDIO_NAME
-        pauses = _join(checked_path, sample_rate, pieces, pause_frames)
-        return TtsSynthesisResult(
-            staged_audio=TtsAudioArtifact(
-                path=checked_path,
-                container="wav",
-                codec="pcm_s16le",
-                sample_rate_hz=sample_rate,
-                channels=1,
-            ),
-            word_timings=result.word_timings,
-            pauses=pauses,
-            diagnostic=result.diagnostic,
-        )
+        checked = []
+        first = 0
+        for text_index, result in enumerate(results):
+            count = len(pause_frames[text_index]) + 1
+            if text_index not in changed:
+                checked.append(result)
+                first += count
+                continue
+            name = (
+                f"voz_comprobada_{text_index + 1:03d}.wav"
+                if batch
+                else _CHECKED_AUDIO_NAME
+            )
+            checked_path = workspace_path / name
+            pauses = _join(
+                checked_path,
+                sample_rate,
+                pieces[first:first + count],
+                pause_frames[text_index],
+            )
+            first += count
+            checked.append(
+                TtsSynthesisResult(
+                    staged_audio=TtsAudioArtifact(
+                        path=checked_path,
+                        container="wav",
+                        codec="pcm_s16le",
+                        sample_rate_hz=sample_rate,
+                        channels=1,
+                    ),
+                    word_timings=result.word_timings,
+                    pauses=pauses,
+                    diagnostic=result.diagnostic,
+                )
+            )
+        return tuple(checked)
 
     def _next_seed(self, voice_seed, round_number):
         """With a voice seed, the same seeds in every run; otherwise new ones."""
@@ -636,16 +755,23 @@ def _rms_db(samples):
     return 20 * math.log10(rms / _FULL_SCALE) if rms > 0 else -120.0
 
 
-def _unreadable_error(voice_label, index, total, readings, reason):
+def _error_metadata(segment, readings, batch):
+    metadata = {"segment": segment.index + 1, "readings": readings}
+    if batch:
+        metadata["phrase"] = segment.text_index + 1
+    return metadata
+
+
+def _unreadable_error(voice_label, segment_label, readings, reason, metadata):
     return create_operational_error(
         family="AUDIO",
         user_message=(
-            f"{voice_label[:1].upper()}{voice_label[1:]} no leyó bien el trozo "
-            f"{index + 1} de {total} en {readings} lecturas ({reason})."
+            f"{voice_label[:1].upper()}{voice_label[1:]} no leyó bien el "
+            f"{segment_label} en {readings} lecturas ({reason})."
         ),
         recommended_action=_ACTION,
         operation=_OPERATION,
-        technical_metadata={"segment": index + 1, "readings": readings},
+        technical_metadata=metadata,
     )
 
 

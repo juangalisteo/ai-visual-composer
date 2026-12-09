@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import wave
 
 from app.managers.project_manager import ProjectManager
 from app.modules.audio import PUBLISHED_MP3_SAMPLE_RATE_HZ
@@ -149,8 +150,10 @@ class VoiceBuilder:
         the model for every text) reads them all at once; any other backend
         reads them one by one with ``build``, as before. ``on_text_read``
         is called with the number of each text (from 1) as soon as it is
-        read. The start and end lines are the caller's. If the voice fails,
-        the error says why and the voice is never changed.
+        read. The start and end lines are the caller's. A cloned voice
+        (CV1d) is checked with Whisper and every text gets the same gain
+        (``_level_together``). If the voice fails, the error says why and
+        the voice is never changed.
         """
         texts = tuple(texts)
         output_paths = tuple(Path(path) for path in output_paths)
@@ -189,19 +192,28 @@ class VoiceBuilder:
                 raise ValueError(
                     "La voz devolvió un número de audios distinto del de textos."
                 )
-            for number, (result, path) in enumerate(
-                zip(results, output_paths), start=1
-            ):
-                output_path = path
+            for result in results:
                 self._validate_result(result, request.workspace)
                 self._timing_adapter.adapt(result.word_timings)
-                path.parent.mkdir(parents=True, exist_ok=True)
-                staged_audio = self._level(
-                    result.staged_audio,
-                    getattr(configuration, "loudness", None),
-                    workspace_path,
-                    number=number,
+            # A cloned voice (CV1d) checks the segments of every text with
+            # Whisper, all at once, after the voice process has ended.
+            segment_check = getattr(configuration, "segment_check", None)
+            if segment_check is not None:
+                results = tuple(
+                    segment_check.apply_many(
+                        results, request, backend, f"la voz «{display_name}»"
+                    )
                 )
+                for result in results:
+                    self._validate_result(result, request.workspace)
+            staged = self._level_together(
+                tuple(result.staged_audio for result in results),
+                getattr(configuration, "loudness", None),
+                workspace_path,
+            )
+            for staged_audio, path in zip(staged, output_paths):
+                output_path = path
+                path.parent.mkdir(parents=True, exist_ok=True)
                 self._publish_audio(staged_audio, path)
         except OperationalError:
             raise
@@ -217,8 +229,78 @@ class VoiceBuilder:
                 self._cleanup_workspace(workspace_path)
         return output_paths
 
+    @classmethod
+    def _level_together(cls, staged, loudness, workspace_path):
+        """Every text at the declared ``loudness`` with one leveling (CV1d).
+
+        Leveled one by one, each phrase of the TRADUCTOR got its own gain
+        (its peaks limit it): some ended 5 dB under others. Like the whole
+        voice of GUION, the texts are joined, leveled once and split again at
+        the same samples (FFmpeg's loudnorm keeps the length and the place of
+        every sample). Without ``loudness``, the staged voices as they are.
+        """
+        if loudness is None:
+            return staged
+        workspace_path = Path(workspace_path)
+        joined = workspace_path / "voz_junta.wav"
+        counts = []
+        rate = None
+        with wave.open(str(joined), "wb") as output:
+            for artifact in staged:
+                with wave.open(str(artifact.path), "rb") as source:
+                    if source.getsampwidth() != 2 or source.getnchannels() != 1:
+                        raise ValueError("La voz no es un WAV mono de 16 bits.")
+                    if rate is None:
+                        rate = source.getframerate()
+                        output.setnchannels(1)
+                        output.setsampwidth(2)
+                        output.setframerate(rate)
+                    elif source.getframerate() != rate:
+                        raise ValueError(
+                            "Los audios de la voz tienen frecuencias de muestreo "
+                            "distintas."
+                        )
+                    frames = source.readframes(source.getnframes())
+                output.writeframes(frames)
+                counts.append(len(frames) // 2)
+        leveled = cls._level(
+            TtsAudioArtifact(
+                path=joined,
+                container="wav",
+                codec="pcm_s16le",
+                sample_rate_hz=rate,
+                channels=1,
+            ),
+            loudness,
+            workspace_path,
+        )
+        with wave.open(str(leveled.path), "rb") as source:
+            if source.getnframes() != sum(counts) or source.getframerate() != rate:
+                raise LoudnessError(
+                    "FFmpeg cambió la duración de la voz al igualar el volumen."
+                )
+            pieces = [source.readframes(count) for count in counts]
+        artifacts = []
+        for number, frames in enumerate(pieces, start=1):
+            path = workspace_path / f"voz_volumen_{number:03d}.wav"
+            with wave.open(str(path), "wb") as output:
+                output.setnchannels(1)
+                output.setsampwidth(2)
+                output.setframerate(rate)
+                output.writeframes(frames)
+            artifacts.append(
+                TtsAudioArtifact(
+                    path=path,
+                    container="wav",
+                    codec="pcm_s16le",
+                    sample_rate_hz=rate,
+                    channels=1,
+                )
+            )
+        return tuple(artifacts)
+
     @staticmethod
-    def _level(staged_audio, loudness, workspace_path, number=None):
+    def _level(staged_audio, loudness, workspace_path):
         """The staged voice at the declared ``loudness`` (CV1a).
 
         Without ``loudness`` the voice is returned untouched (every voice of
@@ -228,8 +310,7 @@ class VoiceBuilder:
         """
         if loudness is None:
             return staged_audio
-        name = "voz_volumen.wav" if number is None else f"voz_volumen_{number:03d}.wav"
-        leveled_path = Path(workspace_path) / name
+        leveled_path = Path(workspace_path) / "voz_volumen.wav"
         result = normalize_loudness(
             staged_audio.path,
             leveled_path,

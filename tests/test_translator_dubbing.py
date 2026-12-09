@@ -449,7 +449,9 @@ def test_a_wrong_voice_document_is_a_config_error_before_whisper(tmp_path):
     with pytest.raises(OperationalError) as caught:
         coordinator.run(
             route=SimpleNamespace(
-                video=TranslatorVideo(tmp_path / "v.mp4", 1.0, 2, 4, 0), voice_config_id="test_voice"
+                video=TranslatorVideo(tmp_path / "v.mp4", 1.0, 2, 4, 0),
+                voice_config_id="test_voice",
+                cloned_voice=None,
             ),
             project=SimpleNamespace(base_path=tmp_path / "out", project_name="p"),
         )

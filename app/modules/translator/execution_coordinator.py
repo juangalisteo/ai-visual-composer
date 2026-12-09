@@ -87,10 +87,13 @@ class TranslatorExecutionCoordinator:
             rules,
         )
         translator.prepare()
+        # A cloned voice (CV1d) is checked here too (its recording exists,
+        # can be read and is long enough): a Spanish error before Whisper.
         voice_config = self._voice_config or ConfigManager(
-            voice_config_id=route.voice_config_id
+            voice_config_id=route.voice_config_id,
+            cloned_voice=route.cloned_voice,
         )
-        voice_name = _voice_name(voice_config, route.voice_config_id)
+        voice_name = _voice_name(voice_config, route)
         dubber = self._dubber or Dubber(
             dubbing_rules, VoiceBuilder(config_manager=voice_config)
         )
@@ -153,16 +156,27 @@ class TranslatorExecutionCoordinator:
         return info.output_duration(profile.max_stream_duration_difference)
 
 
-def _voice_name(voice_config, voice_config_id):
-    """The menu name of the chosen voice (a CONFIG error if its document is wrong)."""
+def _voice_name(voice_config, route):
+    """The menu name of the chosen voice (a CONFIG error if its document is wrong).
+
+    A cloned voice that cannot be used stops with its own Spanish error
+    (``cloned_voices.py``); the voice is never changed.
+    """
     try:
         return voice_config.get_tts_voice_configuration().display_name
     except (OSError, ValueError, TtsVoiceConfigurationError) as error:
+        if route.cloned_voice is not None:
+            name = route.cloned_voice
+            action = (
+                "Revisa «config/cloned_voices.json» y la grabación de la voz "
+                "o elige otra voz."
+            )
+        else:
+            name = route.voice_config_id
+            action = f"Revisa «config/voice_configs/{name}.json» o elige otra voz."
         raise create_operational_error(
             family="CONFIG",
-            user_message=f"No se pudo leer la voz «{voice_config_id}»: {error}",
-            recommended_action=(
-                f"Revisa «config/voice_configs/{voice_config_id}.json» o elige otra voz."
-            ),
+            user_message=f"No se pudo leer la voz «{name}»: {error}",
+            recommended_action=action,
             operation="Cargar la voz del TRADUCTOR",
         ) from error
