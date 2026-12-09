@@ -192,9 +192,12 @@ class VoiceBuilder:
                 raise ValueError(
                     "La voz devolvió un número de audios distinto del de textos."
                 )
-            for result in results:
+            # The error names the audio that fails, not the last one set.
+            for result, path in zip(results, output_paths):
+                output_path = path
                 self._validate_result(result, request.workspace)
                 self._timing_adapter.adapt(result.word_timings)
+            output_path = output_paths[0]
             # A cloned voice (CV1d) checks the segments of every text with
             # Whisper, all at once, after the voice process has ended.
             segment_check = getattr(configuration, "segment_check", None)
@@ -204,8 +207,10 @@ class VoiceBuilder:
                         results, request, backend, f"la voz «{display_name}»"
                     )
                 )
-                for result in results:
+                for result, path in zip(results, output_paths):
+                    output_path = path
                     self._validate_result(result, request.workspace)
+                output_path = output_paths[0]
             staged = self._level_together(
                 tuple(result.staged_audio for result in results),
                 getattr(configuration, "loudness", None),
