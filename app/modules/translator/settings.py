@@ -5,9 +5,10 @@
 - ``formats``: the formats TRADUCTOR offers, each with the ``display_name``
   of its menu option, the ``studio_profile`` (``profile_id`` of the STUDIO
   profile of that format: size, codec and output checks of the final video)
-  and the fixed ``subtitle_profile`` (``family`` and ``profile_id`` of a
-  STUDIO subtitle profile of that format), used when subtitles are asked
-  for; they are opaque ids, checked when the run starts (T2). Each one must be a format of ``config/formats.json``
+  and the default ``subtitle_profile`` (``family`` and ``profile_id`` of a
+  STUDIO subtitle profile of that format): when subtitles are asked for, the
+  menus FAMILIA and PERFIL offer every STUDIO style of the format with this
+  one first (TRS); they are opaque ids, checked before the menus. Each one must be a format of ``config/formats.json``
   with an ``orientation``: the chosen video must have it (the video is never
   deformed). The menu follows the ``order`` of ``config/formats.json``.
 - ``work_dir``: folder, relative to the project and inside it, for the work
@@ -16,6 +17,9 @@
 - ``source_language``: the language of the videos, as Whisper names it
   (``English``). Only TRADUCTOR uses it: the Whisper of GUION and STUDIO keeps
   the ``language`` of ``config/whisper.json``.
+- ``voice_language``: the language of the dubbed voice, as Whisper names it
+  (``Spanish``). With a subtitle style that lights up the word that sounds,
+  Whisper listens to the voice in it to time each word (``word_times.py``).
 - ``phrases``: how Whisper's words are joined into phrases
   (``app/modules/translator/phrases.py``): ``end_marks`` (``.`` ``?`` ``!``),
   ``closing_marks`` (quotes or brackets allowed after them), ``no_cut_words``
@@ -155,6 +159,18 @@ class TranslatorSettings:
                 keys,
                 "debe ser un texto no vacío.",
                 "Escriba el idioma del vídeo como lo nombra Whisper, por ejemplo «English».",
+            )
+        return value.strip()
+
+    def voice_language(self) -> str:
+        keys = ("voice_language",)
+        value = self._require(keys, '"Spanish"')
+        if not isinstance(value, str) or not value.strip():
+            raise self._error(
+                keys,
+                "debe ser un texto no vacío.",
+                "Escriba el idioma de la voz doblada como lo nombra Whisper, "
+                "por ejemplo «Spanish».",
             )
         return value.strip()
 

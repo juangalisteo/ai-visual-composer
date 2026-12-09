@@ -836,7 +836,8 @@ class RunController:
         )
 
     def _run_translator(self):
-        """TRADUCTOR: project, format, the video of input/traductor/, subtitles, VOZ."""
+        """TRADUCTOR: project, format, the video of input/traductor/, subtitles
+        (with «Sí», FAMILIA and PERFIL of STUDIO, TRS), VOZ."""
         project_name, overwrite_project = self.ask_project()
         translator_format = self.translator_selection.select_format(
             writer=self._print,
@@ -851,6 +852,16 @@ class RunController:
             writer=self._print,
             selector=self._select_from_list,
         )
+        subtitle_profile_key = None
+        if subtitles:
+            subtitle_profile_key = self.translator_selection.select_subtitle_profile(
+                translator_format,
+                self.subtitle_selection,
+                writer=self._print,
+                selector=self._select_from_list,
+                family_label=self._family_label,
+                presentation_families=self._presentation_families,
+            )
         # The same VOZ menu as GUION (CV1d): the cloned voices where
         # config/cloned_voices.json puts them, then the others by menu_order.
         voice_config = self.select_voice_config()
@@ -859,7 +870,7 @@ class RunController:
             project_name=project_name,
             overwrite_project=overwrite_project,
             operational_profile_key=None,
-            subtitle_profile_key=None,
+            subtitle_profile_key=subtitle_profile_key,
             route=TranslatorExecutionRequest(
                 profile_format=translator_format.format_id,
                 video=video,

@@ -1,15 +1,30 @@
 """The final video of TRADUCTOR, made with the render STUDIO already has.
 
 - **Profiles.** Each format of ``config/translator.json`` names its STUDIO
-  profile (size, codec and the output contract that is checked) and its fixed
-  subtitle profile; they are resolved when the run starts, before Whisper. A
-  profile that does not exist is a CONFIG error that names the key.
+  profile (size, codec and the output contract that is checked) and its
+  default subtitle profile; the subtitle profile is the one chosen in the
+  menus FAMILIA and PERFIL (every STUDIO style of the format, TRS) or, if none
+  travels, the default. They are resolved when the run starts, before
+  Whisper. A configured profile that does not exist is a CONFIG error that
+  names the key.
 - **Subtitles** (when asked for). The text is the translation; each phrase
-  lasts where its Spanish voice is (``DubTimeline``). That SRT
-  (``subtitles/<proyecto>.srt``) is turned into the cues of the profile with
-  STUDIO's ``persist_render_subtitle`` and no word times, so each phrase's
-  time is shared among its words by their letters (A1, as CONVERTIR):
-  ``subtitles/<proyecto>_<modo>.srt`` is what is painted.
+  lasts where its Spanish voice is (``DubTimeline``), in
+  ``subtitles/<proyecto>.srt``. Every profile splits each phrase into its
+  own blocks as GUION does (TRS2): STUDIO's ``persist_render_subtitle``, the
+  cue mode of the profile with its limits of lines and characters, so every
+  block is painted at the profile's size; ``subtitles/<proyecto>_<modo>.srt``
+  is what is painted. «Encoger hasta caber» is left for a word that does not
+  fit alone. Two ways to time the blocks:
+
+  - A profile that lights up the word that sounds
+    (``StudioWordTimes.lights_up_words``, such as PREMIUM) splits with the
+    time of each word (``word_times.py``, one segment per phrase, so a block
+    never takes words of two phrases), saved beside the SRT as
+    ``subtitles/<proyecto>_palabras.json``; each block lasts from its first
+    word to its last one and each word lights up at its time.
+  - Any other profile (the default one included) has no word times: each
+    phrase's time is shared among its blocks by their letters (A1, as
+    CONVERTIR), inside the phrase.
 - **Render.** STUDIO's VIDEO + AUDIO | SRT render
   (``StudioVideoAudioSrtService``: scale to the profile, subtitles, output
   validation) with the dubbed audio and ``freeze_last_frame``: if the voice
@@ -27,6 +42,7 @@ from app.modules.studio.video_audio_srt import (
     StudioVideoAudioSrtPlan,
     StudioVideoAudioSrtService,
 )
+from app.modules.studio.word_times import StudioWordTimes
 from app.modules.translator.output import srt_text
 from app.shared.operational_error import OperationalError, create_operational_error
 from app.shared.profile_identity import OperationalProfileKey, ProfileComponent
@@ -53,6 +69,30 @@ class FinalVideoResult:
     subtitle_path: Path | None
     painted_subtitle_path: Path | None
     subtitle_profile_name: str | None
+    word_times_path: Path | None = None
+
+
+def default_subtitle_key(settings, profile_format, subtitle_resolver=None):
+    """The key of the format's default subtitle profile, checked.
+
+    A family or profile that does not exist is a CONFIG error that names
+    the key of ``config/translator.json``.
+    """
+    ids = settings.output_profiles(profile_format)
+    key_name = f"formats.{profile_format}.subtitle_profile"
+    try:
+        key = SubtitleProfileKey(
+            ProfileComponent.STUDIO,
+            profile_format,
+            ids.subtitle_profile_id,
+            ids.subtitle_family,
+        )
+        (subtitle_resolver or SubtitleProfileResolver()).resolve(key)
+    except (OperationalError, ValueError, TypeError) as error:
+        raise _missing(
+            key_name, f"{ids.subtitle_family}/{ids.subtitle_profile_id}", error
+        ) from error
+    return key
 
 
 def resolve_profiles(
@@ -62,10 +102,26 @@ def resolve_profiles(
     profile_resolver=None,
     subtitle_resolver=None,
     profile_loader=None,
+    subtitle_profile_key=None,
 ):
-    """The STUDIO profile and, with ``subtitles``, the subtitle profile of the format."""
+    """The STUDIO profile and, with ``subtitles``, the subtitle profile.
+
+    The subtitle profile is ``subtitle_profile_key`` (chosen in the menus,
+    a STUDIO profile of the same format) or, without it, the default one.
+    """
     ids = settings.output_profiles(profile_format)
     key_name = f"formats.{profile_format}"
+    if subtitle_profile_key is not None:
+        if not subtitles:
+            raise ValueError("Sin subtítulos no hay perfil de subtítulos.")
+        if (
+            subtitle_profile_key.component is not ProfileComponent.STUDIO
+            or subtitle_profile_key.format != profile_format
+        ):
+            raise ValueError(
+                "El perfil de subtítulos del TRADUCTOR debe ser de STUDIO y "
+                f"del formato {profile_format}."
+            )
     try:
         key = OperationalProfileKey(
             ProfileComponent.STUDIO, profile_format, ids.studio_profile_id
@@ -75,7 +131,11 @@ def resolve_profiles(
     except (OperationalError, ValueError, TypeError) as error:
         raise _missing(f"{key_name}.studio_profile", ids.studio_profile_id, error) from error
     subtitle_profile = None
-    if subtitles:
+    if subtitles and subtitle_profile_key is not None:
+        subtitle_profile = (subtitle_resolver or SubtitleProfileResolver()).load(
+            subtitle_profile_key
+        )
+    elif subtitles:
         try:
             subtitle_profile = (subtitle_resolver or SubtitleProfileResolver()).load(
                 SubtitleProfileKey(
@@ -92,6 +152,13 @@ def resolve_profiles(
                 error,
             ) from error
     return FinalVideoProfiles(profile=profile, subtitle_profile=subtitle_profile)
+
+
+def lights_up_words(profiles):
+    """True when the subtitle profile lights up the word that sounds (STUDIO)."""
+    return profiles.subtitle_profile is not None and StudioWordTimes.lights_up_words(
+        profiles.subtitle_profile
+    )
 
 
 def _missing(key, value, error):
@@ -112,14 +179,29 @@ def _missing(key, value, error):
 
 class FinalVideoMaker:
 
-    def __init__(self, service=None, studio=None):
+    def __init__(self, service=None, studio=None, word_times=None):
         self.service = service or StudioVideoAudioSrtService()
         self.studio = studio or StudioExecutionCoordinator
+        self.word_times = word_times
 
-    def make(self, profiles, timeline, video_path, mix_path, output_path, work_dir):
+    def make(
+        self,
+        profiles,
+        timeline,
+        video_path,
+        mix_path,
+        output_path,
+        work_dir,
+        word_timing=None,
+    ):
+        """The final video; ``word_timing`` (``word_times.py``) only with a
+        profile that lights up the word that sounds: its blocks take those
+        times."""
         output_path = Path(output_path)
         subtitle_path = None
         painted = None
+        words_path = None
+        render_options = {}
         subtitle_profile = profiles.subtitle_profile
         if subtitle_profile is not None:
             work_srt = Path(work_dir) / "subtitulos_doblados.srt"
@@ -132,12 +214,24 @@ class FinalVideoMaker:
                 newline="\n",
             )
             subtitle_path = self.studio.persist_subtitle_base(work_srt, output_path)
+            word_times = None
+            if word_timing is not None:
+                word_times = self.word_times or StudioWordTimes()
+                words_path = word_times.save(word_timing, subtitle_path)
+            # As GUION: each phrase split into the blocks of the profile.
             painted = self.studio.persist_render_subtitle(
                 base_subtitle_path=subtitle_path,
                 output_path=output_path,
                 subtitle_profile=subtitle_profile,
                 render_fps=profiles.profile.fps,
+                timing=word_timing,
             )
+            if word_times is not None:
+                timing = word_times.for_srt_video(
+                    subtitle_path, painted, subtitle_profile
+                )
+                if timing is not None:
+                    render_options["subtitle_timing"] = timing
         plan = StudioVideoAudioSrtPlan(
             video_path=Path(video_path),
             audio_path=Path(mix_path),
@@ -152,6 +246,7 @@ class FinalVideoMaker:
             output_path,
             profiles.profile,
             subtitle_profile=subtitle_profile,
+            **render_options,
         )
         render_seconds = time.perf_counter() - start
         ProgressLogger.finish("RENDER STUDIO COMPLETADO", render_seconds)
@@ -164,4 +259,5 @@ class FinalVideoMaker:
             subtitle_profile_name=(
                 subtitle_profile.display_name if subtitle_profile is not None else None
             ),
+            word_times_path=words_path,
         )

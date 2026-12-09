@@ -25,6 +25,7 @@ from app.shared.format_catalog import FormatCatalog
 from app.shared.media_probe import MediaProbe
 from app.shared.operational_error import OperationalError
 from app.shared.profile_identity import OperationalProfileKey, ProfileComponent
+from app.shared.subtitle_profile_identity import SubtitleProfileKey
 from tests.test_menu_helpers import MenuAnswers, Typed
 
 
@@ -34,6 +35,25 @@ REAL_VOICE_CONFIGS = Path(__file__).resolve().parents[1] / "config" / "voice_con
 REAL_EXISTING_PROJECT = Path(__file__).resolve().parents[1] / "config" / "existing_project.json"
 REAL_MENU_NAVIGATION = Path(__file__).resolve().parents[1] / "config" / "menu_navigation.json"
 REAL_CLONED_VOICES = Path(__file__).resolve().parents[1] / "config" / "cloned_voices.json"
+REAL_SUBTITLE_PROFILE = (
+    Path(__file__).resolve().parents[1] / "config" / "profiles" / "studio" / "vertical"
+    / "estandar" / "subtitulos" / "subtitulo_studio_vertical_palabra_por_palabra.json"
+)
+# TRS: the STUDIO subtitle styles of the test format. The default
+# (translator.json) is the second family and the second profile by name.
+DEFAULT_SUBTITLE_KEY = SubtitleProfileKey(
+    ProfileComponent.STUDIO, "test_tall", "dummy_profile", "test_second"
+)
+TRANSLATOR_SUBTITLE_MENU = (
+    "\nFAMILIA\n",
+    "1. TEST SECOND",
+    "2. TEST FIRST",
+    "3. Volver",
+    "\nPERFIL\n",
+    "1. Zeta",
+    "2. Alfa",
+    "3. Volver",
+)
 # The VOZ menu of GUION, as it is today (menu_order of each voice document),
 # with «Volver» last as in every menu but the main one (VOLVER).
 GUION_VOICE_MENU = (
@@ -356,18 +376,46 @@ def test_real_videos_are_checked_by_orientation_rotation_and_sound(tmp_path):
 # --- menu ---------------------------------------------------------------------------
 
 
+def _subtitle_profile(tmp_path, family, profile_id, display_name):
+    document = json.loads(REAL_SUBTITLE_PROFILE.read_text(encoding="utf-8"))
+    document.update(
+        format="test_tall", family=family, profile_id=profile_id, display_name=display_name
+    )
+    _write_json(
+        tmp_path / "config" / "profiles" / "studio" / "test_tall" / family / "subtitulos"
+        / f"{profile_id}.json",
+        document,
+    )
+
+
+def _subtitle_profiles(tmp_path):
+    _subtitle_profile(tmp_path, "test_first", "test_profile", "Beta")
+    _subtitle_profile(tmp_path, "test_second", "test_other", "Alfa")
+    _subtitle_profile(tmp_path, "test_second", "dummy_profile", "Zeta")
+
+
 def _controller(tmp_path, answers, probe=None, videos=("A.mp4",), cloned_voice_loader=None):
     folder = tmp_path / "input" / "test_folder"
     folder.mkdir(parents=True)
     for name in videos:
         (folder / name).write_bytes(b"x")
+    _subtitle_profiles(tmp_path)
+    default_subtitles = {"family": "test_second", "profile_id": "dummy_profile"}
     settings = _settings(
         tmp_path,
         {
             "input_dir": "input/test_folder",
             "formats": {
-                "test_tall": {"display_name": "Alto"},
-                "test_wide": {"display_name": "Ancho"},
+                "test_tall": {
+                    "display_name": "Alto",
+                    "studio_profile": "test_studio",
+                    "subtitle_profile": default_subtitles,
+                },
+                "test_wide": {
+                    "display_name": "Ancho",
+                    "studio_profile": "test_studio",
+                    "subtitle_profile": default_subtitles,
+                },
             },
         },
     )
@@ -399,15 +447,20 @@ def _controller(tmp_path, answers, probe=None, videos=("A.mp4",), cloned_voice_l
 
 
 def test_translator_asks_project_format_video_subtitles_and_voice(tmp_path, monkeypatch):
+    # TRS: «Sí» opens FAMILIA and PERFIL with the default first; «1», «1»
+    # is the default style, as before TRS.
     monkeypatch.chdir(tmp_path)
-    answers = MenuAnswers("Traductor", Typed("test_project"), "Alto", "Sí", "Kokoro Alex (rápida, GPU)")
+    answers = MenuAnswers(
+        "Traductor", Typed("test_project"), "Alto", "Sí", "TEST SECOND", "Zeta",
+        "Kokoro Alex (rápida, GPU)",
+    )
     controller, folder = _controller(tmp_path, answers)
     request = controller.run()
     assert request == ApplicationExecutionRequest(
         project_name="test_project",
         overwrite_project=False,
         operational_profile_key=None,
-        subtitle_profile_key=None,
+        subtitle_profile_key=DEFAULT_SUBTITLE_KEY,
         route=TranslatorExecutionRequest(
             profile_format="test_tall",
             video=TranslatorVideo(Path("input/test_folder/A.mp4"), 12.5, 720, 1280, 0),
@@ -431,8 +484,47 @@ def test_translator_asks_project_format_video_subtitles_and_voice(tmp_path, monk
         "1. Sí",
         "2. No",
         "3. Volver",
+        *TRANSLATOR_SUBTITLE_MENU,
         *GUION_VOICE_MENU,
     ]
+
+
+def test_every_studio_style_of_the_format_can_be_chosen_and_volver_goes_back(
+    tmp_path, monkeypatch
+):
+    # TRS: the other family and profile; «Volver» in PERFIL shows FAMILIA again.
+    monkeypatch.chdir(tmp_path)
+    answers = MenuAnswers(
+        "Traductor", Typed("test_project"), "Alto", "Sí", "TEST SECOND", "Volver",
+        "TEST FIRST", "Beta", "Kokoro Alex (rápida, GPU)",
+    )
+    controller, _ = _controller(tmp_path, answers)
+    request = controller.run()
+    assert request.subtitle_profile_key == SubtitleProfileKey(
+        ProfileComponent.STUDIO, "test_tall", "test_profile", "test_first"
+    )
+    assert request.route.subtitles is True
+    shown = answers.messages[answers.messages.index("\nFAMILIA\n"):]
+    assert shown == [
+        *TRANSLATOR_SUBTITLE_MENU,
+        "\nFAMILIA\n", "1. TEST SECOND", "2. TEST FIRST", "3. Volver",
+        "\nPERFIL\n", "1. Beta", "2. Volver",
+        *GUION_VOICE_MENU,
+    ]
+
+
+def test_a_default_subtitle_profile_that_does_not_exist_is_a_config_error(
+    tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    answers = MenuAnswers("Traductor", Typed("test_project"), "Alto", "Sí")
+    controller, _ = _controller(tmp_path, answers)
+    shutil.rmtree(tmp_path / "config" / "profiles" / "studio" / "test_tall" / "test_second")
+    with pytest.raises(OperationalError) as caught:
+        controller.run()
+    assert caught.value.context.family == "CONFIG"
+    assert "«formats.test_tall.subtitle_profile»" in caught.value.context.user_message
+    assert "test_second/dummy_profile" in caught.value.context.user_message
 
 
 def test_volver_goes_back_one_step_and_back_to_the_project_name(tmp_path, monkeypatch):
@@ -440,7 +532,7 @@ def test_volver_goes_back_one_step_and_back_to_the_project_name(tmp_path, monkey
     monkeypatch.chdir(tmp_path)
     answers = MenuAnswers(
         "Traductor", Typed("test_project"), "Volver", Typed("other_project"), "Alto",
-        "No", "Volver", "Sí", "Kokoro Alex (rápida, GPU)",
+        "No", "Volver", "Sí", "TEST SECOND", "Zeta", "Kokoro Alex (rápida, GPU)",
     )
     controller, _ = _controller(tmp_path, answers)
     request = controller.run()
@@ -455,6 +547,7 @@ def test_volver_goes_back_one_step_and_back_to_the_project_name(tmp_path, monkey
         "\n¿Quieres subtítulos?\n", "1. Sí", "2. No", "3. Volver",
         *GUION_VOICE_MENU,
         "\n¿Quieres subtítulos?\n", "1. Sí", "2. No", "3. Volver",
+        *TRANSLATOR_SUBTITLE_MENU,
         *GUION_VOICE_MENU,
     ]
 
@@ -479,7 +572,10 @@ def test_the_cloned_voices_go_first_in_the_translator_voice_menu(tmp_path, monke
         folder=voices,
         folder_text="test_voices",
     )
-    answers = MenuAnswers("Traductor", Typed("test_project"), "Alto", "Sí", "Juan (voz clonada)")
+    answers = MenuAnswers(
+        "Traductor", Typed("test_project"), "Alto", "Sí", "TEST SECOND", "Zeta",
+        "Juan (voz clonada)",
+    )
     controller, _ = _controller(tmp_path, answers, cloned_voice_loader=lambda: settings)
     route = controller.run().route
     assert (route.cloned_voice, route.voice_config_id) == ("Juan", None)

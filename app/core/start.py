@@ -58,6 +58,7 @@ def run_application(request):
         return _TRANSLATOR_EXECUTION_COORDINATOR.run(
             route=route,
             project=project,
+            subtitle_profile_key=request.subtitle_profile_key,
         )
     if isinstance(route, DesignExecutionRequest):
         design_config = _config_manager_for_operational_key(

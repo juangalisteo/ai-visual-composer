@@ -139,7 +139,14 @@ class SubtitleSelection:
         selector=None,
         family_label=None,
         presentation_families=None,
+        first=None,
     ):
+        """The subtitle profile chosen in FAMILIA and PERFIL of the format.
+
+        ``first`` (a ``SubtitleProfileKey``, the TRADUCTOR's default) puts
+        its family first in FAMILIA and its profile first in PERFIL; the
+        others keep their order. Without it, the menus of STUDIO as always.
+        """
         component = ProfileComponent.STUDIO
         profile_format = profile_key.format
         family_label = family_label or labels.family_label
@@ -152,6 +159,8 @@ class SubtitleSelection:
             profile_format,
             presentation_families,
         )
+        if first is not None:
+            families = _first_where(families, lambda item: item == first.family)
         if not families:
             raise FileNotFoundError(
                 "No hay familias de subtítulos STUDIO para el formato "
@@ -170,7 +179,18 @@ class SubtitleSelection:
                 "No hay perfiles de subtítulos STUDIO para la familia "
                 f"{family}."
             )
+        if first is not None:
+            descriptors = _first_where(descriptors, lambda item: item.key == first)
         self._write("\nPERFIL\n", writer)
         for index, descriptor in enumerate(descriptors, start=1):
             self._write(f"{index}. {descriptor.display_name}", writer)
         return self._select(descriptors, selector).key
+
+
+def _first_where(items, wanted):
+    """``items`` with the ones ``wanted`` accepts first, each group in its order."""
+    items = tuple(items)
+    return (
+        tuple(item for item in items if wanted(item))
+        + tuple(item for item in items if not wanted(item))
+    )

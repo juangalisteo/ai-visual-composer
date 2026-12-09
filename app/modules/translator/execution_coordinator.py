@@ -4,11 +4,15 @@ Order: settings, prompts, the voice document and the STUDIO profiles
 (before anything slow) → Whisper → phrases (the long ones split) → English
 SRT → Ollama, phrase by phrase → Spanish SRT and bilingual text → the
 Spanish voice, phrase by phrase, in its place, mixed over the original audio
-(``dubbing.py``) → the final video with STUDIO's render, with the Spanish
-subtitles if they were asked for (``final_video.py``).
+(``dubbing.py``) → with a subtitle style that lights up the word that
+sounds, Whisper listens to the Spanish voice to time each word of the
+translation (``word_times.py``) → the final video with STUDIO's render, with
+the Spanish subtitles in the chosen style if they were asked for
+(``final_video.py``).
 """
 
 from dataclasses import dataclass
+from pathlib import Path
 import tempfile
 
 from app.modules.audio.tts_contracts import TtsVoiceConfigurationError
@@ -17,6 +21,7 @@ from app.modules.translator.dubbing import Dubber, DubbingResult
 from app.modules.translator.final_video import (
     FinalVideoMaker,
     FinalVideoResult,
+    lights_up_words,
     resolve_profiles,
 )
 from app.modules.translator.output import (
@@ -30,9 +35,11 @@ from app.modules.translator.settings import TranslatorSettings
 from app.modules.translator.transcription import TranslatorTranscriber
 from app.modules.translator.translation import PhraseTranslator, TranslatedPhrase
 from app.modules.translator.video_input import TranslatorVideo
+from app.modules.translator.word_times import DubbedVoiceListener, phrase_word_times
 from app.shared.config_manager import ConfigManager
 from app.shared.media_probe import MediaProbe
 from app.shared.operational_error import create_operational_error
+from app.shared.progress_logger import ProgressLogger
 
 
 @dataclass(frozen=True)
@@ -48,6 +55,9 @@ class TranslatorResult:
     voice_name: str
     dubbing: DubbingResult
     final_video: FinalVideoResult
+    word_times_seconds: float | None = None
+    heard_words: int | None = None
+    timed_words: int | None = None
 
 
 class TranslatorExecutionCoordinator:
@@ -62,6 +72,7 @@ class TranslatorExecutionCoordinator:
         video_maker=None,
         profiles=None,
         media_probe=None,
+        voice_listener=None,
     ):
         self._settings = settings
         self._transcriber = transcriber
@@ -71,8 +82,11 @@ class TranslatorExecutionCoordinator:
         self._video_maker = video_maker
         self._profiles = profiles
         self._media_probe = media_probe
+        self._voice_listener = voice_listener
 
-    def run(self, *, route, project):
+    def run(self, *, route, project, subtitle_profile_key=None):
+        """``subtitle_profile_key``: the style chosen in FAMILIA and PERFIL
+        (None: the format's default, if subtitles were asked for)."""
         settings = self._settings or TranslatorSettings()
         rules = settings.phrase_rules()
         long_rules = settings.long_phrase_rules()
@@ -98,8 +112,17 @@ class TranslatorExecutionCoordinator:
             dubbing_rules, VoiceBuilder(config_manager=voice_config)
         )
         profiles = self._profiles or resolve_profiles(
-            settings, route.profile_format, route.subtitles
+            settings,
+            route.profile_format,
+            route.subtitles,
+            subtitle_profile_key=subtitle_profile_key,
         )
+        # Only a style that lights up the word that sounds needs its time.
+        voice_listener = None
+        if lights_up_words(profiles):
+            # Read now: a CONFIG error stops the run before Whisper.
+            settings.voice_language()
+            voice_listener = self._voice_listener or DubbedVoiceListener(settings)
         video_seconds = self._video_seconds(route.video, profiles.profile)
         video_maker = self._video_maker or FinalVideoMaker()
         transcriber = self._transcriber or TranslatorTranscriber(settings)
@@ -122,6 +145,24 @@ class TranslatorExecutionCoordinator:
                 directory,
                 paths.voice,
             )
+            word_times = None
+            word_times_seconds = None
+            if voice_listener is not None:
+                heard, word_times_seconds = voice_listener.listen(
+                    dubbing.voice_path, Path(directory) / "palabras"
+                )
+                word_times = phrase_word_times(
+                    (
+                        (phrase.start, phrase.end, phrase.spanish)
+                        for phrase in dubbing.timeline.phrases
+                    ),
+                    heard,
+                )
+                if word_times is not None:
+                    ProgressLogger.info(
+                        f"Palabras con el tiempo de Whisper: {word_times.heard} "
+                        f"de {word_times.total} (las demás, repartidas por letras)"
+                    )
             final_video = video_maker.make(
                 profiles,
                 dubbing.timeline,
@@ -129,6 +170,11 @@ class TranslatorExecutionCoordinator:
                 dubbing.mix_path,
                 project.video_path(),
                 directory,
+                **(
+                    {"word_timing": word_times.timing}
+                    if word_times is not None
+                    else {}
+                ),
             )
         return TranslatorResult(
             video=route.video,
@@ -142,6 +188,9 @@ class TranslatorExecutionCoordinator:
             voice_name=voice_name,
             dubbing=dubbing,
             final_video=final_video,
+            word_times_seconds=word_times_seconds,
+            heard_words=None if word_times is None else word_times.heard,
+            timed_words=None if word_times is None else word_times.total,
         )
 
     def _video_seconds(self, video, profile):
