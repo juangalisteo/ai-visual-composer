@@ -509,22 +509,6 @@ def test_a_built_in_voice_is_still_chosen_by_its_technical_id(tmp_path):
     assert selected == "kokoro_dora"
 
 
-def test_menu_can_leave_the_cloned_voices_out(tmp_path):
-    _write_wav(tmp_path / "test_voices" / "Juan.wav", 0.1)
-    terminal = MenuAnswers("Chatterbox (natural, GPU)")
-    loader = Mock(side_effect=AssertionError("No debe leer las voces clonadas"))
-
-    selected = CommonOptions(
-        terminal,
-        lambda: pytest.fail("No debe cancelar"),
-        REPOSITORY_ROOT / "config" / "voice_configs",
-        cloned_voice_loader=loader,
-    ).select_voice_config(include_cloned=False)
-
-    assert selected == "chatterbox_multilingual"
-    assert terminal.messages == ["\nVOZ\n", *SERIES_MENU]
-
-
 def test_menu_reports_an_invalid_settings_file_as_config_error(tmp_path):
     path = _settings_file(tmp_path, menu_position="medio")
     terminal = MenuAnswers()
@@ -611,7 +595,6 @@ def test_translator_asks_the_voice_with_the_cloned_ones():
     translator = translator[: translator.index("return ApplicationExecutionRequest")]
 
     assert "self.select_voice_config()" in translator
-    assert "include_cloned=False" not in translator
 
 
 def _translator_route(**voice):

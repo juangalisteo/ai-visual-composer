@@ -75,9 +75,7 @@ class VoiceBuilder:
         self.last_pauses = ()
 
         if not str(text).strip():
-            raise ValueError(
-                "No se puede generar voz a partir de un texto vacío."
-            )
+            raise ValueError("No se puede generar voz a partir de un texto vacío.")
 
         if output_path is None:
             output_path = ProjectManager().audio_path()
@@ -160,9 +158,7 @@ class VoiceBuilder:
         if len(texts) != len(output_paths):
             raise ValueError("Cada texto necesita su archivo de voz.")
         if not texts or any(not str(text).strip() for text in texts):
-            raise ValueError(
-                "No se puede generar voz a partir de un texto vacío."
-            )
+            raise ValueError("No se puede generar voz a partir de un texto vacío.")
         self.last_pauses = ()
 
         workspace_path = None
@@ -185,9 +181,7 @@ class VoiceBuilder:
                     path=workspace_path,
                 ),
             )
-            results = tuple(
-                backend.synthesize_many(request, on_text_read=on_text_read)
-            )
+            results = tuple(backend.synthesize_many(request, on_text_read=on_text_read))
             if len(results) != len(texts):
                 raise ValueError(
                     "La voz devolvió un número de audios distinto del de textos."
@@ -493,9 +487,7 @@ class VoiceBuilder:
 
         user_message = f"No se pudo generar {voice_label}."
         if isinstance(error, LoudnessError):
-            user_message = (
-                f"No se pudo igualar el volumen de {voice_label}: {error}"
-            )
+            user_message = f"No se pudo igualar el volumen de {voice_label}: {error}"
         if isinstance(error, TtsBackendError):
             detail = error.diagnostic.detail.rstrip(".")
             user_message = f"No se pudo generar {voice_label}: {detail}."

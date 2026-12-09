@@ -4,7 +4,7 @@
 
 AI Visual Composer genera hoy proyectos audiovisuales completos a partir de un
 guion, un tema o una descripción visual, y también termina material propio ya
-grabado o dobla al español vídeos en inglés (versión `3.0.1`). El menú
+grabado o dobla al español vídeos en inglés (versión `3.1.0`). El menú
 principal ofrece cinco componentes:
 
 - **GUION, IMAGEN y VIDEO** comparten la ruta estándar: a partir de un texto o
@@ -26,7 +26,8 @@ dentro, en [ARCHITECTURE.md](ARCHITECTURE.md); la referencia de subtítulos
 
 ## 2. Próximas etapas
 
-En este orden (las cuatro primeras ya están hechas y llegaron con la `3.0.0`):
+En este orden (las cuatro primeras llegaron con la `3.0.0` y la quinta, con la
+`3.1.0`):
 
 1. ✅ **Herramientas de calidad.** Formato de código automático y tests que se
    ejecuten solos en cada cambio.
@@ -37,10 +38,11 @@ En este orden (las cuatro primeras ya están hechas y llegaron con la `3.0.0`):
    un segundo motor de voz más natural.
 4. ✅ **Traductor.** Doblar al español un vídeo ajeno en inglés, con
    subtítulos opcionales. Con esta función llega la versión `3.0.0`.
-5. **Clonación de voz.** El usuario aporta un audio de su propia voz (o de
+5. ✅ **Clonación de voz.** El usuario aporta un audio de su propia voz (o de
    alguien que le haya dado permiso) y el sistema genera el guion leído con
-   ella; solo se admiten voces propias o autorizadas por su dueño. Llega con
-   la versión `3.1.0`.
+   ella; solo se admiten voces propias o autorizadas por su dueño. Llegó con
+   la versión `3.1.0`, también para el TRADUCTOR
+   ([VOICEOVER.md §10](VOICEOVER.md#10-voces-clonadas)).
 6. **Ajuste visual de los subtítulos.** Afinar su posición, color, tamaño y
    demás detalles de aspecto.
 

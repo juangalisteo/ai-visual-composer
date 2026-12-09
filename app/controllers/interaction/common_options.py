@@ -41,15 +41,14 @@ class CommonOptions:
             return selector(items)
         return self._terminal.select_from_list(items, self._on_cancel)
 
-    def select_voice_config(self, writer=None, selector=None, include_cloned=True):
+    def select_voice_config(self, writer=None, selector=None):
         """The voice chosen in VOZ.
 
         A voice of config/voice_configs gives its technical id (the file
         name); a cloned voice (CV1a), a ``ClonedVoiceChoice`` with the name
         of its recording. The cloned voices go first or last
         (config/cloned_voices.json, «menu_position») in alphabetical order;
-        with none, the menu is the one of always. ``include_cloned`` false
-        leaves them out (TRADUCTOR).
+        with none, the menu is the one of always.
         """
         configs = sorted(self._voice_configs_path.glob("*.json"))
         if not configs:
@@ -71,17 +70,14 @@ class CommonOptions:
             (config, configuration.display_name)
             for config, configuration in entries
         )
-        if include_cloned:
-            settings = self._cloned_voice_loader()
-            cloned = tuple(
-                (ClonedVoiceChoice(voice.name), settings.label(voice.name))
-                for voice in settings.discover()
-            )
-            options = (
-                cloned + options
-                if settings.menu_position == "first"
-                else options + cloned
-            )
+        settings = self._cloned_voice_loader()
+        cloned = tuple(
+            (ClonedVoiceChoice(voice.name), settings.label(voice.name))
+            for voice in settings.discover()
+        )
+        options = (
+            cloned + options if settings.menu_position == "first" else options + cloned
+        )
         self._write("\nVOZ\n", writer)
         for index, (_, display_name) in enumerate(options, start=1):
             self._write(f"{index}. {display_name}", writer)

@@ -48,8 +48,11 @@ Otros documentos:
   `Juan.wav`, el menú empieza por «1. Juan (voz clonada)» y las de arriba pasan
   a ser 2–6.
 
-- Si una ejecución no trae una voz elegida, `ConfigManager` usa
-  `piper_davefx`: es la voz por defecto.
+- La voz por defecto es la primera del menú: la primera voz clonada si hay
+  alguna («1. Juan (voz clonada)»); si no, la primera de serie («1. Chatterbox
+  (natural, GPU)»). Solo una ejecución creada sin pasar por el menú VOZ (por
+  ejemplo, desde una prueba) y sin voz elegida usa `piper_davefx`, la reserva
+  de `ConfigManager`.
 - Las dos voces de Piper van algo más lentas que el modelo, a propósito
   (elección del propietario): las dos llevan
   `backend_options.synthesis.length_scale` 1,10 (el modelo trae 1). En la
@@ -172,7 +175,7 @@ voces, Piper lee más deprisa:
 | Carlfm | largo | 228 | 69,7 s | 3,27 |
 | **Carlfm** | **total** | **428** | **134,8 s** | **3,18** |
 
-Con la voz por defecto (Davefx) son unas 3,15 palabras por segundo (unas 190
+Con Davefx (la voz por defecto cuando se midió) son unas 3,15 palabras por segundo (unas 190
 por minuto), un 21 % más que las 2,6 del cálculo. Por eso un guion generado
 dura menos que su `duration`: con 30 s se piden 70–85 palabras, que Davefx lee
 en unos 22–27 s.
