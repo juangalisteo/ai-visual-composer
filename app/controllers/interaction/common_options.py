@@ -10,6 +10,7 @@ from app.modules.audio.cloned_voices import (
 from app.modules.audio.tts_contracts import TtsVoiceConfigurationError
 from app.modules.audio.voice_configuration import load_tts_voice_configuration
 from app.modules.images.image_quality import load_image_quality
+from app.modules.images.image_source import load_image_source
 from app.modules.images.protagonist import load_protagonist
 from app.shared.operational_error import create_operational_error
 
@@ -25,6 +26,7 @@ class CommonOptions:
         image_quality_loader=load_image_quality,
         protagonist_loader=load_protagonist,
         cloned_voice_loader=load_cloned_voice_settings,
+        image_source_loader=load_image_source,
     ):
         self._terminal = terminal
         self._on_cancel = on_cancel
@@ -32,6 +34,7 @@ class CommonOptions:
         self._cloned_voice_loader = cloned_voice_loader
         self._image_quality_loader = image_quality_loader
         self._protagonist_loader = protagonist_loader
+        self._image_source_loader = image_source_loader
 
     def _write(self, message, writer):
         (writer or self._terminal.write)(message)
@@ -109,6 +112,20 @@ class CommonOptions:
         self._write("1. Aleatoria", writer)
         self._write("2. Sin música", writer)
         return self._select(options, selector)
+
+    def select_image_source(self, writer=None, selector=None):
+        """The ``ImageSourceOption`` chosen in IMÁGENES (FOTOS).
+
+        Its title, options, order and texts come from
+        config/image_source.json («menu»): «Generar con IA» (ComfyUI, as
+        always) and «Mis fotos» (the owner's photos). Its «Volver» is the
+        selector's, as in every menu.
+        """
+        settings = self._image_source_loader()
+        self._write(f"\n{settings.menu_title}\n", writer)
+        for index, option in enumerate(settings.options, start=1):
+            self._write(f"{index}. {option.label}", writer)
+        return self._select(settings.options, selector)
 
     def select_image_quality(self, writer=None, selector=None):
         """Technical id of the CALIDAD DE IMAGEN mode, in the config order."""

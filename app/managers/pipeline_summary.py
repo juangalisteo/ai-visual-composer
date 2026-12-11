@@ -36,6 +36,9 @@ class PipelineSummary:
 
         self.scene_count = 0
         self.image_count = 0
+        # Template of the «Imágenes» line, with the {count} (FOTOS: «mis
+        # fotos (N)»); None: the number alone, as always.
+        self.image_count_text = None
         self.scene_durations = ()
         self.media_duration = None
 
@@ -63,6 +66,10 @@ class PipelineSummary:
             if image_count is None
             else int(image_count)
         )
+
+    def set_image_count_text(self, template):
+        """Show the «Imágenes» line as ``template`` with its ``{count}``."""
+        self.image_count_text = template
 
     def set_scene_durations(self, durations):
         self.scene_durations = tuple(
@@ -151,6 +158,10 @@ class PipelineSummary:
                     self._metric_line(
                         "Imágenes",
                         self.image_count
+                        if self.image_count_text is None
+                        else self.image_count_text.format(
+                            count=self.image_count
+                        )
                     )
                 )
 

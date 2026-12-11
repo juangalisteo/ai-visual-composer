@@ -15,10 +15,12 @@ from app.shared.profile_identity import (
 )
 from app.shared.subtitle_profile_identity import SubtitleProfileKey
 from tests.test_menu_helpers import MenuAnswers
+from app.modules.images.image_source import ImageSourceOption
 from app.modules.images.protagonist import ProtagonistMenuOption
 
 
 NO_PROTAGONIST = ProtagonistMenuOption(kind="none", label="No")
+GENERATE_WITH_AI = ImageSourceOption(kind="generate", label="Generar con IA")
 
 
 class RunControllerVisualPipelineTest(unittest.TestCase):
@@ -564,6 +566,10 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
             return_value="random"
         ) as music_mock, patch.object(
             controller,
+            "select_image_source",
+            return_value=GENERATE_WITH_AI,
+        ), patch.object(
+            controller,
             "select_image_quality",
             return_value="rapida"
         ) as quality_mock, patch.object(
@@ -653,6 +659,10 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
             controller,
             "select_music_category",
             return_value=None
+        ), patch.object(
+            controller,
+            "select_image_source",
+            return_value=GENERATE_WITH_AI,
         ), patch.object(
             controller,
             "select_image_quality",
@@ -1243,6 +1253,10 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
                     return_value=None
                 ) as music_mock, patch.object(
                     controller,
+                    "select_image_source",
+                    return_value=GENERATE_WITH_AI,
+                ), patch.object(
+                    controller,
                     "select_image_quality",
                     return_value="rapida"
                 ) as quality_mock, patch.object(
@@ -1319,6 +1333,10 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
             controller,
             "select_music_category",
             return_value=None,
+        ), patch.object(
+            controller,
+            "select_image_source",
+            return_value=GENERATE_WITH_AI,
         ), patch.object(
             controller,
             "select_image_quality",

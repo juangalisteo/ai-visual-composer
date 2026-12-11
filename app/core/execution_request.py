@@ -78,6 +78,10 @@ class StandardExecutionRequest:
     # config/cloned_voices.json, exactly as the file is called. Never
     # together with ``voice_config_id``.
     cloned_voice: str | None = None
+    # IMÁGENES «Mis fotos» (FOTOS): the owner's photos instead of ComfyUI.
+    # Only for a video of still images, with no image quality nor
+    # protagonist; False: «Generar con IA», as always.
+    own_photos: bool = False
 
     def __post_init__(self):
         pipeline_mode = _require_non_empty_text(self.pipeline_mode, "pipeline_mode")
@@ -141,6 +145,31 @@ class StandardExecutionRequest:
             and not isinstance(self.intro_outro_plan, IntroOutroPlan)
         ):
             raise TypeError("intro_outro_plan debe ser IntroOutroPlan o None.")
+        _validate_own_photos(self)
+
+
+def _validate_own_photos(route):
+    """«Mis fotos» only for a final video of still images, without ComfyUI."""
+    if not isinstance(route.own_photos, bool):
+        raise TypeError("own_photos debe ser True o False.")
+    if not route.own_photos:
+        return
+    if route.visual_pipeline != "image" or route.pipeline_mode not in {
+        "full",
+        "full_without_subtitles",
+    }:
+        raise ValueError(
+            "«Mis fotos» solo vale para el proyecto completo de un vídeo de "
+            "imágenes."
+        )
+    if (
+        route.image_quality is not None
+        or route.protagonist is not None
+        or route.new_protagonist
+    ):
+        raise ValueError(
+            "Con «Mis fotos» no se eligen calidad de imagen ni protagonista."
+        )
 
 
 @dataclass(frozen=True)

@@ -8,6 +8,24 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Añadido
 
+- **«Mis fotos»: el vídeo con tus fotos en lugar de imágenes hechas con IA.**
+  En GUION → Imagen y en IMAGEN, después de MÚSICA sale IMÁGENES: «Generar con
+  IA» (lo de siempre), «Mis fotos» y «Volver». Con «Mis fotos» no se preguntan
+  CALIDAD DE IMAGEN ni PROTAGONISTA, no se saca semilla y las escenas se cortan
+  sin pedir descripciones a Ollama. Tras el guion, la voz, los subtítulos y las
+  escenas, el programa crea `output/<proyecto>/mis_fotos/` con `escenas.txt`
+  (número, tiempos y lo que se dice en cada escena), pide «Mete N fotos
+  verticales (9:16)» (u «horizontales (16:9)», según el formato) «llamadas 1, 2,
+  3… (JPG o PNG)» y espera con «1. Ya están las fotos · 2. Volver». Si faltan,
+  sobran, se repiten, tienen otro nombre u otra extensión o no se abren, lo
+  dice y vuelve a esperar. Cada foto se adapta al tamaño del formato
+  (`video_style` del perfil: 1080×1920 o 1920×1080): se escala hasta cubrir el
+  cuadro y se recorta al centro, sin deformar. El vídeo se monta como siempre,
+  sin ComfyUI. «Volver» en la espera muestra IMÁGENES sin perder lo hecho:
+  «Generar con IA» pregunta allí la calidad y el protagonista y genera. Menú,
+  textos, extensiones y carpeta, en `config/image_source.json`. El registro
+  dice «Imágenes: mis fotos (N)», y el resumen lo mismo, con el tiempo de
+  espera.
 - **Los estilos de subtítulos de STUDIO, también en el TRADUCTOR.** Tras
   «¿Quieres subtítulos? Sí» salen FAMILIA y PERFIL con los mismos estilos que
   STUDIO tiene para el formato del vídeo (vertical u horizontal) y «Volver» al

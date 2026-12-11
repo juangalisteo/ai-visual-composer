@@ -55,7 +55,8 @@ class StoryboardBuilder:
         script_path=None,
         output_path=None,
         subtitle_path=None,
-        voice_pauses=()
+        voice_pauses=(),
+        describe_scenes=True
     ):
         """Divide the script into scenes and describe what each one shows.
 
@@ -64,6 +65,10 @@ class StoryboardBuilder:
         take their times from the Whisper transcription of ``subtitle_path``;
         without it, they are spread over the audio in proportion to their
         letters, skipping the ``voice_pauses`` the voice wrote.
+
+        With ``describe_scenes`` False («Mis fotos», FOTOS) Ollama is not
+        asked what each scene shows: the scenes are the same, with only their
+        number, text and duration.
         """
         total_start = time.perf_counter()
 
@@ -166,6 +171,61 @@ class StoryboardBuilder:
             )
         ]
 
+        if describe_scenes:
+            scenes = self._describe(
+                base_scenes=base_scenes,
+                durations=durations,
+                profile=profile,
+                ai_config=ai_config,
+            )
+        else:
+            scenes = [
+                {
+                    **base_scene,
+                    "duration": round(
+                        duration,
+                        3
+                    )
+                }
+                for base_scene, duration in zip(
+                    base_scenes,
+                    durations
+                )
+            ]
+
+        output_path.write_text(
+            json.dumps(
+                scenes,
+                ensure_ascii=False,
+                indent=4
+            ),
+            encoding="utf-8"
+        )
+
+        self._validate_output(
+            output_path
+        )
+
+        total_elapsed = (
+            time.perf_counter()
+            - total_start
+        )
+
+        ProgressLogger.finish(
+            "Finalizado",
+            total_elapsed
+        )
+
+        return output_path
+
+    def _describe(
+        self,
+        base_scenes,
+        durations,
+        profile,
+        ai_config
+    ):
+        """The scenes with what each one shows, as Ollama describes them."""
         # PROTAGONISTA: Sí only adds arguments: with «No» every call is the
         # one of always.
         protagonist_options = (
@@ -213,12 +273,12 @@ class StoryboardBuilder:
             StoryboardValidator()
             .validate(
                 visual_scenes=parsed_response,
-                expected_scene_count=len(spans),
+                expected_scene_count=len(base_scenes),
                 **protagonist_options,
             )
         )
 
-        scenes = (
+        return (
             StoryboardComposer()
             .compose(
                 base_scenes=base_scenes,
@@ -226,31 +286,6 @@ class StoryboardBuilder:
                 scene_durations=durations
             )
         )
-
-        output_path.write_text(
-            json.dumps(
-                scenes,
-                ensure_ascii=False,
-                indent=4
-            ),
-            encoding="utf-8"
-        )
-
-        self._validate_output(
-            output_path
-        )
-
-        total_elapsed = (
-            time.perf_counter()
-            - total_start
-        )
-
-        ProgressLogger.finish(
-            "Finalizado",
-            total_elapsed
-        )
-
-        return output_path
 
     def _scene_seconds(
         self,

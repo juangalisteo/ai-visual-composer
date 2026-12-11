@@ -68,12 +68,14 @@ from app.shared.config_manager import ConfigManager
 from app.shared.operational_error import OperationalError, create_operational_error
 from tests.test_execution_request import _operational_key
 from tests.test_menu_helpers import MenuAnswers
+from app.modules.images.image_source import ImageSourceOption
 from app.modules.images.protagonist import ProtagonistMenuOption
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 PROJECT_SETTINGS = REPOSITORY_ROOT / CLONED_VOICES_SETTINGS_PATH
 NO_PROTAGONIST = ProtagonistMenuOption(kind="none", label="No")
+GENERATE_WITH_AI = ImageSourceOption(kind="generate", label="Generar con IA")
 SERIES_MENU = [
     "1. Chatterbox (natural, GPU)",
     "2. Piper Carlfm (rápida, CPU)",
@@ -551,6 +553,7 @@ def _controller(terminal, settings, visual_pipeline="script", pipeline_mode="ful
     )
     controller.select_music_category = Mock(return_value=None)
     controller.select_overlays_mode = Mock(return_value="off")
+    controller.select_image_source = Mock(return_value=GENERATE_WITH_AI)
     controller.select_image_quality = Mock(return_value="normal")
     controller.select_protagonist = Mock(return_value=NO_PROTAGONIST)
     controller.select_intro_outro = Mock(return_value=None)

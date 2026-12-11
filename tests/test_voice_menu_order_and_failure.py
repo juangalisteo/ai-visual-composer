@@ -29,10 +29,12 @@ from app.shared.operational_error import OperationalError
 from tests.test_execution_request import _operational_key
 from tests.test_menu_helpers import MenuAnswers
 from tests.test_piper_backend import _request, _write_model_pair
+from app.modules.images.image_source import ImageSourceOption
 from app.modules.images.protagonist import ProtagonistMenuOption
 
 
 NO_PROTAGONIST = ProtagonistMenuOption(kind="none", label="No")
+GENERATE_WITH_AI = ImageSourceOption(kind="generate", label="Generar con IA")
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
@@ -224,6 +226,7 @@ def test_voice_menu_is_the_same_wherever_a_voice_is_chosen(
     )
     controller.select_music_category = Mock(return_value=None)
     controller.select_overlays_mode = Mock(return_value="off")
+    controller.select_image_source = Mock(return_value=GENERATE_WITH_AI)
     controller.select_image_quality = Mock(return_value="normal")
     controller.select_protagonist = Mock(return_value=NO_PROTAGONIST)
     controller.select_intro_outro = Mock(return_value=None)
