@@ -14,6 +14,9 @@ from app.modules.subtitles.policies.timing import (
     SubtitleTimingResolver,
     count_gaps
 )
+from app.modules.subtitles.policies.unheard_words import (
+    warn_unheard_script_words,
+)
 
 
 class SrtOptimizer:
@@ -108,6 +111,11 @@ class SrtOptimizer:
             timing=timing,
             canonical_content=canonical_content,
         )
+
+        # CV1e: script words the audio does not say are only warned about;
+        # the subtitles share them out as always (owner's decision).
+        if canonical_content is not None:
+            warn_unheard_script_words(canonical_content, timing)
 
         if timing is not None:
             gap_threshold = float(

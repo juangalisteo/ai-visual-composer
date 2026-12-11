@@ -676,7 +676,11 @@ vídeo final                se pinta con el render_style del perfil (apartado 18
   voz que caen dentro del tramo (`approximate_voiced_word_timings`,
   `policies/timing.py`); una palabra del guion que Whisper no oyó comparte el
   tiempo de la anterior (o de la siguiente, si la anterior cierra frase o
-  párrafo), y una palabra que Whisper añade se quita. `SrtOptimizer` pasa el SRT por
+  párrafo), y una palabra que Whisper añade se quita. Si hay palabras del guion
+  que Whisper no oye en el audio, `SrtOptimizer` lo avisa en la terminal y el
+  registro («AVISO: el audio no dice N palabras del guion: «…»», textos en
+  `config/unheard_script_words.json`, `policies/unheard_words.py`, CV1e) y los
+  subtítulos se hacen igual. `SrtOptimizer` pasa el SRT por
   `SubtitleCueTransformer`, que crea el modelo de corte con `CueModelRegistry`
   según `cue_policy.mode` del perfil y aplica las mayúsculas si el perfil las
   pide. Los tiempos por palabra los lee `SubtitleTimingResolver` del JSON de

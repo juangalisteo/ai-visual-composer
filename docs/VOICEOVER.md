@@ -657,6 +657,17 @@ de la última palabra del texto del trozo no suene nada**:
   sería seguro): el trozo **se vuelve a leer con otra semilla**, hasta
   `max_rereads` veces. Si sigue mal, el programa para con un error en español
   que dice qué trozo y por qué, y nunca cambia de voz por su cuenta.
+- **Frases que faltan** (CV1e): Chatterbox a veces lee la primera frase de un
+  trozo y se salta las demás. Whisper debe oír cada palabra del texto del trozo:
+  se comparan en orden las palabras oídas con las escritas, sin mayúsculas,
+  signos ni tildes y con la misma tolerancia a errores pequeños de Whisper
+  (`word_similarity`; una palabra oída partida en dos también cuenta). Si no se
+  oyen más de `max_missing_words` palabras, el trozo se vuelve a leer igual que
+  arriba; si tras `max_rereads` lecturas siguen faltando, el programa para con
+  un error que dice el trozo y la frase que falta (`… no leyó bien el trozo 2
+  de 4 en 4 lecturas (falta «Las conexiones neuronales…»; palabras sin oír:
+  26)`). Nunca sigue con un audio incompleto. Vale para GUION, IMAGEN, VIDEO y
+  el TRADUCTOR.
 
 Dónde acaba la última palabra: Whisper dice qué palabra oída es la última del
 texto (alineando palabra a palabra, con tolerancia a palabras mal oídas o
@@ -693,9 +704,13 @@ cada nueva lectura sale además en la terminal.
 | `min_noise_seconds` | Sonido más corto que cuenta tras la última palabra | 0,05 |
 | `max_word_overhang_seconds` | Cuánto puede seguir sonando la última palabra tras el final que oye Whisper; más, y el trozo se vuelve a leer | 0,5 |
 | `word_similarity` | Parecido mínimo (0–1) entre la palabra oída y la escrita | 0,6 |
+| `max_missing_words` | Palabras del texto de un trozo que pueden no oírse sin volver a leerlo (0–50) | 2 |
+| `texts` | Textos del motivo («falta «{phrase}»; palabras sin oír: {count}») y del resumen («1 lectura de nuevo (faltaban palabras)») | ver el archivo |
 
 Todas son obligatorias (error CONFIG que nombra la clave). Las voces de
-`config/voice_configs/` no tienen esta comprobación.
+`config/voice_configs/` no tienen esta comprobación. El resumen del registro
+cuenta también las lecturas de nuevo por palabras que faltan (`4 trozos, 0
+recortados, 1 lectura de nuevo (faltaban palabras)`).
 
 ### Una sola preparación por vídeo
 

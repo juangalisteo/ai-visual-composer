@@ -1285,6 +1285,8 @@ def test_project_declares_how_the_segments_are_checked():
         "min_noise_seconds",
         "max_word_overhang_seconds",
         "word_similarity",
+        "max_missing_words",
+        "texts",
     }
     assert CHECK.max_rereads >= 1
     # The same level as the edge trim of the cloned voice.
@@ -1300,6 +1302,8 @@ def test_project_declares_how_the_segments_are_checked():
     "min_noise_seconds",
     "max_word_overhang_seconds",
     "word_similarity",
+    "max_missing_words",
+    "texts",
 ))
 def test_every_value_of_the_check_is_required(tmp_path, key):
     check = dict(_project_document()["segment_check"])
@@ -1320,6 +1324,8 @@ def test_every_value_of_the_check_is_required(tmp_path, key):
     ("window_seconds", 0, "entre 0,005 y 1"),
     ("word_similarity", 1.5, "entre 0,1 y 1"),
     ("min_noise_seconds", "0.05", "debe ser un número"),
+    ("max_missing_words", 1.5, "debe ser un número entero entre 0 y 50"),
+    ("max_missing_words", -1, "entre 0 y 50"),
 ))
 def test_invalid_values_of_the_check_are_config_errors(tmp_path, key, value, expected):
     check = dict(_project_document()["segment_check"])
@@ -1943,3 +1949,408 @@ def test_build_many_levels_every_phrase_with_the_same_gain(tmp_path, run_log_tex
             assert after.getnframes() == before.getnframes()
     assert run_log_text().count("Volumen de la voz igualado: ") == 1
     assert list((tmp_path / "ws").iterdir()) == []
+
+
+# --- CV1e: every word of a segment must be heard -----------------------------
+
+LONG_TEXT = "Uno dos tres. Cuatro cinco seis siete. Ocho nueve diez once."
+STEP = 0.25
+
+
+def _said(text, step=STEP):
+    """What Whisper hears when ``text`` is said, one word every ``step`` s."""
+    return tuple(
+        HeardWord(word, index * step, (index + 1) * step)
+        for index, word in enumerate(text.split())
+    )
+
+
+def _speech(text, step=STEP):
+    """Frames of ``text`` said at that pace, with the margin after it."""
+    return _tone(len(text.split()) * step) + _tone(KEEP, 0)
+
+
+def _check(**changes):
+    from dataclasses import replace
+
+    return replace(CHECK, **changes)
+
+
+def _cloned_voice_document(seed=None):
+    return load_tts_voice_configuration(
+        {
+            **_project_document()["voice"],
+            "voice_id": "Juan",
+            "display_name": "Juan",
+            "backend_options": {
+                **_project_document()["voice"]["backend_options"],
+                "reference": {"audio_path": "x.wav"},
+            },
+            **({} if seed is None else {"seed": seed}),
+        }
+    ).voice
+
+
+def _one_segment(tmp_path, frames, text=LONG_TEXT, seed=None):
+    """A read voice of one segment (``text`` is one paragraph) and its request."""
+    path = tmp_path / "chatterbox_audio.wav"
+    _write_frames(path, frames)
+    request = TtsSynthesisRequest(
+        text=text,
+        voice=_cloned_voice_document(seed),
+        workspace=TtsSynthesisWorkspace(workspace_id="ws", path=tmp_path),
+    )
+    return _result(path), request
+
+
+def test_project_declares_how_many_words_may_go_unheard_and_the_texts():
+    assert isinstance(CHECK.max_missing_words, int)
+    assert CHECK.max_missing_words >= 0
+    texts = _project_document()["segment_check"]["texts"]
+    assert set(texts) == {
+        "missing_words",
+        "reread_one",
+        "rereads",
+        "missing_rereads_all",
+        "missing_rereads_some",
+    }
+    assert "{phrase}" in texts["missing_words"]
+
+
+def test_a_skipped_sentence_in_the_middle_is_read_again_naming_it():
+    heard_text = "Uno dos tres. Ocho nueve diez once."
+
+    verdict = analyze_segment(
+        _speech(heard_text), RATE, _said(heard_text), LONG_TEXT, CHECK, KEEP
+    )
+
+    assert verdict.action == REREAD
+    assert verdict.missing_words == 4
+    assert verdict.reason == "falta «Cuatro cinco seis siete.»; palabras sin oír: 4"
+
+
+def test_skipped_last_sentences_are_read_again_naming_them():
+    heard_text = "Uno dos tres."
+
+    verdict = analyze_segment(
+        _speech(heard_text), RATE, _said(heard_text), LONG_TEXT, CHECK, KEEP
+    )
+
+    assert verdict.action == REREAD
+    assert verdict.missing_words == 8
+    assert verdict.reason == (
+        "falta «Cuatro cinco seis siete. Ocho nueve diez once.»; palabras sin oír: 8"
+    )
+
+
+def test_up_to_the_declared_number_of_unheard_words_is_not_read_again():
+    heard_text = "Uno dos tres. Cuatro seis siete. Ocho diez once."
+
+    allowed = analyze_segment(
+        _speech(heard_text),
+        RATE,
+        _said(heard_text),
+        LONG_TEXT,
+        _check(max_missing_words=2),
+        KEEP,
+    )
+    one_less = analyze_segment(
+        _speech(heard_text),
+        RATE,
+        _said(heard_text),
+        LONG_TEXT,
+        _check(max_missing_words=1),
+        KEEP,
+    )
+
+    assert allowed.action == "ok"
+    assert one_less.action == REREAD
+    assert one_less.reason == (
+        "falta «Cuatro cinco seis siete. Ocho nueve diez once.»; palabras sin oír: 2"
+    )
+
+
+def test_case_marks_accents_and_small_whisper_errors_count_as_heard():
+    text = "¡Adiós, «amigo»! La neuroplasticidad radica aquí."
+    heard_text = "adios amigo la neuro plasticidad relica aqui"
+
+    verdict = analyze_segment(
+        _speech(heard_text),
+        RATE,
+        _said(heard_text),
+        text,
+        _check(max_missing_words=0),
+        KEEP,
+    )
+
+    assert verdict.action == "ok"
+    assert verdict.missing_words == 0
+
+
+def test_a_complete_segment_of_several_sentences_is_left_as_it_is(
+    tmp_path, run_log_text
+):
+    result, request = _one_segment(tmp_path, _speech(LONG_TEXT))
+    whisper = _Whisper({"trozo_001.wav": _said(LONG_TEXT)})
+
+    checked = ClonedSegmentCheck(_check(max_missing_words=0), transcribe=whisper).apply(
+        result, request, _CheckBackend(()), "la voz «Juan»"
+    )
+
+    assert checked is result
+    assert "1 trozos, 0 recortados, 0 lecturas de nuevo." in run_log_text()
+
+
+def test_a_segment_that_skipped_sentences_is_read_again(tmp_path, run_log_text):
+    heard_text = "Uno dos tres."
+    result, request = _one_segment(tmp_path, _speech(heard_text), seed=50)
+    whisper = _Whisper(
+        {"trozo_001.wav": _said(heard_text)},
+        {"trozo_001.wav": _said(LONG_TEXT)},
+    )
+    backend = _CheckBackend([_speech(LONG_TEXT)])
+
+    checked = ClonedSegmentCheck(CHECK, transcribe=whisper).apply(
+        result, request, backend, "la voz «Juan»"
+    )
+
+    assert backend.calls == [((LONG_TEXT,), 51)]
+    with wave.open(str(checked.staged_audio.path), "rb") as voice:
+        seconds = voice.getnframes() / RATE
+    assert seconds == pytest.approx(11 * STEP + KEEP, abs=0.03)
+    record = run_log_text()
+    assert (
+        "Voz clonada: el trozo 1 de 1 se vuelve a leer con otra semilla (falta "
+        "«Cuatro cinco seis siete. Ocho nueve diez once.»; palabras sin oír: 8; "
+        "lectura 2 de 4)."
+    ) in record
+    assert "1 trozos, 0 recortados, 1 lectura de nuevo (faltaban palabras)." in record
+
+
+def test_the_summary_says_how_many_readings_were_for_missing_words(
+    tmp_path, run_log_text
+):
+    # «Hola mundo.» is heard without «mundo»; «Adiós.» is read twice.
+    result, request = _two_segments(tmp_path)
+    whisper = _Whisper(
+        {"trozo_001.wav": _words(("Hola", 0.0, 0.5)), "trozo_002.wav": REPEATED_BYE},
+        {"trozo_001.wav": HELLO, "trozo_002.wav": BYE},
+    )
+    backend = _CheckBackend([CLEAN_HELLO, CLEAN_BYE])
+
+    ClonedSegmentCheck(_check(max_missing_words=0), transcribe=whisper).apply(
+        result, request, backend, "la voz «Juan»"
+    )
+
+    assert (
+        "2 trozos, 0 recortados, 2 lecturas de nuevo (1 porque faltaban palabras)."
+        in (run_log_text())
+    )
+
+
+def test_a_segment_that_keeps_skipping_sentences_stops_in_spanish(tmp_path):
+    heard_text = "Uno dos tres. Ocho nueve diez once."
+    result, request = _one_segment(tmp_path, _speech(heard_text))
+    rounds = [{"trozo_001.wav": _said(heard_text)}] * (CHECK.max_rereads + 1)
+    backend = _CheckBackend([_speech(heard_text)] * CHECK.max_rereads)
+
+    with pytest.raises(OperationalError) as caught:
+        ClonedSegmentCheck(CHECK, transcribe=_Whisper(*rounds)).apply(
+            result, request, backend, "la voz «Juan (voz clonada)»"
+        )
+
+    context = caught.value.context
+    assert context.family == "AUDIO"
+    assert context.user_message == (
+        "La voz «Juan (voz clonada)» no leyó bien el trozo 1 de 1 en "
+        f"{CHECK.max_rereads + 1} lecturas (falta «Cuatro cinco seis siete.»; "
+        "palabras sin oír: 4)."
+    )
+    assert "no cambia de voz por su cuenta" in context.recommended_action
+    assert len(backend.calls) == CHECK.max_rereads
+
+
+def test_batch_reads_again_only_the_phrase_that_skipped_a_sentence(
+    tmp_path, run_log_text
+):
+    heard_text = "Uno dos tres. Ocho nueve diez once."
+    results, request = _batch(
+        tmp_path,
+        ("Hola mundo.", [CLEAN_HELLO]),
+        (LONG_TEXT, [_speech(heard_text)]),
+    )
+    whisper = _Whisper(
+        {
+            "frase_001_trozo_001.wav": HELLO,
+            "frase_002_trozo_001.wav": _said(heard_text),
+        },
+        {"frase_002_trozo_001.wav": _said(LONG_TEXT)},
+    )
+    backend = _CheckBackend([_speech(LONG_TEXT)])
+
+    checked = ClonedSegmentCheck(CHECK, transcribe=whisper).apply_many(
+        results, request, backend, "la voz «Juan»"
+    )
+
+    assert checked[0] is results[0]
+    assert [texts for texts, _ in backend.calls] == [(LONG_TEXT,)]
+    record = run_log_text()
+    assert (
+        "el trozo 1 de 1 de la frase 2 de 2 se vuelve a leer con otra semilla "
+        "(falta «Cuatro cinco seis siete.»; palabras sin oír: 4; lectura 2 de 4)."
+    ) in record
+    assert (
+        "2 frases, 2 trozos, 0 recortados, 1 lectura de nuevo (faltaban palabras)."
+        in (record)
+    )
+
+
+class _ClonedBackend:
+    """Chatterbox for ``VoiceBuilder``: each text read takes the next frames."""
+
+    backend_key = _project_document()["voice"]["backend_key"]
+
+    def __init__(self, *pieces):
+        self.pieces = list(pieces)
+        self.texts = []
+
+    def _read(self, folder, number, text):
+        self.texts.append(text)
+        path = folder / f"leido_{len(self.texts):03d}_{number}.wav"
+        _write_frames(path, self.pieces.pop(0))
+        return _result(path)
+
+    def synthesize(self, request):
+        return self._read(request.workspace.path, 1, request.text)
+
+    def synthesize_many(self, request, on_text_read=None):
+        return tuple(
+            self._read(request.workspace.path, number, text)
+            for number, text in enumerate(request.texts, start=1)
+        )
+
+
+def _cloned_builder(tmp_path, backend, whisper):
+    configuration = ClonedVoiceConfiguration(
+        voice=_cloned_voice_document(),
+        display_name="Juan (voz clonada)",
+        segment_check=ClonedSegmentCheck(CHECK, transcribe=whisper),
+    )
+    return VoiceBuilder(
+        config_manager=_Manager(configuration),
+        backend_registry=TtsBackendRegistry((backend,)),
+        workspace_parent=tmp_path / "ws",
+    )
+
+
+def test_build_publishes_the_voice_read_again_with_every_sentence(
+    tmp_path, run_log_text
+):
+    heard_text = "Uno dos tres."
+    backend = _ClonedBackend(_speech(heard_text), _speech(LONG_TEXT))
+    whisper = _Whisper(
+        {"trozo_001.wav": _said(heard_text)}, {"trozo_001.wav": _said(LONG_TEXT)}
+    )
+    output = tmp_path / "voz.wav"
+
+    _cloned_builder(tmp_path, backend, whisper).build(LONG_TEXT, output_path=output)
+
+    assert backend.texts == [LONG_TEXT, LONG_TEXT]
+    with wave.open(str(output), "rb") as voice:
+        assert voice.getnframes() / RATE == pytest.approx(11 * STEP + KEEP, abs=0.03)
+    assert "1 lectura de nuevo (faltaban palabras)." in run_log_text()
+    assert list((tmp_path / "ws").iterdir()) == []
+
+
+def test_build_publishes_nothing_while_a_sentence_is_missing(tmp_path):
+    heard_text = "Uno dos tres. Ocho nueve diez once."
+    backend = _ClonedBackend(*[_speech(heard_text)] * (CHECK.max_rereads + 1))
+    whisper = _Whisper(
+        *[{"trozo_001.wav": _said(heard_text)}] * (CHECK.max_rereads + 1)
+    )
+    output = tmp_path / "voz.wav"
+
+    with pytest.raises(OperationalError) as caught:
+        _cloned_builder(tmp_path, backend, whisper).build(LONG_TEXT, output_path=output)
+
+    assert "falta «Cuatro cinco seis siete.»" in caught.value.context.user_message
+    assert "Juan (voz clonada)" in caught.value.context.user_message
+    assert not output.exists()
+    assert list((tmp_path / "ws").iterdir()) == []
+
+
+def test_build_many_reads_again_the_phrase_that_skipped_a_sentence(tmp_path):
+    heard_text = "Uno dos tres."
+    backend = _ClonedBackend(CLEAN_HELLO, _speech(heard_text), _speech(LONG_TEXT))
+    whisper = _Whisper(
+        {
+            "frase_001_trozo_001.wav": HELLO,
+            "frase_002_trozo_001.wav": _said(heard_text),
+        },
+        {"frase_002_trozo_001.wav": _said(LONG_TEXT)},
+    )
+    outputs = [tmp_path / "frase_1.wav", tmp_path / "frase_2.wav"]
+
+    _cloned_builder(tmp_path, backend, whisper).build_many(
+        ("Hola mundo.", LONG_TEXT), outputs
+    )
+
+    assert backend.texts == ["Hola mundo.", LONG_TEXT, LONG_TEXT]
+    with wave.open(str(outputs[1]), "rb") as voice:
+        assert voice.getnframes() / RATE == pytest.approx(11 * STEP + KEEP, abs=0.03)
+
+
+def test_build_many_stops_naming_the_phrase_and_the_missing_sentence(tmp_path):
+    heard_text = "Uno dos tres."
+    readings = CHECK.max_rereads + 1
+    backend = _ClonedBackend(CLEAN_HELLO, *[_speech(heard_text)] * readings)
+    whisper = _Whisper(
+        {
+            "frase_001_trozo_001.wav": HELLO,
+            "frase_002_trozo_001.wav": _said(heard_text),
+        },
+        *[{"frase_002_trozo_001.wav": _said(heard_text)}] * CHECK.max_rereads,
+    )
+    outputs = [tmp_path / "frase_1.wav", tmp_path / "frase_2.wav"]
+
+    with pytest.raises(OperationalError) as caught:
+        _cloned_builder(tmp_path, backend, whisper).build_many(
+            ("Hola mundo.", LONG_TEXT), outputs
+        )
+
+    assert caught.value.context.user_message == (
+        "La voz «Juan (voz clonada)» no leyó bien el trozo 1 de 1 de la frase 2 de 2 "
+        f"en {readings} lecturas (falta «Cuatro cinco seis siete. Ocho nueve diez "
+        "once.»; palabras sin oír: 8)."
+    )
+    assert not any(output.exists() for output in outputs)
+
+
+@pytest.mark.parametrize(
+    "change, expected",
+    (
+        ({"missing_words": None}, "falta «texts.missing_words»"),
+        (
+            {"missing_words": "faltan {count} palabras"},
+            "debe ser un texto con {phrase}",
+        ),
+        (
+            {"rereads": "{count} lecturas de {voice}"},
+            "sin más campos entre llaves que {count}",
+        ),
+        ({"reread_one": ""}, "«texts.reread_one»"),
+        ({"extra": "x"}, "«texts» no admite «extra»"),
+    ),
+)
+def test_texts_of_the_missing_words_are_config_errors(tmp_path, change, expected):
+    check = copy.deepcopy(_project_document()["segment_check"])
+    for key, value in change.items():
+        if value is None:
+            del check["texts"][key]
+        else:
+            check["texts"][key] = value
+
+    context = _config_error(tmp_path, segment_check=check)
+
+    assert "«segment_check» no es válido" in context.user_message
+    assert expected in context.user_message

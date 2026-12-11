@@ -12,16 +12,22 @@ After the voice is read, this check listens to every segment with Whisper:
 - words after the last one (a repeated sentence), a missing ending or a sound
   stuck to the last word (a cut that would not be safe) make the segment be
   read again with another seed, up to ``max_rereads`` times. If it is still
-  wrong, the run stops with a Spanish error; the voice is never changed.
+  wrong, the run stops with a Spanish error; the voice is never changed;
+- every word of the segment's text must be heard (CV1e): Chatterbox sometimes
+  reads the first sentence of a segment and skips the others. The heard words
+  are compared with the written ones in order (without case, marks or
+  accents; ``word_similarity`` forgives small Whisper errors); when more than
+  ``max_missing_words`` are not heard, the segment is read again like above,
+  and the error names the sentences that are missing.
 
 The TRADUCTOR (CV1d) reads its phrases in one batch: ``apply_many`` checks the
 segments of every phrase with one Whisper process per round and reads the
 wrong ones again with one load of the voice.
 
-The values come from ``segment_check`` in ``config/cloned_voices.json``
-(``parse_segment_check``). The GPU never holds both models: the voice process
-has finished (and freed it) before Whisper starts, and Whisper has finished
-before a segment is read again.
+The values and the new texts come from ``segment_check`` in
+``config/cloned_voices.json`` (``parse_segment_check``). The GPU never holds
+both models: the voice process has finished (and freed it) before Whisper
+starts, and Whisper has finished before a segment is read again.
 """
 
 from array import array
@@ -32,6 +38,7 @@ import math
 import os
 from pathlib import Path
 import random
+from string import Formatter
 import subprocess
 import sys
 import time
@@ -86,11 +93,56 @@ _FIELDS = {
         False,
     ),
     "word_similarity": ("el parecido mínimo entre la palabra oída y la escrita", 0.1, 1, False),
+    "max_missing_words": (
+        "las palabras del texto de un trozo que pueden no oírse sin volver a leerlo",
+        0,
+        50,
+        True,
+    ),
 }
+_TEXTS_KEY = "texts"
+# Each text of ``segment_check.texts``: (what it is for, the fields it may
+# use, the fields it must use).
+_TEXT_FIELDS = {
+    "missing_words": (
+        "el motivo cuando faltan palabras en un trozo",
+        {"phrase", "count"},
+        {"phrase"},
+    ),
+    "reread_one": ("el resumen con una lectura de nuevo", {"count"}, set()),
+    "rereads": ("el resumen con varias lecturas de nuevo", {"count"}, {"count"}),
+    "missing_rereads_all": (
+        "la nota del resumen cuando todas las lecturas de nuevo son por palabras "
+        "que faltan",
+        {"count"},
+        set(),
+    ),
+    "missing_rereads_some": (
+        "la nota del resumen cuando parte de las lecturas de nuevo son por "
+        "palabras que faltan",
+        {"count"},
+        {"count"},
+    ),
+}
+# A word that ends with one of these (before closing quotes or brackets)
+# closes a sentence, as in the split of the text into segments.
+_SENTENCE_ENDS = (".", "!", "?", "…")
+_CLOSING_MARKS = "\"'”’»)]"
 
 OK = "ok"
 TRIM = "trim"
 REREAD = "reread"
+
+
+@dataclass(frozen=True)
+class SegmentCheckTexts:
+    """``segment_check.texts``: the Spanish texts of the missing words (CV1e)."""
+
+    missing_words: str
+    reread_one: str
+    rereads: str
+    missing_rereads_all: str
+    missing_rereads_some: str
 
 
 @dataclass(frozen=True)
@@ -104,6 +156,8 @@ class SegmentCheckSettings:
     min_noise_seconds: float
     max_word_overhang_seconds: float
     word_similarity: float
+    max_missing_words: int
+    texts: SegmentCheckTexts
 
 
 @dataclass(frozen=True)
@@ -136,15 +190,21 @@ class SegmentVerdict:
     speech_end: float | None = None
     cut_from: float | None = None
     cut_to: float | None = None
+    # Written words of the segment that Whisper did not hear (CV1e).
+    missing_words: int = 0
 
 
 def parse_segment_check(value):
     """Parse ``segment_check``; a ValueError says in Spanish what is wrong."""
     if not isinstance(value, dict):
         raise ValueError(
-            "debe ser un objeto con " + ", ".join(f"«{key}»" for key in _FIELDS) + "."
+            "debe ser un objeto con "
+            + ", ".join(f"«{key}»" for key in (*_FIELDS, _TEXTS_KEY))
+            + "."
         )
-    unknown = sorted(str(key) for key in value if key not in _FIELDS)
+    unknown = sorted(
+        str(key) for key in value if key not in _FIELDS and key != _TEXTS_KEY
+    )
     if unknown:
         raise ValueError(
             "no admite " + ", ".join(f"«{key}»" for key in unknown) + "."
@@ -168,7 +228,56 @@ def parse_segment_check(value):
                 f"{_number(lowest)} y {_number(highest)}; se recibió {number!r}."
             )
         parsed[key] = int(number) if integer else float(number)
-    return SegmentCheckSettings(**parsed)
+    if _TEXTS_KEY not in value:
+        raise ValueError(
+            f"falta «{_TEXTS_KEY}» (los textos de las palabras que faltan)."
+        )
+    return SegmentCheckSettings(**parsed, texts=_parse_texts(value[_TEXTS_KEY]))
+
+
+def _parse_texts(value):
+    """Parse ``segment_check.texts``; a ValueError says what is wrong."""
+    if not isinstance(value, dict):
+        raise ValueError(
+            f"«{_TEXTS_KEY}» debe ser un objeto con "
+            + ", ".join(f"«{key}»" for key in _TEXT_FIELDS)
+            + "."
+        )
+    unknown = sorted(str(key) for key in value if key not in _TEXT_FIELDS)
+    if unknown:
+        raise ValueError(
+            f"«{_TEXTS_KEY}» no admite "
+            + ", ".join(f"«{key}»" for key in unknown)
+            + "."
+        )
+    parsed = {}
+    for key, (description, allowed, required) in _TEXT_FIELDS.items():
+        if key not in value:
+            raise ValueError(f"falta «{_TEXTS_KEY}.{key}» ({description}).")
+        text = value[key]
+        fields = _template_fields(text)
+        if fields is None or not required <= fields <= allowed:
+            names = ", ".join(f"{{{name}}}" for name in sorted(allowed)) or "ninguno"
+            must = ", ".join(f"{{{name}}}" for name in sorted(required))
+            rule = f"con {must} y " if must else ""
+            raise ValueError(
+                f"«{_TEXTS_KEY}.{key}» ({description}) debe ser un texto {rule}sin "
+                f"más campos entre llaves que {names}; se recibió {text!r}."
+            )
+        parsed[key] = text
+    return SegmentCheckTexts(**parsed)
+
+
+def _template_fields(text):
+    """The fields between braces of ``text``; None if it is not a template."""
+    if not isinstance(text, str) or not text.strip():
+        return None
+    try:
+        return {
+            field for _, field, _, _ in Formatter().parse(text) if field is not None
+        }
+    except ValueError:
+        return None
 
 
 class ClonedSegmentCheck:
@@ -276,6 +385,7 @@ class ClonedSegmentCheck:
         pending = list(range(total))
         trimmed = 0
         reread = 0
+        reread_missing = 0
         round_number = 0
         while pending:
             round_number += 1
@@ -309,6 +419,8 @@ class ClonedSegmentCheck:
                     )
                 elif verdict.action == REREAD:
                     again.append((position, verdict.reason))
+                    if verdict.missing_words:
+                        reread_missing += 1
             if not again:
                 break
             for position, reason in again:
@@ -356,8 +468,8 @@ class ClonedSegmentCheck:
         texts_note = f"{text_count} frases, " if batch else ""
         ProgressLogger.detail(
             f"Voz clonada comprobada con Whisper en {_seconds(elapsed)} s: "
-            f"{texts_note}{total} trozos, {trimmed} recortados, {reread} "
-            "lecturas de nuevo."
+            f"{texts_note}{total} trozos, {trimmed} recortados, "
+            f"{_rereads_note(self.settings.texts, reread, reread_missing)}."
         )
         checked = []
         first = 0
@@ -441,15 +553,26 @@ def analyze_segment(frames, sample_rate, words, text, settings, keep_seconds):
     """Decide what to do with one segment (16-bit mono ``frames``).
 
     ``words`` are the words Whisper heard in it and ``text`` the text it
-    reads. Nothing may sound after the last word of ``text``.
+    reads. Every word of ``text`` must be heard (up to ``max_missing_words``
+    may not) and nothing may sound after its last word.
     """
     expected = _tokens(text)
     heard = [word for word in words if _normalize(word.text)]
     if not heard:
         return SegmentVerdict(REREAD, "Whisper no oye ninguna palabra")
-    last = _last_word_index(expected, [_normalize(word.text) for word in heard], settings)
+    heard_tokens = [_normalize(word.text) for word in heard]
+    last = _last_word_index(expected, heard_tokens, settings)
     if last is None:
         return SegmentVerdict(REREAD, "falta el final del texto")
+    missing = _unheard_words(expected, heard_tokens[: last + 1], settings)
+    if len(missing) > settings.max_missing_words:
+        return SegmentVerdict(
+            REREAD,
+            settings.texts.missing_words.format(
+                phrase=_sentences_of(text, missing), count=len(missing)
+            ),
+            missing_words=len(missing),
+        )
     extra = heard[last + 1:]
     if extra:
         shown = " ".join(word.text for word in extra[:8])
@@ -633,6 +756,84 @@ def _last_word_index(expected, heard, settings):
         pair = 0 if alone >= settings.word_similarity else 1
         candidates.append((previous[column] + pair, pair, column))
     return min(candidates)[2]
+
+
+def _unheard_words(expected, heard, settings):
+    """Indexes of the written words that no heard word matches (CV1e).
+
+    The most written words matched in order with alike heard words (a common
+    subsequence by ``word_similarity``): a misheard word that is still alike
+    counts as heard; a skipped sentence leaves all its words unmatched.
+    """
+    rows, columns = len(expected), len(heard)
+    alike = [
+        [_similar(written, spoken, settings) for spoken in heard]
+        for written in expected
+    ]
+    matched = [[0] * (columns + 1) for _ in range(rows + 1)]
+    for row in range(1, rows + 1):
+        for column in range(1, columns + 1):
+            matched[row][column] = max(
+                matched[row - 1][column],
+                matched[row][column - 1],
+                matched[row - 1][column - 1] + 1 if alike[row - 1][column - 1] else 0,
+            )
+    unheard = []
+    row, column = rows, columns
+    while row > 0:
+        if (
+            column > 0
+            and alike[row - 1][column - 1]
+            and matched[row][column] == matched[row - 1][column - 1] + 1
+        ):
+            row -= 1
+            column -= 1
+        elif column > 0 and matched[row][column] == matched[row][column - 1]:
+            column -= 1
+        else:
+            row -= 1
+            unheard.append(row)
+    return sorted(unheard)
+
+
+def _sentences_of(text, indexes):
+    """The sentences of ``text`` that hold the words at ``indexes``.
+
+    ``indexes`` count the words of ``_tokens(text)``; the sentences keep the
+    text as it is written (with its marks).
+    """
+    wanted = set(indexes)
+    sentences = []
+    current = []
+    has_wanted = False
+    position = 0
+    for raw in str(text).split():
+        current.append(raw)
+        if _normalize(raw):
+            has_wanted = has_wanted or position in wanted
+            position += 1
+        if raw.rstrip(_CLOSING_MARKS).endswith(_SENTENCE_ENDS):
+            if has_wanted:
+                sentences.append(" ".join(current))
+            current = []
+            has_wanted = False
+    if current and has_wanted:
+        sentences.append(" ".join(current))
+    return " ".join(sentences)
+
+
+def _rereads_note(texts, rereads, missing):
+    """«1 lectura de nuevo (faltaban palabras)» and the like (CV1e)."""
+    template = texts.reread_one if rereads == 1 else texts.rereads
+    note = template.format(count=rereads)
+    if missing:
+        reason = (
+            texts.missing_rereads_all
+            if missing == rereads
+            else texts.missing_rereads_some
+        )
+        note += f" ({reason.format(count=missing)})"
+    return note
 
 
 def _similar(written, spoken, settings):

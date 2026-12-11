@@ -1,0 +1,8 @@
+{
+  "warning_one": "AVISO: el audio no dice 1 palabra del guion: «{phrase}»",
+  "warning_many": "AVISO: el audio no dice {count} palabras del guion: «{phrase}»",
+  "phrase_max_words": 12,
+  "phrase_cut": "…",
+  "group_separator": " … ",
+  "detail": "Palabras del guion que Whisper no oye en el audio (los subtítulos las reparten como siempre): {words}"
+}
