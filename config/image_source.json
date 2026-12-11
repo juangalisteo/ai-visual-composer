@@ -1,0 +1,54 @@
+{
+    "menu": {
+        "title": "IMÁGENES",
+        "options": [
+            {
+                "option": "generate",
+                "label": "Generar con IA"
+            },
+            {
+                "option": "own_photos",
+                "label": "Mis fotos"
+            }
+        ]
+    },
+    "own_photos": {
+        "folder": "mis_fotos",
+        "scenes_file": "escenas.txt",
+        "extensions": [
+            ".jpg",
+            ".jpeg",
+            ".png"
+        ],
+        "photo_shapes": {
+            "portrait": "verticales (9:16)",
+            "landscape": "horizontales (16:9)"
+        },
+        "texts": {
+            "scene_line": "{number} · {start}–{end} s · {text}",
+            "wait_title": "MIS FOTOS",
+            "folder_line": "Carpeta: {folder}",
+            "request_line": "Mete {count} fotos {shape}, llamadas 1, 2, 3… ({extensions})",
+            "scenes_line": "Lo que se dice en cada escena está en {file}.",
+            "ready": "Ya están las fotos",
+            "cancelled": "La operación fue cancelada por el usuario.",
+            "extensions_label": "JPG o PNG",
+            "not_ready": "Las fotos aún no están listas:",
+            "problem_line": "- {problem}",
+            "names_separator": ", ",
+            "missing": "Faltan fotos: {names}.",
+            "extra": "Sobran fotos: {names} (solo hay {count} escenas).",
+            "repeated": "Hay más de una foto {number}: {names}.",
+            "odd_names": "Nombres que no son un número: {names}.",
+            "wrong_extension": "Extensión no admitida: {names} (solo {extensions}).",
+            "unreadable": "No se pueden abrir: {names}.",
+            "preparing": "PREPARANDO MIS FOTOS",
+            "size_line": "Formato de imagen: {width}x{height}",
+            "progress": "{done}/{count} fotos",
+            "finished": "Finalizado",
+            "record": "Imágenes: mis fotos ({count})",
+            "summary_images": "mis fotos ({count})",
+            "wait_time": "Espera de las fotos"
+        }
+    }
+}

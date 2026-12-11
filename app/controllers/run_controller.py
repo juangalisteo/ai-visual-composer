@@ -299,6 +299,7 @@ class RunController:
         image_quality = None
         protagonist = None
         new_protagonist = False
+        own_photos = False
 
         if pipeline_mode not in {
             "design_image",
@@ -307,15 +308,20 @@ class RunController:
             voice_config = self.select_voice_config()
             music_category = self.select_music_category()
 
+        # IMÁGENES (FOTOS): a video of still images may use the owner's
+        # photos instead of ComfyUI; the clips of VIDEO are not touched.
+        if produces_final_video and visual_pipeline == "image":
+            own_photos = self.select_image_source().own_photos
+
         # Every route that generates images with Flux asks it.
-        if produces_final_video or pipeline_mode in {
+        if (produces_final_video or pipeline_mode in {
             "design_image",
             "design_video"
-        }:
+        }) and not own_photos:
             image_quality = self.select_image_quality()
 
         # Only a storyboard with its images can keep the same person.
-        if produces_final_video:
+        if produces_final_video and not own_photos:
             protagonist_option = self.select_protagonist()
             protagonist = protagonist_option.character_id
             new_protagonist = protagonist_option.new_per_video
@@ -358,6 +364,7 @@ class RunController:
                 image_quality=image_quality,
                 protagonist=protagonist,
                 new_protagonist=new_protagonist,
+                own_photos=own_photos,
             )
         return ApplicationExecutionRequest(
             project_name=project_name,
@@ -587,6 +594,12 @@ class RunController:
 
     def select_music_category(self):
         return self.common_options.select_music_category(
+            writer=self._print,
+            selector=self._select_from_list,
+        )
+
+    def select_image_source(self):
+        return self.common_options.select_image_source(
             writer=self._print,
             selector=self._select_from_list,
         )

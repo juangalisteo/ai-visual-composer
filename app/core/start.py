@@ -1,5 +1,6 @@
 import time
 
+from app.controllers.interaction.own_photos_selection import OwnPhotosMenus
 from app.core.pipeline_telemetry import PipelineTelemetry
 from app.core.execution_request import (
     ApplicationExecutionRequest,
@@ -30,6 +31,8 @@ _DESIGN_EXECUTION_COORDINATOR = DesignExecutionCoordinator(
 )
 _STANDARD_EXECUTION_COORDINATOR = StandardExecutionCoordinator(
     pipeline_telemetry=_PIPELINE_TELEMETRY,
+    # IMÁGENES «Mis fotos» (FOTOS): its waiting menu, on the terminal.
+    own_photos_menus=OwnPhotosMenus(),
 )
 
 
