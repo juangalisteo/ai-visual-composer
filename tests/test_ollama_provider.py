@@ -8,6 +8,7 @@ from unittest.mock import patch
 import requests
 
 from app.modules.script.script_builder import ScriptBuilder
+from app.providers.ollama_errors import load_ollama_error_texts
 from app.providers.ollama_provider import (
     OllamaProvider,
     OllamaRequestError,
@@ -386,6 +387,237 @@ class _HttpErrorResponse(FakeResponse):
 
     def raise_for_status(self):
         raise requests.HTTPError("500 Server Error")
+
+
+class _OllamaHttpError(FakeResponse):
+    """An HTTP error answer of Ollama, with its JSON or plain-text body."""
+
+    def __init__(self, status_code, payload=None, text=""):
+        super().__init__(payload)
+        self.status_code = status_code
+        self.has_json = payload is not None
+        self.text = text
+
+    def raise_for_status(self):
+        raise requests.HTTPError(f"{self.status_code} Error", response=self)
+
+    def json(self):
+        if not self.has_json:
+            raise requests.JSONDecodeError("Expecting value", self.text, 0)
+        return self.payload
+
+
+# What Ollama answered on 2026-12-11 19:20 when qwen3:14b failed to load (server.log).
+CRASH_TEXT = (
+    "llama-server process has terminated: exit status 0xc0000409: The system "
+    "detected an overrun of a stack-based buffer in this application. This overrun "
+    "could potentially allow a malicious user to gain control of this application.: "
+    "CUDA error"
+)
+REFUSED_TEXT = (
+    "HTTPConnectionPool(host='localhost', port=11434): Max retries exceeded with url: "
+    "/api/generate (Caused by NewConnectionError('Failed to establish a new "
+    "connection: [WinError 10061]'))"
+)
+
+
+class OllamaErrorReasonTest(unittest.TestCase):
+    """OLLAMA-ERR: the error names the real reason and shows what Ollama said."""
+
+    def setUp(self):
+        previous_cwd = os.getcwd()
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        self.addCleanup(os.chdir, previous_cwd)
+        os.chdir(temp_dir.name)
+        self.texts = load_ollama_error_texts()
+
+    def _generate_error(self, **post):
+        with patch("app.providers.ollama_provider.requests.post", **post):
+            with self.assertRaises(OperationalError) as caught:
+                OllamaProvider("test_model").generate("prompt")
+        return caught.exception.context
+
+    def _unload_error(self, **post):
+        with patch("app.providers.ollama_provider.requests.post", **post):
+            with self.assertRaises(OperationalError) as caught:
+                OllamaProvider("test_model").unload()
+        return caught.exception.context
+
+    def _texts(self, operation, case):
+        message, action = self.texts.operations[operation][case]
+        return message.format(model="test_model"), action.format(model="test_model")
+
+    def _assert_case(self, context, operation, case, detail):
+        message, action = self._texts(operation, case)
+        self.assertEqual("EXTERNAL_SERVICE", context.family)
+        self.assertEqual(message, context.user_message)
+        self.assertEqual(
+            f"{action}\n{self.texts.detail_line.format(detail=detail)}",
+            context.recommended_action,
+        )
+        self.assertEqual(case, context.technical_metadata["case"])
+        self.assertEqual(detail, context.technical_metadata["ollama_detail"])
+
+    def test_connection_refused_says_ollama_is_not_running(self):
+        context = self._generate_error(
+            side_effect=requests.ConnectionError(REFUSED_TEXT)
+        )
+
+        self._assert_case(context, "generate", "not_running", REFUSED_TEXT)
+        self.assertEqual("Ollama no está en ejecución.", context.user_message)
+        self.assertIsNone(context.technical_metadata["status_code"])
+
+    def test_404_says_the_model_is_not_installed(self):
+        said = "model 'test_model' not found"
+        context = self._generate_error(
+            return_value=_OllamaHttpError(404, {"error": said})
+        )
+
+        self._assert_case(context, "generate", "model_missing", said)
+        self.assertEqual(
+            "El modelo test_model no está instalado en Ollama.", context.user_message
+        )
+        self.assertTrue(
+            context.recommended_action.startswith(
+                "Instálalo con: ollama pull test_model"
+            )
+        )
+        self.assertEqual(404, context.technical_metadata["status_code"])
+
+    def test_not_found_text_says_the_model_is_not_installed_without_404(self):
+        said = "model 'test_model' not found, try pulling it first"
+        context = self._generate_error(
+            return_value=_OllamaHttpError(400, {"error": said})
+        )
+
+        self._assert_case(context, "generate", "model_missing", said)
+
+    def test_500_with_the_logged_crash_says_ollama_closed(self):
+        context = self._generate_error(
+            return_value=_OllamaHttpError(500, {"error": CRASH_TEXT})
+        )
+
+        self._assert_case(context, "generate", "crashed", CRASH_TEXT)
+        self.assertIn("server.log", context.recommended_action)
+        self.assertEqual(500, context.technical_metadata["status_code"])
+
+    def test_500_out_of_memory_says_ollama_closed(self):
+        said = "model requires more system memory: OUT OF MEMORY"
+        context = self._generate_error(
+            return_value=_OllamaHttpError(500, {"error": said})
+        )
+
+        self._assert_case(context, "generate", "crashed", said)
+
+    def test_500_with_another_text_is_generic_with_the_detail(self):
+        said = "unexpected server state"
+        context = self._generate_error(
+            return_value=_OllamaHttpError(500, {"error": said})
+        )
+
+        self._assert_case(context, "generate", "generic", said)
+        self.assertEqual(
+            "No se pudo completar la solicitud a Ollama.", context.user_message
+        )
+
+    def test_plain_text_body_is_the_detail(self):
+        context = self._generate_error(
+            return_value=_OllamaHttpError(502, text="Bad\n  gateway")
+        )
+
+        self._assert_case(context, "generate", "generic", "Bad gateway")
+
+    def test_answer_without_response_field_shows_its_error_field(self):
+        context = self._generate_error(
+            return_value=FakeResponse({"error": "something odd"})
+        )
+
+        self._assert_case(context, "generate", "generic", "something odd")
+
+    def test_answer_without_response_field_nor_error_shows_the_reason(self):
+        context = self._generate_error(return_value=FakeResponse({"done": True}))
+
+        self._assert_case(
+            context,
+            "generate",
+            "generic",
+            "Ollama devolvió una respuesta HTTP sin el campo 'response'.",
+        )
+
+    def test_long_detail_is_cut_to_the_configured_length(self):
+        context = self._generate_error(
+            return_value=_OllamaHttpError(500, {"error": "x" * 5000})
+        )
+
+        detail = context.technical_metadata["ollama_detail"]
+        self.assertEqual(self.texts.detail_max_length, len(detail))
+
+    def test_good_answer_is_unchanged(self):
+        with patch(
+            "app.providers.ollama_provider.requests.post",
+            return_value=FakeResponse({"response": "contenido"}),
+        ):
+            result = OllamaProvider("test_model").generate_result("prompt")
+
+        self.assertEqual("contenido", result.content)
+        self.assertEqual(
+            "contenido", Path("logs/response_debug.txt").read_text(encoding="utf-8")
+        )
+
+    def test_unload_connection_refused_says_ollama_is_not_running(self):
+        context = self._unload_error(side_effect=requests.ConnectionError(REFUSED_TEXT))
+
+        self._assert_case(context, "unload", "not_running", REFUSED_TEXT)
+
+    def test_unload_other_errors_are_generic_with_the_detail(self):
+        for response, said in (
+            (_OllamaHttpError(500, {"error": CRASH_TEXT}), CRASH_TEXT),
+            (_OllamaHttpError(404, {"error": "model not found"}), "model not found"),
+        ):
+            with self.subTest(said=said):
+                context = self._unload_error(return_value=response)
+
+                self._assert_case(context, "unload", "generic", said)
+                self.assertEqual(
+                    "No se pudo pedir a Ollama que libere el modelo.",
+                    context.user_message,
+                )
+
+    def test_missing_config_key_is_a_config_error(self):
+        document = json.loads(
+            Path(REPOSITORY_PROMPTS.parent / "config" / "ollama_errors.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        for key in ("detail_line", "detail_max_length", "rules", "operations"):
+            with self.subTest(key=key):
+                broken = {
+                    name: value for name, value in document.items() if name != key
+                }
+                path = Path("ollama_errors.json")
+                path.write_text(json.dumps(broken), encoding="utf-8")
+                with self.assertRaises(OperationalError) as caught:
+                    load_ollama_error_texts(path)
+                self.assertEqual("CONFIG", caught.exception.context.family)
+                self.assertEqual(
+                    key, caught.exception.context.technical_metadata["key"]
+                )
+
+    def test_rule_with_an_undeclared_case_is_a_config_error(self):
+        document = json.loads(
+            Path(REPOSITORY_PROMPTS.parent / "config" / "ollama_errors.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        document["rules"].append({"case": "test_case", "status_codes": [418]})
+        path = Path("ollama_errors.json")
+        path.write_text(json.dumps(document), encoding="utf-8")
+
+        with self.assertRaises(OperationalError) as caught:
+            load_ollama_error_texts(path)
+
+        self.assertEqual("CONFIG", caught.exception.context.family)
 
 
 if __name__ == "__main__":

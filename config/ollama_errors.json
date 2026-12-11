@@ -1,0 +1,53 @@
+{
+    "detail_line": "Detalle de Ollama: {detail}",
+    "detail_max_length": 300,
+    "rules": [
+        {
+            "case": "not_running",
+            "connection_failed": true
+        },
+        {
+            "case": "model_missing",
+            "status_codes": [404]
+        },
+        {
+            "case": "crashed",
+            "status_codes": [500],
+            "markers": ["terminated", "CUDA", "out of memory"]
+        },
+        {
+            "case": "model_missing",
+            "markers": ["not found"]
+        }
+    ],
+    "operations": {
+        "generate": {
+            "not_running": {
+                "message": "Ollama no está en ejecución.",
+                "action": "Abre Ollama (icono junto al reloj de Windows) y vuelve a intentarlo."
+            },
+            "model_missing": {
+                "message": "El modelo {model} no está instalado en Ollama.",
+                "action": "Instálalo con: ollama pull {model}"
+            },
+            "crashed": {
+                "message": "Ollama se cerró al cargar el modelo (fallo o falta de memoria de la tarjeta gráfica).",
+                "action": "Cierra los programas que usen la tarjeta gráfica y vuelve a intentarlo. Si se repite, actualiza Ollama. Detalle en el registro de Ollama: %LOCALAPPDATA%\\Ollama\\server.log"
+            },
+            "generic": {
+                "message": "No se pudo completar la solicitud a Ollama.",
+                "action": "Comprueba que Ollama esté en ejecución y que el modelo solicitado esté disponible."
+            }
+        },
+        "unload": {
+            "not_running": {
+                "message": "Ollama no está en ejecución.",
+                "action": "Abre Ollama (icono junto al reloj de Windows) y vuelve a intentarlo."
+            },
+            "generic": {
+                "message": "No se pudo pedir a Ollama que libere el modelo.",
+                "action": "Comprueba que Ollama esté en ejecución; el modelo se libera solo cuando pase su keep_alive."
+            }
+        }
+    }
+}
