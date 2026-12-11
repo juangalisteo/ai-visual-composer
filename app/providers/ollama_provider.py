@@ -6,14 +6,25 @@ from typing import Mapping
 
 import requests
 
-from app.shared.operational_error import (
-    OperationalError,
-    create_operational_error,
+from app.providers.ollama_errors import (
+    OPERATION_GENERATE,
+    OPERATION_UNLOAD,
+    OllamaFailure,
+    ollama_operational_error,
 )
+from app.shared.operational_error import OperationalError
 
 
 class OllamaRequestError(RuntimeError):
-    """A visible, actionable failure while contacting local Ollama."""
+    """A visible, actionable failure while contacting local Ollama.
+
+    ``failure`` keeps what is known of it (connection, HTTP code and what
+    Ollama said) so that the error shown names the real reason.
+    """
+
+    def __init__(self, message, *, failure=None):
+        super().__init__(message)
+        self.failure = failure or OllamaFailure(detail=message)
 
 
 @dataclass(frozen=True)
@@ -113,21 +124,14 @@ class OllamaProvider:
         except OperationalError:
             raise
         except OllamaRequestError as error:
-            raise create_operational_error(
-                family="EXTERNAL_SERVICE",
-                user_message="No se pudo completar la solicitud a Ollama.",
-                recommended_action=(
-                    "Comprueba que Ollama esté en ejecución y que el modelo "
-                    "solicitado esté disponible."
-                ),
+            raise ollama_operational_error(
+                error.failure,
+                operation_key=OPERATION_GENERATE,
                 operation="Generar respuesta con Ollama",
+                model=str(self.model),
                 resource=self.url,
+                provider_error=type(error).__name__,
                 diagnostic_reference="logs/prompt_debug.txt",
-                technical_metadata={
-                    "service": "ollama",
-                    "model": str(self.model),
-                    "provider_error": type(error).__name__,
-                },
             ) from error
 
     def unload(self):
@@ -143,20 +147,13 @@ class OllamaProvider:
             )
             response.raise_for_status()
         except requests.RequestException as error:
-            raise create_operational_error(
-                family="EXTERNAL_SERVICE",
-                user_message="No se pudo pedir a Ollama que libere el modelo.",
-                recommended_action=(
-                    "Comprueba que Ollama esté en ejecución; el modelo se "
-                    "libera solo cuando pase su keep_alive."
-                ),
+            raise ollama_operational_error(
+                _request_failure(error),
+                operation_key=OPERATION_UNLOAD,
                 operation="Liberar el modelo de Ollama",
+                model=str(self.model),
                 resource=self.url,
-                technical_metadata={
-                    "service": "ollama",
-                    "model": str(self.model),
-                    "provider_error": type(error).__name__,
-                },
+                provider_error=type(error).__name__,
             ) from error
 
     def _generate_result(
@@ -185,24 +182,31 @@ class OllamaProvider:
         except requests.Timeout as error:
             raise OllamaRequestError(
                 "La comunicación con Ollama agotó su espera de red. "
-                "Comprueba que el servicio y el modelo estén disponibles."
+                "Comprueba que el servicio y el modelo estén disponibles.",
+                failure=_request_failure(error),
             ) from error
         except requests.RequestException as error:
             raise OllamaRequestError(
-                f"No se pudo conectar con Ollama: {error}"
+                f"No se pudo conectar con Ollama: {error}",
+                failure=_request_failure(error),
             ) from error
 
+        response_data = None
         try:
             response_data = response.json()
             result = response_data["response"]
         except (ValueError, KeyError, TypeError) as error:
+            message = "Ollama devolvió una respuesta HTTP sin el campo 'response'."
             raise OllamaRequestError(
-                "Ollama devolvió una respuesta HTTP sin el campo 'response'."
+                message,
+                failure=_answer_failure(response, response_data, message),
             ) from error
 
         if not isinstance(result, str):
+            message = "Ollama devolvió un campo 'response' no textual."
             raise OllamaRequestError(
-                "Ollama devolvió un campo 'response' no textual."
+                message,
+                failure=_answer_failure(response, response_data, message),
             )
 
         Path("logs/response_debug.txt").write_text(result, encoding="utf-8")
@@ -324,3 +328,47 @@ class OllamaProvider:
                 for item in value
             ]
         return value
+
+
+def _request_failure(error):
+    """What a failed request says: connection, HTTP code and Ollama's text."""
+    response = getattr(error, "response", None)
+    return OllamaFailure(
+        connection_failed=isinstance(error, requests.ConnectionError),
+        status_code=_status_code(response),
+        detail=_ollama_said(response) or str(error),
+    )
+
+
+def _answer_failure(response, response_data, message):
+    """An HTTP answer without usable text: Ollama's ``error``, or ``message``."""
+    return OllamaFailure(
+        status_code=_status_code(response),
+        detail=_error_field(response_data) or message,
+    )
+
+
+def _status_code(response):
+    status_code = getattr(response, "status_code", None)
+    if isinstance(status_code, bool) or not isinstance(status_code, int):
+        return None
+    return status_code
+
+
+def _ollama_said(response):
+    """The ``error`` field of Ollama's JSON answer, or its plain text."""
+    if response is None:
+        return None
+    try:
+        said = _error_field(response.json())
+    except ValueError:
+        said = None
+    if said is not None:
+        return said
+    text = getattr(response, "text", None)
+    return text if isinstance(text, str) and text.strip() else None
+
+
+def _error_field(data):
+    error = data.get("error") if isinstance(data, Mapping) else None
+    return error if isinstance(error, str) and error.strip() else None

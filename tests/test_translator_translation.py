@@ -408,7 +408,8 @@ def test_an_unload_that_fails_is_an_external_service_error(monkeypatch):
     with pytest.raises(OperationalError) as caught:
         OllamaProvider("test_model").unload()
     assert caught.value.context.family == "EXTERNAL_SERVICE"
-    assert caught.value.context.user_message == "No se pudo pedir a Ollama que libere el modelo."
+    assert caught.value.context.user_message == "Ollama no está en ejecución."
+    assert caught.value.context.recommended_action.endswith("\nDetalle de Ollama: down")
 
 
 # --- coordinator --------------------------------------------------------------------------
