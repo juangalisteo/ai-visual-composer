@@ -36,6 +36,24 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   trozos según sus letras. Las palabras son las de la traducción, con las
   mayúsculas y los signos que quita el estilo, como en GUION.
 
+### Corregido
+
+- **La voz clonada ya no puede saltarse frases.** Chatterbox a veces leía la
+  primera frase de un párrafo y se saltaba las demás, y la comprobación con
+  Whisper no lo veía. Ahora compara las palabras que oye en cada trozo con las
+  del texto (sin mayúsculas, signos ni tildes, con tolerancia a errores pequeños
+  de Whisper): si faltan más de las permitidas, el trozo se vuelve a leer con
+  otra semilla y, si siguen faltando, el programa para con un error que dice el
+  trozo y la frase que falta; nunca sigue con un audio incompleto ni cambia de
+  voz. En GUION, IMAGEN, VIDEO y el TRADUCTOR. El registro cuenta las lecturas
+  de nuevo por palabras que faltan. Valores y textos en
+  `config/cloned_voices.json`.
+- **Aviso de palabras del guion que el audio no dice.** Al hacer los
+  subtítulos con guion, si Whisper no oye palabras del guion en el audio, la
+  terminal y el registro lo avisan («AVISO: el audio no dice N palabras del
+  guion: «…»»). Los subtítulos se hacen como antes. Textos en
+  `config/unheard_script_words.json`.
+
 ---
 
 ## [3.1.0] - 2026-12-09

@@ -56,6 +56,14 @@
     "word_gap_seconds": 0.15,
     "min_noise_seconds": 0.05,
     "max_word_overhang_seconds": 0.5,
-    "word_similarity": 0.6
+    "word_similarity": 0.6,
+    "max_missing_words": 2,
+    "texts": {
+      "missing_words": "falta «{phrase}»; palabras sin oír: {count}",
+      "reread_one": "{count} lectura de nuevo",
+      "rereads": "{count} lecturas de nuevo",
+      "missing_rereads_all": "faltaban palabras",
+      "missing_rereads_some": "{count} porque faltaban palabras"
+    }
   }
 }
