@@ -91,7 +91,7 @@ def test_it_is_the_first_style_of_its_family_with_its_menu_name():
     )
     assert [profile.display_name for profile in profiles] == [
         "Primado Negativo | Con interfaz",
-        "Primado Negativo | Tres palabras",
+        "Primado Negativo | Sin interfaz",
     ]
     assert profiles[0].key == KEY
     assert SubtitleProfileResolver().resolve(KEY) == PROFILE_PATH

@@ -63,9 +63,20 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   mayúsculas). Cada línea del SRT sale entera en una línea, centrada y sin
   animación. La primera línea está siempre a ~71 % de la altura; si una frase
   no cabe en el ancho (996 px), pasa a dos líneas con la misma letra y la
-  segunda va debajo. En SOLO VIDEO cada subtítulo es una frase. Archivo e
-  identidad renombrados a `primado_negativo_con_interfaz`. «Tres palabras» no
-  cambia.
+  segunda va debajo. En SOLO VIDEO cada subtítulo es un grupo de 2–3 palabras
+  según la voz (16 letras como máximo), con sus comas y su punto. Archivo e
+  identidad renombrados a `primado_negativo_con_interfaz`.
+- **PRIMADO NEGATIVO: «Tres palabras» pasa a ser «Primado Negativo | Sin
+  interfaz».** Es el estilo de los vídeos a pantalla completa, sin marco.
+  Gotham Narrow Bold blanca en MAYÚSCULAS, con sus tildes y con ¿? ¡! y …,
+  sin comas ni puntos, sin contorno ni caja y con una sombra negra muy suave
+  para que se lea sobre zonas claras. En SOLO VIDEO, grupos de 1 a 3 palabras
+  según la voz (12 letras como máximo); nada en pantalla en los silencios ni en
+  la música. Sin animación. La primera línea está siempre a ~77,5 % de la
+  altura (mayúscula de 40 px); si un grupo no cabe, pasa a dos líneas con la
+  misma letra y la segunda va debajo. En SRT + VIDEO se pinta el SRT tal cual,
+  en mayúsculas. Archivo e identidad renombrados a
+  `primado_negativo_sin_interfaz`.
 
 ### Corregido
 

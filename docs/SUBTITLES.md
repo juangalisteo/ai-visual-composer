@@ -127,8 +127,8 @@ letras por línea…): manda el JSON de cada uno.
 | ESTILO KARAOKE | Desplazamiento vertical | `roll_up` | — | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
 | ESTILO KARAOKE | Karaoke continuo | `single_line` | `continuous_karaoke` | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
 | ESTILO KARAOKE | Ventana deslizante | `rolling_window` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
-| PRIMADO NEGATIVO | Primado Negativo \| Con interfaz | `single_line` | — | dinámico | STUDIO |
-| PRIMADO NEGATIVO | Primado Negativo \| Tres palabras | `three_two_words` | — | estático | STUDIO |
+| PRIMADO NEGATIVO | Primado Negativo \| Con interfaz | `three_two_words` | — | dinámico | STUDIO |
+| PRIMADO NEGATIVO | Primado Negativo \| Sin interfaz | `three_two_words` | — | dinámico | STUDIO |
 | PREMIUM | Cine documental | `two_lines` | — | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
 | PREMIUM | Negrita con contorno | `three_two_words` | `highlight_in_sentence` | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
 
@@ -168,8 +168,24 @@ no cabe en 996 px (`margin_l` y `margin_r` 15), pasa a dos líneas del mismo
 tamaño y la segunda va debajo (`alignment` 8: el texto cuelga de `margin_v`).
 Va con pintado dinámico porque en el estático `force_style` lee `alignment` con
 la numeración antigua de SSA (el 8 queda a media altura y a la izquierda). En
-SOLO VIDEO cada subtítulo es una frase de hasta 30 letras (`single_line`).
-«Tres palabras» sigue como estaba.
+SOLO VIDEO cada subtítulo es un grupo de 2–3 palabras según la voz
+(`three_two_words`, 16 letras como máximo, con las reglas de SUB-T), con sus
+comas y su punto.
+
+«Sin interfaz» es para los vídeos a pantalla completa (sin marco): Gotham
+Narrow Bold en MAYÚSCULAS (`text_case: uppercase`, con sus tildes y con ¿? ¡!
+y …), sin comas ni puntos (`remove_commas` y `remove_periods`), blanca, sin
+contorno ni caja, con una sombra negra muy suave (`shadow` 1, `back_colour`
+`&HB0000000`, `shadow_blur` 2) para que se lea sobre zonas claras. Grupos de
+1 a 3 palabras según la voz (`three_two_words` con las reglas de SUB-T, 12
+letras como máximo: con 16, como «Con interfaz», un tercio de los grupos de una
+prueba real pasaban de 3 palabras); nada en pantalla en los silencios. Sin animación. La primera línea está siempre a
+~77,5 % de la altura (centro de la mayúscula a 1489 px de 1920; mayúscula de
+40 px: `font_size` 10 con `scale_x` y `scale_y` 105, `margin_v` 218); si un
+grupo no cabe en 996 px, pasa a dos líneas del mismo tamaño y la segunda va
+debajo, como en «Con interfaz». En SRT + VIDEO se pinta el SRT tal cual, solo
+en mayúsculas (con sus comas, si las tiene). La coma corta el grupo antes de
+quitarse; un «...» escrito con tres puntos (no «…») se pierde con los puntos.
 
 **Perfiles iguales a propósito.** En STUDIO vertical, «Línea única» y «Tres
 palabras» (ESTILO ESTÁNDAR) tienen hoy la misma configuración. Es
