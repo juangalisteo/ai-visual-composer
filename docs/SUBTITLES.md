@@ -162,10 +162,10 @@ debajo del clip. Gotham Narrow Bold blanca, sin contorno, caja ni sombra, con
 el texto tal como viene (`bold: false`: la fuente ya es la negrita y con `true`
 libass la engruesa más). Cada línea del SRT sale entera en una línea, centrada
 y sin efectos: aparece y desaparece con ella. La primera línea está siempre en
-el mismo sitio, a ~71 % de la altura (centro de la mayúscula a 1369 px de 1920;
-mayúscula de 40 px, como «Sin interfaz»: `font_size` 10 con `scale_x` y
-`scale_y` 105, `margin_v` 200). Si la frase
-no cabe en 996 px (`margin_l` y `margin_r` 15), pasa a dos líneas del mismo
+el mismo sitio, a ~71 % de la altura (centro de la mayúscula a ~1366 px de
+1920; mayúscula de ~45 px: `font_size` 11 con `scale_x` y `scale_y` 105,
+`margin_v` 199, que es entero: cada punto mueve ~6,7 px). Si la frase no cabe
+en 996 px (`margin_l` y `margin_r` 15), pasa a dos líneas del mismo
 tamaño y la segunda va debajo (`alignment` 8: el texto cuelga de `margin_v`).
 Va con pintado dinámico porque en el estático `force_style` lee `alignment` con
 la numeración antigua de SSA (el 8 queda a media altura y a la izquierda). En

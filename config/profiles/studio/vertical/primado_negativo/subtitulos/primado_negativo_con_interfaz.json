@@ -28,7 +28,7 @@
   },
   "render_style": {
     "font": "gotham narrow bold",
-    "font_size": 10,
+    "font_size": 11,
     "scale_x": 105.0,
     "scale_y": 105.0,
     "bold": false,
@@ -39,7 +39,7 @@
     "outline": 0,
     "shadow": 0,
     "alignment": 8,
-    "margin_v": 200,
+    "margin_v": 199,
     "margin_l": 15,
     "margin_r": 15,
     "offset": 0.0,
