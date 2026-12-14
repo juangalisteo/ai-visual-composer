@@ -69,12 +69,13 @@ def test_three_two_words_reduces_groups_to_honor_max_chars():
         "uno dos tres cuatro cinco",
     ])
 
+    # SUB-T: the last word, alone, joins the group before when both fit in
+    # the limit plus extra_chars of config/three_two_words.json (6).
     assert [_text(block) for block in blocks] == [
         "uno dos",
-        "tres cuatro",
-        "cinco",
+        "tres cuatro cinco",
     ]
-    assert all(len(_text(block)) <= 11 for block in blocks)
+    assert all(len(_text(block)) <= 11 + 6 for block in blocks)
 
 
 def test_three_two_words_redistributes_final_orphan_when_possible():

@@ -6,6 +6,7 @@ markers = [
     "real_run_log: el test usa el registro real de la ejecución (output/<proyecto>/registro.txt)",
     "real_whisper_cuda_cache: el test usa la carpeta de la caché de CUDA de Whisper que declara config/whisper.json",
     "real_cloned_voices: el test ve las grabaciones de la carpeta de voces clonadas que declara config/cloned_voices.json",
+    "real_voice_detection: el test usa el corrector de voz real de SubtitleBuilder (Silero VAD, config/voice_detection.json)",
 ]
 
 [tool.ruff]
