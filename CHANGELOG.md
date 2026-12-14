@@ -54,6 +54,19 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   trozos según sus letras. Las palabras son las de la traducción, con las
   mayúsculas y los signos que quita el estilo, como en GUION.
 
+### Cambiado
+
+- **PRIMADO NEGATIVO: «Marco» pasa a ser «Primado Negativo | Con interfaz».**
+  Es el estilo de los vídeos con el marco de tira de película: el subtítulo va
+  en la franja negra de debajo del clip. Gotham Narrow Bold blanca, sin
+  contorno, caja ni sombra, con el texto tal como viene (sin pasar a
+  mayúsculas). Cada línea del SRT sale entera en una línea, centrada y sin
+  animación. La primera línea está siempre a ~71 % de la altura; si una frase
+  no cabe en el ancho (996 px), pasa a dos líneas con la misma letra y la
+  segunda va debajo. En SOLO VIDEO cada subtítulo es una frase. Archivo e
+  identidad renombrados a `primado_negativo_con_interfaz`. «Tres palabras» no
+  cambia.
+
 ### Corregido
 
 - **La voz clonada ya no puede saltarse frases.** Chatterbox a veces leía la

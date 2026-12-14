@@ -651,7 +651,7 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
             for item in SubtitleProfileResolver().discover_profiles_for_family(
                 "studio", "vertical", "primado_negativo",
             )
-            if item.display_name == "Primado Negativo | Marco"
+            if item.display_name == "Primado Negativo | Con interfaz"
         )
         controller._select_from_list = Mock(
             side_effect=("primado_negativo", descriptor),

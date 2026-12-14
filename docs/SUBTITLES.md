@@ -127,7 +127,7 @@ letras por línea…): manda el JSON de cada uno.
 | ESTILO KARAOKE | Desplazamiento vertical | `roll_up` | — | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
 | ESTILO KARAOKE | Karaoke continuo | `single_line` | `continuous_karaoke` | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
 | ESTILO KARAOKE | Ventana deslizante | `rolling_window` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
-| PRIMADO NEGATIVO | Primado Negativo \| Marco | `three_two_words` | — | estático | STUDIO |
+| PRIMADO NEGATIVO | Primado Negativo \| Con interfaz | `single_line` | — | dinámico | STUDIO |
 | PRIMADO NEGATIVO | Primado Negativo \| Tres palabras | `three_two_words` | — | estático | STUDIO |
 | PREMIUM | Cine documental | `two_lines` | — | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
 | PREMIUM | Negrita con contorno | `three_two_words` | `highlight_in_sentence` | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
@@ -156,9 +156,23 @@ tal cual: para la Negrita conviene un SRT de 2–3 palabras por línea (como el
 que saca SOLO VIDEO), y la palabra amarilla se reparte por letras dentro de
 cada línea (no hay tiempos por palabra).
 
+**PRIMADO NEGATIVO** (vertical, solo STUDIO): «Con interfaz» es para los
+vídeos con el marco de tira de película; el subtítulo va en la franja negra de
+debajo del clip. Gotham Narrow Bold blanca, sin contorno, caja ni sombra, con
+el texto tal como viene (`bold: false`: la fuente ya es la negrita y con `true`
+libass la engruesa más). Cada línea del SRT sale entera en una línea, centrada
+y sin efectos: aparece y desaparece con ella. La primera línea está siempre en
+el mismo sitio, a ~71 % de la altura (centro de la mayúscula a 1369 px de 1920;
+mayúscula de 49 px: `font_size` 12 con `scale_x` y `scale_y` 105). Si la frase
+no cabe en 996 px (`margin_l` y `margin_r` 15), pasa a dos líneas del mismo
+tamaño y la segunda va debajo (`alignment` 8: el texto cuelga de `margin_v`).
+Va con pintado dinámico porque en el estático `force_style` lee `alignment` con
+la numeración antigua de SSA (el 8 queda a media altura y a la izquierda). En
+SOLO VIDEO cada subtítulo es una frase de hasta 30 letras (`single_line`).
+«Tres palabras» sigue como estaba.
+
 **Perfiles iguales a propósito.** En STUDIO vertical, «Línea única» y «Tres
-palabras» (ESTILO ESTÁNDAR) tienen hoy la misma configuración, y también
-«Primado Negativo | Marco» y «Primado Negativo | Tres palabras». Es
+palabras» (ESTILO ESTÁNDAR) tienen hoy la misma configuración. Es
 intencionado: son estilos distintos que se ajustarán por separado; no son
 duplicados.
 
