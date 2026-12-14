@@ -53,6 +53,14 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   palabras; con los demás estilos, el tiempo de la frase se reparte entre sus
   trozos según sus letras. Las palabras son las de la traducción, con las
   mayúsculas y los signos que quita el estilo, como en GUION.
+- **PRIMADO NEGATIVO: la segunda voz, en amarillo.** En «Con interfaz» y «Sin
+  interfaz», un subtítulo de SRT + VIDEO que empieza por `*` (con o sin espacio
+  detrás) se pinta en amarillo #F0C50F y sin el `*`; los demás, en blanco. El
+  SRT se sigue pintando tal cual (mismas palabras, tiempos y cortes). Color y
+  marca en el perfil (`render_style.second_voice`; si falta uno de los dos,
+  error en español). Al terminar SOLO VIDEO, la línea `SRT agrupado` del
+  resumen dice dónde queda el SRT agrupado que se pintó, para corregirlo,
+  marcarlo y usarlo en SRT + VIDEO.
 
 ### Cambiado
 
@@ -80,6 +88,14 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Corregido
 
+- **Ningún grupo de subtítulos parpadea por debajo de 0,2 s.** Con palabras de
+  0 s de Whisper, «Y TÚ NO» salía 0,03 s en «Sin interfaz»: no cabía junto al
+  grupo siguiente. Ahora un grupo de `three_two_words` más corto que
+  `min_group_seconds` (también de 0 s) se junta con el de al lado como antes y,
+  si no puede, dura ese mínimo tomando el silencio o el tiempo que le sobra al
+  grupo vecino, sin solaparse.
+- **«...» escrito con tres puntos ya no se pierde.** Cuenta como «…» en todos los
+  estilos: los que quitan los puntos pero dejan «…» lo dejan tal cual.
 - **La voz clonada ya no puede saltarse frases.** Chatterbox a veces leía la
   primera frase de un párrafo y se saltaba las demás, y la comprobación con
   Whisper no lo veía. Ahora compara las palabras que oye en cada trozo con las

@@ -705,5 +705,38 @@ class ScriptAlignedTimingTest(unittest.TestCase):
         self.assertEqual(script, SubtitlePunctuationTest._cue_text(rendered))
 
 
+
+def _policy(**removed):
+    return PunctuationPolicy(
+        {
+            "punctuation": {
+                key: removed.get(key, False)
+                for key in SubtitlePunctuationTest.PUNCTUATION
+            }
+        }
+    )
+
+
+def test_three_periods_are_an_ellipsis_kept_as_they_are():
+    # PN3, fix B: the styles that remove full stops but keep «…» keep «...».
+    policy = _policy(remove_periods=True)
+
+    assert policy.apply("Era... algo. Fin.") == "Era... algo Fin"
+    assert policy.apply("Era\u2026 algo.") == "Era\u2026 algo"
+
+
+def test_three_periods_go_with_the_ellipsis_when_it_is_removed():
+    assert _policy(remove_ellipsis=True).apply("Era... algo.") == "Era algo."
+    assert _policy(remove_ellipsis=True).apply("Era\u2026 algo.") == "Era algo."
+    assert (
+        _policy(remove_ellipsis=True, remove_periods=True).apply("Era... algo.")
+        == "Era algo"
+    )
+
+
+def test_without_removals_three_periods_do_not_change():
+    assert _policy().apply("Era... algo.") == "Era... algo."
+
+
 if __name__ == "__main__":
     unittest.main()

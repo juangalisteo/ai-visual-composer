@@ -168,10 +168,11 @@ class AssSubtitleBuilder:
             "[Events]",
             "Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text",
         ]
+        cues, second_voice_cues = self._without_second_voice_marker(cues, style)
         dialogues = self._roll_up_dialogues(cues, style, width, height, cue_policy)
         if dialogues is None:
             dialogues = []
-            for start, end, text in cues:
+            for position, (start, end, text) in enumerate(cues):
                 cue_dialogues = self._cue_dialogues(
                     start,
                     end,
@@ -186,6 +187,11 @@ class AssSubtitleBuilder:
                 if size is not None:
                     cue_dialogues = tuple(
                         self._with_font_size(dialogue, size, style)
+                        for dialogue in cue_dialogues
+                    )
+                if position in second_voice_cues:
+                    cue_dialogues = tuple(
+                        self._with_second_voice_colour(dialogue, style)
                         for dialogue in cue_dialogues
                     )
                 dialogues.extend(cue_dialogues)
@@ -240,6 +246,39 @@ class AssSubtitleBuilder:
         if style.shadow_blur is None:
             return dialogues
         return self._with_soft_shadow(dialogues, style)
+
+    @staticmethod
+    def _without_second_voice_marker(cues, style):
+        """The cues without the second voice marker, and which had it.
+
+        With render_style.second_voice, a cue whose text starts with its
+        marker (with or without spaces after it) belongs to the second voice:
+        the marker and those spaces are not painted (PN3). Without it, the
+        cues come back as they are.
+        """
+        second_voice = style.second_voice
+        if second_voice is None:
+            return cues, frozenset()
+        marker = second_voice.marker
+        kept = []
+        marked = set()
+        for position, (start, end, text) in enumerate(cues):
+            if text.startswith(marker):
+                text = text[len(marker) :].lstrip(" \t")
+                marked.add(position)
+            kept.append((start, end, text))
+        return tuple(kept), frozenset(marked)
+
+    def _with_second_voice_colour(self, dialogue, style):
+        """The dialogue with its text in the colour of the second voice."""
+        match = self._DIALOGUE.match(dialogue)
+        if match is None:
+            raise ValueError("Diálogo ASS inesperado al pintar la segunda voz.")
+        colour, alpha = self._colour_and_alpha(style.second_voice.primary_colour)
+        return (
+            f"Dialogue: {match['layer']},{match['fields']}"
+            f"{{\\1c{colour}\\1a{alpha}}}{match['text']}"
+        )
 
     def _with_font_size(self, dialogue, size, style):
         """The dialogue drawn at ``size`` (shrink_to_fit), with its outline,

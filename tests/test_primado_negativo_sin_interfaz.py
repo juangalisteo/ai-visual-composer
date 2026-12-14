@@ -351,3 +351,153 @@ class TestRealPainting:
         shaded = light[light < 224]
         assert shaded.size > 0
         assert shaded.min() >= 160
+
+
+# PN3: the second voice, marked by hand in the SRT that SRT + VIDEO paints.
+
+CON_INTERFAZ_KEY = SubtitleProfileKey(
+    component="studio",
+    format="vertical",
+    family="primado_negativo",
+    profile_id="primado_negativo_con_interfaz",
+)
+SECOND_VOICE_SRT = (
+    "1\n00:00:00,000 --> 00:00:01,000\nJohn Wick.\n\n"
+    "2\n00:00:01,000 --> 00:00:02,000\n*¿El hombre del saco?\n\n"
+    "3\n00:00:02,000 --> 00:00:03,000\n* Era... quien enviabas.\n"
+)
+
+
+def _painted_dialogues(tmp_path, key, srt=SECOND_VOICE_SRT, render_style=None):
+    """The text dialogues of the ASS that SRT + VIDEO paints with ``key``."""
+    profile = SubtitleProfileResolver().load(key)
+    base = tmp_path / "subtitles" / "base.srt"
+    base.parent.mkdir(exist_ok=True)
+    base.write_text(srt, encoding="utf-8")
+    painted = StudioExecutionCoordinator.persist_render_subtitle(
+        base_subtitle_path=base,
+        output_path=tmp_path / "video" / "base.mp4",
+        subtitle_profile=profile,
+        render_fps=30,
+        original=True,
+    )
+    render_style = render_style or profile.render_style
+    prepared = SubtitleRenderPreparation().prepare(
+        subtitle_path=painted,
+        render_style=SubtitleConfigLoader().load_render_style(render_style),
+        width=WIDTH,
+        height=HEIGHT,
+        style_source=render_style,
+        cue_policy=profile.cue_policy,
+    )
+    try:
+        document = prepared.path.read_text(encoding="utf-8")
+    finally:
+        prepared.cleanup()
+    dialogues = [
+        line for line in document.splitlines() if line.startswith("Dialogue: ")
+    ]
+    if "shadow_blur" in render_style:
+        # The blurred shadow copies come first; the texts, after them.
+        dialogues = dialogues[len(dialogues) // 2 :]
+    return dialogues
+
+
+@pytest.mark.parametrize("key", (KEY, CON_INTERFAZ_KEY))
+def test_both_styles_declare_the_second_voice_in_their_config(key):
+    profile = SubtitleProfileResolver().load(key)
+    second_voice = (
+        SubtitleConfigLoader().load_render_style(profile.render_style).second_voice
+    )
+    # #F0C50F in ASS (&HAABBGGRR).
+    assert second_voice.primary_colour == "&H000FC5F0"
+    assert second_voice.marker == "*"
+
+
+@pytest.mark.parametrize(
+    ("key", "texts"),
+    (
+        (KEY, ("JOHN WICK.", "¿EL HOMBRE DEL SACO?", "ERA... QUIEN ENVIABAS.")),
+        (
+            CON_INTERFAZ_KEY,
+            ("John Wick.", "¿El hombre del saco?", "Era... quien enviabas."),
+        ),
+    ),
+)
+def test_a_marked_line_is_yellow_without_the_marker(tmp_path, key, texts):
+    first, second, third = _painted_dialogues(tmp_path, key)
+
+    # Without the marker: white, as the style; with it (with or without a
+    # space after it): yellow and without the marker, in capitals in «Sin
+    # interfaz». The words and times do not change.
+    assert first.endswith(",," + texts[0])
+    assert "\\1c" not in first
+    assert second.endswith(",,{\\1c&H0FC5F0&\\1a&H00&}" + texts[1])
+    assert third.endswith(",,{\\1c&H0FC5F0&\\1a&H00&}" + texts[2])
+    assert "*" not in second + third
+    assert ",0:00:01.00,0:00:02.00," in second
+
+
+def test_the_shadow_of_a_marked_line_stays_black_and_hidden(tmp_path):
+    profile = _profile()
+    base = tmp_path / "captions.srt"
+    base.write_text("1\n00:00:00,000 --> 00:00:01,000\n*HOLA\n", encoding="utf-8")
+    prepared = SubtitleRenderPreparation().prepare(
+        subtitle_path=base,
+        render_style=_style(),
+        width=WIDTH,
+        height=HEIGHT,
+        style_source=profile.render_style,
+        cue_policy=profile.cue_policy,
+    )
+    try:
+        document = prepared.path.read_text(encoding="utf-8")
+    finally:
+        prepared.cleanup()
+    shadow, text = [
+        line for line in document.splitlines() if line.startswith("Dialogue: ")
+    ]
+    # The copy keeps its fill hidden: only the black shadow (BackColour).
+    assert shadow.endswith("{\\1c&H0FC5F0&\\1a&HFE&}HOLA")
+    assert text.endswith("{\\1c&H0FC5F0&\\1a&H00&}HOLA")
+
+
+def test_a_style_without_second_voice_paints_the_marker_as_it_is(tmp_path):
+    render_style = dict(_profile().render_style)
+    del render_style["second_voice"]
+
+    dialogues = _painted_dialogues(tmp_path, KEY, render_style=render_style)
+
+    # The SRT as it is (AGENTS.md §8): the marker is one more character.
+    assert dialogues[1].endswith(",,*¿EL HOMBRE DEL SACO?")
+    assert dialogues[2].endswith(",,* ERA... QUIEN ENVIABAS.")
+    assert all("\\1c" not in dialogue for dialogue in dialogues)
+
+
+@pytest.mark.parametrize("field", ("marker", "primary_colour"))
+def test_a_second_voice_without_marker_or_colour_stops_in_spanish(tmp_path, field):
+    data = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
+    del data["render_style"]["second_voice"][field]
+    root = tmp_path / "profiles"
+    path = root / KEY.relative_path
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    with pytest.raises(OperationalError) as caught:
+        SubtitleProfileResolver(profiles_root=root).load(KEY)
+
+    message = str(caught.value.__cause__) + caught.value.context.user_message
+    assert "render_style.second_voice debe declarar exactamente" in message
+    assert f"faltan {field}" in message
+
+
+def test_solo_video_has_no_marker_and_paints_all_white():
+    cues = _cue_texts(
+        SubtitleCueTransformer(_profile(), 30).transform(
+            "1\n00:00:00,000 --> 00:00:03,000\nEra... algo.\n",
+            timing=_timing("Era... algo."),
+        )
+    )
+
+    # B: «...» is kept as «…» is (here as it is), not taken as full stops.
+    assert cues == ["ERA...", "ALGO"]

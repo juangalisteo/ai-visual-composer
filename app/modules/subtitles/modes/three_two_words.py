@@ -114,14 +114,10 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
             for word_group in self._split_words_by_gap(segment_words)
             for cue_words in self._partition_words(word_group)
         ]
+        groups = self._join_unreadable_groups(groups)
         timed_cues = [
-            (
-                cue_words[0].start,
-                cue_words[-1].end,
-                cue_words,
-                self._format_words(cue_words),
-            )
-            for cue_words in self._join_unreadable_groups(groups)
+            (start, end, cue_words, self._format_words(cue_words))
+            for cue_words, (start, end) in zip(groups, self._readable_times(groups))
         ]
 
         return [
@@ -344,8 +340,9 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         before when it closes a sentence, if they follow each other (a gap
         under ``significant_gap_threshold``), no sentence ends between them,
         neither holds a word in -mente and together they fit in
-        ``max_chars_per_line`` plus ``extra_chars``. Groups of no length are
-        left to ``stretch_zero_duration_cues``.
+        ``max_chars_per_line`` plus ``extra_chars``. Groups of no length (words
+        of 0 s) join the same way (PN3); the ones that cannot join get their
+        time in ``_readable_times``.
         """
         groups = list(groups)
         if self.fixed_chunk_size is not None:
@@ -356,7 +353,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         index = 0
         while index < len(groups):
             group = groups[index]
-            if not 0 < group[-1].end - group[0].start < minimum:
+            if not group[-1].end - group[0].start < minimum:
                 index += 1
                 continue
             following = groups[index + 1] if index + 1 < len(groups) else None
@@ -369,6 +366,57 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
             else:
                 index += 1
         return groups
+
+    def _readable_times(self, groups):
+        """``(start, end)`` of each group, none shorter than ``min_group_seconds``.
+
+        A group still shorter after ``_join_unreadable_groups`` (it could not
+        join: together they do not fit, or a sentence ends) lasts the minimum
+        (PN3): it first takes the silence after it, then the time the next
+        group has over the minimum, then the silence before it and then the
+        time the group before has over the minimum. Groups never overlap.
+        A group of no length is left to ``stretch_zero_duration_cues`` when
+        that already shows it long enough (silence after it of at least the
+        minimum) or joins it to the next group (no silence after it).
+        Fixed chunks keep the times of their words.
+        """
+        times = [[group[0].start, group[-1].end] for group in groups]
+        if self.fixed_chunk_size is not None:
+            return [tuple(item) for item in times]
+        minimum = self.short_words.min_group_seconds
+        stretched_enough = self.significant_gap_threshold >= minimum
+        for index, current in enumerate(times):
+            missing = minimum - (current[1] - current[0])
+            if missing <= 0:
+                continue
+            following = times[index + 1] if index + 1 < len(times) else None
+            previous = times[index - 1] if index > 0 else None
+            if current[1] <= current[0]:
+                silence = following[0] - current[1] if following is not None else None
+                if (silence is not None and silence <= 0) or (
+                    stretched_enough and (silence is None or silence >= minimum)
+                ):
+                    continue
+            if following is None:
+                # The last group: nothing after it to overlap.
+                current[1] += missing
+                continue
+            taken = min(missing, max(0.0, following[0] - current[1]))
+            current[1] += taken
+            missing -= taken
+            taken = min(missing, max(0.0, following[1] - following[0] - minimum))
+            current[1] += taken
+            following[0] += taken
+            missing -= taken
+            earliest = previous[1] if previous is not None else 0.0
+            taken = min(missing, max(0.0, current[0] - earliest))
+            current[0] -= taken
+            missing -= taken
+            if previous is not None:
+                taken = min(missing, max(0.0, previous[1] - previous[0] - minimum))
+                current[0] -= taken
+                previous[1] -= taken
+        return [(round(start, 6), round(end, 6)) for start, end in times]
 
     def _joinable(self, first, second, limit):
         return (

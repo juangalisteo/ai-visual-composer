@@ -173,6 +173,7 @@ def _print_render_summary(request, result, elapsed_seconds):
         result,
         base_subtitle_path=getattr(result, "base_subtitle_path", None),
     )
+    _add_grouped_srt_line(summary, route, result)
     _add_final_lines(
         summary,
         request,
@@ -183,6 +184,26 @@ def _print_render_summary(request, result, elapsed_seconds):
             ("Render STUDIO", result, "render_duration"),
             ("Intro / Outro", result, "intro_outro_duration"),
         ),
+    )
+
+
+def _add_grouped_srt_line(summary, route, result):
+    """SOLO VIDEO: where the grouped SRT that was painted is (PN3).
+
+    It is the SRT to copy, correct (and mark the second voice) and use in
+    SRT + VIDEO, which paints it as it is.
+    """
+    if route.input_mode is not StudioInputMode.VIDEO:
+        return
+    grouped = getattr(result, "generated_subtitle_path", None)
+    base = getattr(result, "base_subtitle_path", None)
+    if not isinstance(grouped, (str, Path)) or (
+        isinstance(base, (str, Path)) and Path(base) == Path(grouped)
+    ):
+        return
+    summary.add_detail(
+        "SRT agrupado",
+        f"{grouped} (el que se pintó: cópialo, corrígelo y úsalo en SRT + VIDEO)",
     )
 
 

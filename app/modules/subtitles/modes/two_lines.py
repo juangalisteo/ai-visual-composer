@@ -48,6 +48,10 @@ class TwoLineModel(ThreeTwoWordsModel):
         # So is the joining of groups too short to be read (SUB-T).
         return groups
 
+    def _readable_times(self, groups):
+        # And their minimum time (PN3): groups keep the times of their words.
+        return [(group[0].start, group[-1].end) for group in groups]
+
     def _partition_words(self, words):
         words = tuple(words)
         if not words:

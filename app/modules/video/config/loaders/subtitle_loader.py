@@ -6,6 +6,7 @@ from app.modules.video.config.subtitle_config import (
     SubtitleConfig,
     SubtitleKeepOutArea,
     SubtitleRuleConfig,
+    SubtitleSecondVoiceConfig,
     SubtitleShrinkToFitConfig,
     WordEffectConfig,
 )
@@ -36,6 +37,7 @@ class SubtitleConfigLoader:
     )
     SUPPORTED_BORDER_STYLES = (1, 3)
     RULE_FIELDS = ("width", "thickness", "gap", "colour")
+    SECOND_VOICE_FIELDS = ("marker", "primary_colour")
     # The rule sits above the text: only top-anchored lines (ASS 7, 8, 9)
     # keep it at a fixed place however many lines the text takes.
     RULE_ALIGNMENTS = (7, 8, 9)
@@ -259,6 +261,11 @@ class SubtitleConfigLoader:
                 render_style,
                 profile_path=profile_path,
             ),
+
+            second_voice=self._optional_second_voice(
+                render_style,
+                profile_path=profile_path,
+            ),
         )
         self._validate_render_style(
             subtitle_config,
@@ -347,6 +354,50 @@ class SubtitleConfigLoader:
                 action,
             )
         return SubtitleRuleConfig(colour=colour, **numbers)
+
+    def _optional_second_voice(self, render_style, *, profile_path):
+        if "second_voice" not in render_style:
+            return None
+        value = render_style["second_voice"]
+        action = (
+            "Escriba «second_voice» como un objeto con «marker» (el texto con "
+            "el que empiezan las líneas de la segunda voz, por ejemplo «*») y "
+            "«primary_colour» (color ASS &HAABBGGRR), o quite la clave."
+        )
+        if not isinstance(value, dict):
+            raise SubtitleStyleConfigError(
+                f"{self._context(profile_path)}render_style.second_voice debe "
+                f"ser un objeto. Valor recibido: {value!r}.",
+                action,
+            )
+        self._require_exact_fields(
+            value,
+            self.SECOND_VOICE_FIELDS,
+            "render_style.second_voice",
+            action,
+            profile_path,
+        )
+        marker = value["marker"]
+        if (
+            not isinstance(marker, str)
+            or not marker.strip()
+            or marker != marker.strip()
+        ):
+            raise SubtitleStyleConfigError(
+                f"{self._context(profile_path)}render_style.second_voice.marker "
+                "debe ser un texto sin espacios al principio ni al final. "
+                f"Valor recibido: {marker!r}.",
+                action,
+            )
+        colour = value["primary_colour"]
+        if not isinstance(colour, str) or not self.ASS_COLOUR_PATTERN.fullmatch(colour):
+            raise SubtitleStyleConfigError(
+                f"{self._context(profile_path)}render_style.second_voice."
+                "primary_colour debe usar el formato ASS &HAABBGGRR. "
+                f"Valor recibido: {colour!r}.",
+                action,
+            )
+        return SubtitleSecondVoiceConfig(marker=marker, primary_colour=colour)
 
     def _optional_shrink_to_fit(self, render_style, *, profile_path):
         if "shrink_to_fit" not in render_style:
@@ -498,6 +549,13 @@ class SubtitleConfigLoader:
                     f"Valor recibido: {subtitle_config.shadow!r}.",
                     "Ponga «shadow» a 1 o más, o quite «shadow_blur».",
                 )
+        if subtitle_config.second_voice is not None and not subtitle_config.dynamic:
+            # Only the dynamic renderer (ASS) takes the marker out.
+            raise SubtitleStyleConfigError(
+                f"{context}render_style.second_voice requiere "
+                "render_style.dynamic=true.",
+                "Añada «dynamic»: true al perfil o quite «second_voice».",
+            )
         rule = subtitle_config.rule
         if rule is None:
             return

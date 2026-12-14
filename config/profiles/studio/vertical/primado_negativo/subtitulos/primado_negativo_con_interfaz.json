@@ -45,6 +45,10 @@
     "offset": 0.0,
     "dynamic": true,
     "cue_effect": "none",
-    "word_effect": "none"
+    "word_effect": "none",
+    "second_voice": {
+      "marker": "*",
+      "primary_colour": "&H000FC5F0"
+    }
   }
 }
