@@ -5,7 +5,7 @@ Gotham Narrow Bold, white, no border, box or shadow, the text as it comes,
 centred, without effects. SOLO VIDEO groups the words in cues of 2-3 words
 with the grouping of «Modo Conciencia | Podcast»; SRT + VIDEO paints each SRT
 line whole. The first line always has
-its centre at ~1368 px of 1920 (~71 %) and its capital letters ~49 px high;
+its centre at ~1368 px of 1920 (~71 %) and its capital letters ~45 px high;
 a phrase wider than the profile's margins wraps to two lines of the same
 size, the second one below. Every value comes from the profile's config.
 """
@@ -131,8 +131,8 @@ def test_it_groups_the_words_as_the_podcast_style():
 
 def test_in_1080x1920_the_first_line_hangs_at_its_place_within_996_px():
     style = _style_in_pixels()
-    # em 70 px: the ASS size (usWinAscent + usWinDescent) is 80 px at 105 %.
-    assert style.font_size == 80
+    # em 64 px: the ASS size (usWinAscent + usWinDescent) is 73 px at 105 %.
+    assert style.font_size == 73
     assert (style.scale_x, style.scale_y) == (105.0, 105.0)
     assert style.margin_v == 1327
     assert WIDTH - style.margin_l - style.margin_r == 996
@@ -304,7 +304,7 @@ def test_each_srt_line_is_one_plain_dialogue_with_the_profile_size(tmp_path):
     style = next(line for line in document.splitlines() if line.startswith("Style: "))
     fields = style[len("Style: ") :].split(",")
     # Without its file (as in GitHub) the catalog's fallback is written.
-    assert fields[1:3] == [FontManager().resolve_name("gotham narrow bold"), "80"]
+    assert fields[1:3] == [FontManager().resolve_name("gotham narrow bold"), "73"]
     assert fields[11:13] == ["105.0", "105.0"]
     assert fields[18:22] == ["8", "42", "42", "1327"]
     dialogues = [
@@ -381,11 +381,11 @@ class TestRealPainting:
             )
         return result
 
-    def test_the_first_line_is_centred_at_1368_with_capitals_of_49_px(self, tmp_path):
+    def test_the_first_line_is_centred_at_1368_with_capitals_of_45_px(self, tmp_path):
         # Capitals only: from their top to the baseline.
         [(top, bottom, left, right)] = self._painted_lines(tmp_path, "HHHH")
         assert abs((top + bottom) / 2 - 1368) <= 4
-        assert abs((bottom - top + 1) - 49) <= 2
+        assert abs((bottom - top + 1) - 44) <= 2
         assert abs((left + right) / 2 - WIDTH / 2) <= 2
 
     def test_a_long_phrase_wraps_to_two_lines_of_the_same_size(self, tmp_path):
@@ -396,6 +396,9 @@ class TestRealPainting:
         (top, bottom, _, _), (second_top, second_bottom, left, right) = wrapped
         # The first line stays where a short one is; the second goes below.
         assert (top, bottom) == first[:2]
-        assert second_bottom - second_top == bottom - top
+        # The same size (libass may round one row differently).
+        assert abs((second_bottom - second_top) - (bottom - top)) <= 1
         assert second_top > bottom
+        # The line spacing follows the size: 76 px from line to line.
+        assert abs((second_top - top) - 76) <= 2
         assert left >= 42 and right <= WIDTH - 42

@@ -28,7 +28,7 @@
   },
   "render_style": {
     "font": "gotham narrow bold",
-    "font_size": 12,
+    "font_size": 11,
     "scale_x": 105.0,
     "scale_y": 105.0,
     "bold": false,

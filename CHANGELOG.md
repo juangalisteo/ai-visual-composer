@@ -85,6 +85,10 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   misma letra y la segunda va debajo. En SRT + VIDEO se pinta el SRT tal cual,
   en mayúsculas. Archivo e identidad renombrados a
   `primado_negativo_sin_interfaz`.
+- **PRIMADO NEGATIVO: «Con interfaz», con la letra más pequeña.** La
+  mayúscula mide ~45 px en 1080×1920 (antes, 49 px); la primera línea sigue
+  centrada a ~71 % de la altura y, si la frase no cabe, la segunda línea va
+  debajo con el interlineado de la letra nueva.
 
 ### Corregido
 
