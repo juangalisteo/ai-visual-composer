@@ -2,6 +2,7 @@ import re
 
 from app.modules.subtitles.modes.base import BaseSubtitleModel
 from app.modules.subtitles.policies.punctuation import PunctuationPolicy
+from app.modules.subtitles.policies.short_words import short_word_settings
 from app.modules.subtitles.policies.timing import (
     stretch_zero_duration_cues,
     text_joiner,
@@ -10,7 +11,18 @@ from app.shared.config_contract import require_float, require_int
 
 
 class ThreeTwoWordsModel(BaseSubtitleModel):
-    """Build one-line cues with a 3/2 rhythm or fixed word chunks."""
+    """Build one-line cues with a 3/2 rhythm or fixed word chunks.
+
+    SUB-T: a short word (``config/three_two_words.json``, such as «y»
+    or «de») never goes alone nor closes a group: it goes with the word
+    after it, even if the group passes ``max_chars_per_line`` by up to
+    ``extra_chars``. When not even that fits, the short word moves to the
+    next group; a group of short words only takes the next word anyway, and
+    the group is noted in ``short_word_overflows``. A last group of one word
+    joins the one before when both fit in the limit plus ``extra_chars``.
+    With word times, ``min_duration`` never moves a group: groups keep the
+    times of their words.
+    """
 
     _PATTERN = (3, 2)
 
@@ -24,8 +36,11 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
     # This does not modify the rendered subtitle text.
     _ADVERB_SUFFIX_TRAILING_CHARS = ".,;:!?…¿¡-—\"'“”‘’«»()[]{}"
 
-    def __init__(self, config):
+    def __init__(self, config, short_words=None):
         self.punctuation = PunctuationPolicy(config)
+        self._short_words = short_words
+        # Groups that had to pass the limit plus extra_chars (SUB-T).
+        self.short_word_overflows = []
 
         self.max_chars_per_line = require_int(
             config,
@@ -79,26 +94,35 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
                 "cue_policy.fixed_chunk_size debe ser superior a cero."
             )
 
+    @property
+    def short_words(self):
+        if self._short_words is None:
+            self._short_words = short_word_settings()
+        return self._short_words
+
     def optimize(self, blocks, timing=None):
+        self.short_word_overflows = []
         if timing is not None and timing.is_usable():
             return self._optimize_with_timing(timing)
 
         return self._optimize_without_timing(blocks)
 
     def _optimize_with_timing(self, timing):
-        timed_cues = []
-
-        for segment in timing.segments:
-            for word_group in self._split_words_by_gap(segment.words):
-                for cue_words in self._partition_words(word_group):
-                    timed_cues.append(
-                        (
-                            cue_words[0].start,
-                            cue_words[-1].end,
-                            cue_words,
-                            self._format_words(cue_words),
-                        )
-                    )
+        groups = [
+            cue_words
+            for segment_words in self._segments_without_short_ends(timing.segments)
+            for word_group in self._split_words_by_gap(segment_words)
+            for cue_words in self._partition_words(word_group)
+        ]
+        timed_cues = [
+            (
+                cue_words[0].start,
+                cue_words[-1].end,
+                cue_words,
+                self._format_words(cue_words),
+            )
+            for cue_words in self._join_unreadable_groups(groups)
+        ]
 
         return [
             self._format_block(
@@ -154,7 +178,8 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
 
         1. A word ending in punctuation closes the current cue. The following
            word must start a new cue.
-        2. Any word ending in "-mente" is always rendered as a cue by itself.
+        2. Any word ending in "-mente" is always rendered as a cue by itself
+           (with the short words right before it, which never go alone).
 
         These rules are evaluated on the original word text, before
         PunctuationPolicy changes the visible punctuation.
@@ -168,13 +193,17 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
 
         for word in words:
             if self._ends_with_adverb_suffix(word):
+                # Short words before it go with it, never alone (SUB-T).
+                leading = []
+                while regular_group and self._is_short(regular_group[-1]):
+                    leading.insert(0, regular_group.pop())
                 if regular_group:
                     chunks.extend(
                         self._partition_regular_group(tuple(regular_group))
                     )
                     regular_group = []
 
-                chunks.append((word,))
+                chunks.append((*leading, word))
                 continue
 
             regular_group.append(word)
@@ -230,6 +259,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
                 # A word longer than the limit goes alone in its cue.
                 chunk.append(words[cursor])
 
+            chunk = self._keep_short_words_with_next(words, cursor, chunk)
             chunks.append(tuple(chunk))
             cursor += len(chunk)
             pattern_index += 1
@@ -266,6 +296,90 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
 
         return text[-1] in self._BOUNDARY_MARKS
 
+    def _keep_short_words_with_next(self, words, cursor, chunk):
+        """``chunk`` grown or shrunk so it does not end in a short word."""
+        chunk = list(chunk)
+        limit = self.max_chars_per_line + self.short_words.extra_chars
+        while (
+            self._is_short(chunk[-1])
+            and cursor + len(chunk) < len(words)
+        ):
+            candidate = [*chunk, words[cursor + len(chunk)]]
+            if self._fits(candidate, limit):
+                chunk = candidate
+                continue
+            kept = list(chunk)
+            while kept and self._is_short(kept[-1]):
+                kept.pop()
+            if kept:
+                # The short words start the next group, with their word.
+                return kept
+            self.short_word_overflows.append(self._format_line_words(candidate))
+            chunk = candidate
+        return chunk
+
+    def _segments_without_short_ends(self, segments):
+        """The words of each segment; one that ends in a short word goes on
+        with the next segment, so the short word keeps its word."""
+        pending = ()
+        for segment in segments:
+            words = pending + tuple(segment.words)
+            if words and self._is_short(words[-1]):
+                pending = words
+                continue
+            pending = ()
+            if words:
+                yield words
+        if pending:
+            yield pending
+
+    def _is_short(self, word):
+        return self.short_words.is_short(self._word_text(word))
+
+    def _join_unreadable_groups(self, groups):
+        """Timed groups shorter than ``min_group_seconds`` joined to a neighbour.
+
+        Such a group (a word Whisper placed far from its voice, moved next to
+        it) flashes too fast to be read. It joins the next group, or the one
+        before when it closes a sentence, if they follow each other (a gap
+        under ``significant_gap_threshold``), no sentence ends between them,
+        neither holds a word in -mente and together they fit in
+        ``max_chars_per_line`` plus ``extra_chars``. Groups of no length are
+        left to ``stretch_zero_duration_cues``.
+        """
+        groups = list(groups)
+        if self.fixed_chunk_size is not None:
+            # Fixed chunks keep their size, as with the final orphan.
+            return groups
+        minimum = self.short_words.min_group_seconds
+        limit = self.max_chars_per_line + self.short_words.extra_chars
+        index = 0
+        while index < len(groups):
+            group = groups[index]
+            if not 0 < group[-1].end - group[0].start < minimum:
+                index += 1
+                continue
+            following = groups[index + 1] if index + 1 < len(groups) else None
+            previous = groups[index - 1] if index > 0 else None
+            if following is not None and self._joinable(group, following, limit):
+                groups[index:index + 2] = [group + following]
+            elif previous is not None and self._joinable(previous, group, limit):
+                groups[index - 1:index + 1] = [previous + group]
+                index -= 1
+            else:
+                index += 1
+        return groups
+
+    def _joinable(self, first, second, limit):
+        return (
+            second[0].start - first[-1].end < self.significant_gap_threshold
+            and not self._ends_with_boundary_punctuation(first[-1])
+            and not any(
+                self._ends_with_adverb_suffix(word) for word in (*first, *second)
+            )
+            and self._fits(first + second, limit)
+        )
+
     def _avoid_final_orphan(self, chunks):
         if len(chunks) < 2 or len(chunks[-1]) != 1:
             return chunks
@@ -275,19 +389,34 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         orphan = result[-1]
 
         combined = previous + orphan
-        if self._fits(combined):
+        if self._fits(
+            combined,
+            self.max_chars_per_line + self.short_words.extra_chars,
+        ):
             result[-2] = combined
             result.pop()
             return result
 
-        if len(previous) > 1:
-            moved = previous[-1:]
-            candidate_previous = previous[:-1]
+        # The last word of the group before goes with the orphan, with the
+        # short words right before it (SUB-T), which may pass the limit by
+        # extra_chars as everywhere.
+        size = 1
+        while size < len(previous) and self._is_short(previous[-size - 1]):
+            size += 1
+        if size < len(previous):
+            moved = previous[-size:]
+            candidate_previous = previous[:-size]
             candidate_last = moved + orphan
+            last_limit = (
+                self.max_chars_per_line + self.short_words.extra_chars
+                if size > 1
+                else self.max_chars_per_line
+            )
 
             if (
                 self._fits(candidate_previous)
-                and self._fits(candidate_last)
+                and self._fits(candidate_last, last_limit)
+                and not self._is_short(candidate_previous[-1])
             ):
                 result[-2] = candidate_previous
                 result[-1] = candidate_last
@@ -303,6 +432,8 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
                 current
                 and word.start - current[-1].end
                 >= self.significant_gap_threshold
+                # A short word stays with the word after it (SUB-T).
+                and not self._is_short(current[-1])
             ):
                 groups.append(tuple(current))
                 current = []
@@ -424,15 +555,16 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
 
         return start_ms, end_ms, words
 
-    def _fits(self, words):
+    def _fits(self, words, limit=None):
         text = " ".join(
             self._word_text(word)
             for word in words
         )
 
-        return (
-            len(text)
-            <= self.max_chars_per_line
+        return len(text) <= (
+            self.max_chars_per_line
+            if limit is None
+            else limit
         )
 
     def _format_words(self, words):

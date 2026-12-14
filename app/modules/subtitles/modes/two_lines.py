@@ -40,6 +40,14 @@ class TwoLineModel(ThreeTwoWordsModel):
                 "cue_policy.fixed_chunk_size no aplica al modo two_lines."
             )
 
+    def _is_short(self, word):
+        # The short-word rules of SUB-T are only for three_two_words.
+        return False
+
+    def _join_unreadable_groups(self, groups):
+        # So is the joining of groups too short to be read (SUB-T).
+        return groups
+
     def _partition_words(self, words):
         words = tuple(words)
         if not words:

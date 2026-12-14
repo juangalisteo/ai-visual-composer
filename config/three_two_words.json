@@ -1,0 +1,9 @@
+{
+    "short_words": [
+        "y", "e", "o", "u", "a", "de", "del", "al", "el", "la", "los", "las",
+        "lo", "un", "una", "en", "que", "se", "me", "te", "le", "ya", "ni",
+        "con", "por", "sin", "mi", "tu", "su"
+    ],
+    "extra_chars": 6,
+    "min_group_seconds": 0.2
+}

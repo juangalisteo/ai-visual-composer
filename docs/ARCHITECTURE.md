@@ -644,6 +644,26 @@ vídeo final                se pinta con el render_style del perfil (apartado 18
   silencio), o va detrás de la última voz, en una zona que Whisper marca sin voz
   y con palabras de muy baja confianza (repetición sin voz). Lo avisa en la
   terminal y anota en el JSON cada segmento descartado con su motivo.
+- **Voz real (SUB-T).** Whisper acierta qué se dice, pero no cuándo empieza
+  una palabra tras un silencio (la estira hacia atrás) ni dónde acaba la voz
+  antes de uno (la estira hacia delante), y con música o efectos debajo no los
+  distingue de la voz. Tras Whisper y su filtro, `SubtitleBuilder` pasa el
+  audio por un detector de voz (`SileroVoiceDetector`, Silero VAD,
+  `config/voice_detection.json`) y `WhisperVoiceCorrection` corrige en un solo
+  sitio el JSON y el SRT de Whisper (`policies/voice_timing.py`): ninguna
+  palabra empieza más de `word_start_lead_seconds` antes de su voz ni acaba más
+  de `word_end_margin_seconds` después; la que cruza un silencio se queda en el
+  lado con más voz; un hueco corto con la voz seguida se cierra (sin
+  parpadeo) y las pausas de verdad quedan vacías. Un segmento sin nada de voz y
+  las frases de `invented_phrases` (la de Amara.org) se quitan, con un aviso en
+  la terminal y el registro («AVISO: se ha quitado texto sin voz: «…»»). Una
+  palabra suelta fuera de la voz no se quita: Whisper a veces la sitúa un poco
+  lejos; se lleva junto a la voz. El JSON guarda `voice_regions` y, en cada
+  palabra movida, sus tiempos de Whisper (`whisper_start`, `whisper_end`). Lo
+  heredan GUION, IMAGEN, VIDEO, STUDIO SOLO VIDEO y EXPORTAR SRT → TRANSCRIBIR,
+  y TRADUCTOR. STUDIO SRT + VIDEO y VIDEO + AUDIO | SRT no transcriben: pintan
+  su SRT tal cual. Sin el modelo, el programa se para antes de lanzar Whisper
+  con un error que dice qué falta ([INSTALL.md](INSTALL.md)).
 - **Pausas de la voz.** En la ruta estándar la voz sabe dónde puso cada pausa:
   `PiperBackend` devuelve el inicio y el fin de cada silencio que escribe
   (`TtsSynthesisResult.pauses`, en segundos de `voz.mp3`), `VoiceBuilder` los
@@ -1099,6 +1119,8 @@ Todo lo que cambia entre ejecuciones está en `config/` y `prompts/`:
 | `config/fonts.json` | Las fuentes de los subtítulos: por cada una, su archivo en `assets/fonts/`, sus alias y, si la tiene, su reserva (otra fuente del catálogo, un solo nivel) |
 | `config/ai.json` | Ollama: modelo, cuánto tiempo queda cargado y, por tarea (guion, storyboard y la protagonista nueva, `protagonist`), modelo, razonamiento y opciones (ver abajo) |
 | `config/whisper.json` | Whisper: modelo, dispositivo, idioma, tolerancia del redondeo de los tiempos por palabra y carpetas de las cachés de Triton y de CUDA (ver abajo) |
+| `config/voice_detection.json` | Detector de voz tras Whisper (SUB-T): `model_path` (Silero VAD, `models/vad/silero_vad.onnx`), cómo lee el modelo (`sample_rate`, `window_samples`, `context_samples`), cuándo hay voz (`speech_threshold`, `silence_threshold`, `min_speech_seconds`, `min_silence_seconds`, `speech_pad_seconds`), cuánto puede adelantarse o quedarse una palabra (`word_start_lead_seconds`, `word_end_margin_seconds`), qué huecos se cierran (`bridge_max_gap_seconds`, `bridge_max_silence_seconds`) y las frases que Whisper inventa (`invented_phrases`). Todas obligatorias: si falta una, error CONFIG que nombra el archivo y la clave |
+| `config/three_two_words.json` | Modo `three_two_words` (SUB-T): `short_words`, las palabras cortitas que nunca van solas ni cierran un grupo; `extra_chars`, cuántas letras puede pasar el grupo del máximo para llevarlas con su palabra; y `min_group_seconds`, por debajo del cual un grupo con tiempos se junta con su vecino ([SUBTITLES.md §4](SUBTITLES.md#4-cue_policy-cómo-se-corta-el-texto)). Obligatorias: si falta una, error CONFIG |
 | `config/voice.json` | Común a todas las voces: `workspace_dir`, la carpeta donde `VoiceBuilder` crea la carpeta de trabajo de cada síntesis (`tmp/voice`, dentro del proyecto e ignorada por Git; nunca el `%TEMP%` del sistema). Obligatoria: si falta o sale de la carpeta del proyecto, error CONFIG que nombra el archivo ([VOICEOVER.md §2](VOICEOVER.md#2-documento-de-voz)) |
 | `config/video.json` | Mezcla de los overlays y efectos visuales: `layer_blend.pixel_format` (`gbrp`) y `layer_blend.scale_flags` ([apartado 18](#18-composición-del-vídeo-final)). Obligatoria: si falta, error CONFIG que nombra el archivo |
 | `config/translator.json` | TRADUCTOR: carpetas, idioma de Whisper, formatos, frases, traducción y nombres de los archivos ([apartado 21](#21-traductor)). Todas las claves son obligatorias: si falta una o no vale, error CONFIG que nombra el archivo y la clave |

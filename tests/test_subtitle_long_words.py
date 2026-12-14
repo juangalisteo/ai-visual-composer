@@ -98,11 +98,15 @@ def _roll_up():
 def test_a_word_longer_than_the_limit_goes_alone_in_its_cue(model, timing):
     texts = _texts(model().optimize(SOURCE.strip().split("\n\n"), timing=timing))
 
-    assert LONG_WORD in texts
+    long_cue = next(text for text in texts if LONG_WORD in text.split())
+    # SUB-T: in three_two_words the short word before it («de») never closes
+    # a group, so it goes with the long word even past the limit.
+    expected = (f"de {LONG_WORD}",) if model is _three_two_words else (LONG_WORD,)
+    assert long_cue in expected
     # No word lost or repeated, and every other cue keeps the limit.
     assert " ".join(texts).split() == list(WORDS)
     for text in texts:
-        if text != LONG_WORD:
+        if text != long_cue:
             assert all(len(line) <= LIMIT for line in text.splitlines())
 
 

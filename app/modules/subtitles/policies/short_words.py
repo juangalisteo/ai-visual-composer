@@ -1,0 +1,64 @@
+"""Settings of the ``three_two_words`` groups (SUB-T).
+
+``config/three_two_words.json`` declares the short words that never go alone
+nor close a group (``short_words``, such as «y», «de», «la»); ``extra_chars``,
+how many characters over the style's ``max_chars_per_line`` a group may grow
+to keep a short word with the word after it (or a last word with the group
+before it); and ``min_group_seconds``: a timed group shorter than this cannot
+be read, so it joins the next group (or the one before, when it closes a
+sentence) if both fit in that limit. Every key is required.
+"""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from app.modules.subtitles.io.voice_settings import (
+    load_settings_document,
+    positive_int,
+    require_key,
+    seconds,
+    settings_error,
+)
+
+
+SHORT_WORDS_SETTINGS_PATH = Path("config/three_two_words.json")
+_SUBJECT = "los grupos de three_two_words"
+
+
+@dataclass(frozen=True)
+class ShortWordSettings:
+    words: frozenset[str]
+    extra_chars: int
+    min_group_seconds: float
+
+    def is_short(self, text):
+        return normalized_word(text) in self.words
+
+
+def short_word_settings(path=SHORT_WORDS_SETTINGS_PATH) -> ShortWordSettings:
+    path = Path(path)
+    document = load_settings_document(path, _SUBJECT)
+    words = require_key(document, "short_words", path, _SUBJECT)
+    if not isinstance(words, list) or not all(
+        isinstance(word, str) and normalized_word(word) for word in words
+    ):
+        raise settings_error(
+            f"En «{path.as_posix()}», «short_words» debe ser una lista de palabras.",
+            "Escriba en «short_words» las palabras entre comillas, separadas "
+            "por comas, dentro de [ ].",
+            path,
+            _SUBJECT,
+            key="short_words",
+        )
+    return ShortWordSettings(
+        words=frozenset(normalized_word(word) for word in words),
+        extra_chars=positive_int(document, "extra_chars", path, _SUBJECT),
+        min_group_seconds=seconds(document, "min_group_seconds", path, _SUBJECT),
+    )
+
+
+def normalized_word(text):
+    """Lower case, without signs: «Y,» and «y» are the same word."""
+    return "".join(
+        character for character in str(text).casefold() if character.isalnum()
+    )

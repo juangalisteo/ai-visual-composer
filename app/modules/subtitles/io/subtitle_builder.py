@@ -22,6 +22,9 @@ from app.modules.subtitles.io.whisper_settings import (
 from app.modules.subtitles.io.whisper_transcription_config import (
     WhisperTranscriptionConfig,
 )
+from app.modules.subtitles.io.whisper_voice_correction import (
+    WhisperVoiceCorrection,
+)
 from app.modules.subtitles.policies.timing import whisper_timing_path
 from app.shared.progress_logger import ProgressLogger
 from app.shared.operational_error import (
@@ -44,6 +47,7 @@ class SubtitleBuilder:
         triton_cache_dir: Path | None = None,
         cuda_cache_dir: Path | None = None,
         model_dir: Path | None = None,
+        voice_correction: WhisperVoiceCorrection | None = None,
     ):
         # Without them, they are read from config/whisper.json when needed.
         self._transcription_config = transcription_config
@@ -54,6 +58,13 @@ class SubtitleBuilder:
             segment_filter
             if segment_filter is not None
             else WhisperRepetitionFilter()
+        )
+        # SUB-T: the word times are fitted to the voice of the audio
+        # (config/voice_detection.json and its Silero VAD model).
+        self.voice_correction = (
+            voice_correction
+            if voice_correction is not None
+            else WhisperVoiceCorrection()
         )
 
     @property
@@ -118,6 +129,8 @@ class SubtitleBuilder:
                 resource=str(audio_path),
             ) from error
 
+        # Before Whisper: without the voice detector nothing goes on.
+        self.voice_correction.ensure_available()
         whisper_environment = self._whisper_environment()
         model_dir = self._whisper_model_dir()
 
@@ -207,6 +220,15 @@ class SubtitleBuilder:
                     self._discarded_message(
                         discarded
                     )
+                )
+
+            for text in self.voice_correction.apply(
+                generated_srt,
+                generated_json,
+                audio_path,
+            ):
+                ProgressLogger.info(
+                    f"AVISO: se ha quitado texto sin voz: «{text}»"
                 )
 
             if voice_pauses and generated_json.exists():

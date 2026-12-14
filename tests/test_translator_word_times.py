@@ -205,8 +205,10 @@ def test_a_highlighted_word_splits_each_phrase_as_guion_with_its_words_file(tmp_
     assert " ".join(text for _, _, text in cues) == (
         "EN EL CENTRO DE LA TEORÍA ESTÁ ESTA CREENCIA DE QUE ESTÁS SALVANDO AL MUNDO"
     )
-    # The limits of the profile, as in GUION: one line of at most 14 characters.
-    assert all(len(text) <= 14 for _, _, text in cues)
+    # The limits of the profile, as in GUION: one line of at most 14 characters,
+    # or 6 more (extra_chars) to keep a short word with its word (SUB-T).
+    assert all(len(text) <= 14 + 6 for _, _, text in cues)
+    assert not any(text.split()[-1].lower() in {"de", "la", "al", "el"} for _, _, text in cues[:-1])
     # Each block inside its phrase, none over the next one.
     for begin, finish, text in cues:
         phrase = next(p for p in phrases if p.start <= begin < p.end)
