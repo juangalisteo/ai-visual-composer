@@ -29,6 +29,10 @@ class PunctuationPolicy:
         ("remove_single_quotes", "'\u2018\u2019"),
         ("remove_parentheses", "()"),
     )
+    # Three periods in a row are an ellipsis written with periods (PN3): they
+    # follow remove_ellipsis, as «…» does, and stay as they are when kept.
+    _THREE_PERIODS = re.compile(r"(\.\.\.)")
+
     def __init__(self, config):
 
         policy = require_mapping(
@@ -37,17 +41,34 @@ class PunctuationPolicy:
             "cue_policy.punctuation",
         )
 
-        self._removals = tuple(
-            characters
-            for field, characters in self._RULES
+        removed = {
+            field
+            for field, _ in self._RULES
             if require_bool(
                 policy,
                 field,
                 f"cue_policy.punctuation.{field}"
             )
+        }
+        self._removals = tuple(
+            characters for field, characters in self._RULES if field in removed
         )
+        self._removes_ellipsis = "remove_ellipsis" in removed
 
     def apply(self, text):
+
+        pieces = self._THREE_PERIODS.split(text)
+
+        return "".join(
+            (
+                ("" if self._removes_ellipsis else piece)
+                if index % 2
+                else self._without_removed(piece)
+            )
+            for index, piece in enumerate(pieces)
+        )
+
+    def _without_removed(self, text):
 
         for characters in self._removals:
             text = text.translate(

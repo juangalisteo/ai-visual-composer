@@ -53,9 +53,49 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   palabras; con los demás estilos, el tiempo de la frase se reparte entre sus
   trozos según sus letras. Las palabras son las de la traducción, con las
   mayúsculas y los signos que quita el estilo, como en GUION.
+- **PRIMADO NEGATIVO: la segunda voz, en amarillo.** En «Con interfaz» y «Sin
+  interfaz», un subtítulo de SRT + VIDEO que empieza por `*` (con o sin espacio
+  detrás) se pinta en amarillo #F0C50F y sin el `*`; los demás, en blanco. El
+  SRT se sigue pintando tal cual (mismas palabras, tiempos y cortes). Color y
+  marca en el perfil (`render_style.second_voice`; si falta uno de los dos,
+  error en español). Al terminar SOLO VIDEO, la línea `SRT agrupado` del
+  resumen dice dónde queda el SRT agrupado que se pintó, para corregirlo,
+  marcarlo y usarlo en SRT + VIDEO.
+
+### Cambiado
+
+- **PRIMADO NEGATIVO: «Marco» pasa a ser «Primado Negativo | Con interfaz».**
+  Es el estilo de los vídeos con el marco de tira de película: el subtítulo va
+  en la franja negra de debajo del clip. Gotham Narrow Bold blanca, sin
+  contorno, caja ni sombra, con el texto tal como viene (sin pasar a
+  mayúsculas). Cada línea del SRT sale entera en una línea, centrada y sin
+  animación. La primera línea está siempre a ~71 % de la altura; si una frase
+  no cabe en el ancho (996 px), pasa a dos líneas con la misma letra y la
+  segunda va debajo. En SOLO VIDEO cada subtítulo es un grupo de 2–3 palabras
+  según la voz (16 letras como máximo), con sus comas y su punto. Archivo e
+  identidad renombrados a `primado_negativo_con_interfaz`.
+- **PRIMADO NEGATIVO: «Tres palabras» pasa a ser «Primado Negativo | Sin
+  interfaz».** Es el estilo de los vídeos a pantalla completa, sin marco.
+  Gotham Narrow Bold blanca en MAYÚSCULAS, con sus tildes y con ¿? ¡! y …,
+  sin comas ni puntos, sin contorno ni caja y con una sombra negra muy suave
+  para que se lea sobre zonas claras. En SOLO VIDEO, grupos de 1 a 3 palabras
+  según la voz (12 letras como máximo); nada en pantalla en los silencios ni en
+  la música. Sin animación. La primera línea está siempre a ~77,5 % de la
+  altura (mayúscula de 40 px); si un grupo no cabe, pasa a dos líneas con la
+  misma letra y la segunda va debajo. En SRT + VIDEO se pinta el SRT tal cual,
+  en mayúsculas. Archivo e identidad renombrados a
+  `primado_negativo_sin_interfaz`.
 
 ### Corregido
 
+- **Ningún grupo de subtítulos parpadea por debajo de 0,2 s.** Con palabras de
+  0 s de Whisper, «Y TÚ NO» salía 0,03 s en «Sin interfaz»: no cabía junto al
+  grupo siguiente. Ahora un grupo de `three_two_words` más corto que
+  `min_group_seconds` (también de 0 s) se junta con el de al lado como antes y,
+  si no puede, dura ese mínimo tomando el silencio o el tiempo que le sobra al
+  grupo vecino, sin solaparse.
+- **«...» escrito con tres puntos ya no se pierde.** Cuenta como «…» en todos los
+  estilos: los que quitan los puntos pero dejan «…» lo dejan tal cual.
 - **La voz clonada ya no puede saltarse frases.** Chatterbox a veces leía la
   primera frase de un párrafo y se saltaba las demás, y la comprobación con
   Whisper no lo veía. Ahora compara las palabras que oye en cada trozo con las

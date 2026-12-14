@@ -127,8 +127,8 @@ letras por línea…): manda el JSON de cada uno.
 | ESTILO KARAOKE | Desplazamiento vertical | `roll_up` | — | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
 | ESTILO KARAOKE | Karaoke continuo | `single_line` | `continuous_karaoke` | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
 | ESTILO KARAOKE | Ventana deslizante | `rolling_window` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
-| PRIMADO NEGATIVO | Primado Negativo \| Marco | `three_two_words` | — | estático | STUDIO |
-| PRIMADO NEGATIVO | Primado Negativo \| Tres palabras | `three_two_words` | — | estático | STUDIO |
+| PRIMADO NEGATIVO | Primado Negativo \| Con interfaz | `three_two_words` | — | dinámico | STUDIO |
+| PRIMADO NEGATIVO | Primado Negativo \| Sin interfaz | `three_two_words` | — | dinámico | STUDIO |
 | PREMIUM | Cine documental | `two_lines` | — | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
 | PREMIUM | Negrita con contorno | `three_two_words` | `highlight_in_sentence` | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
 
@@ -156,9 +156,75 @@ tal cual: para la Negrita conviene un SRT de 2–3 palabras por línea (como el
 que saca SOLO VIDEO), y la palabra amarilla se reparte por letras dentro de
 cada línea (no hay tiempos por palabra).
 
+**PRIMADO NEGATIVO** (vertical, solo STUDIO): «Con interfaz» es para los
+vídeos con el marco de tira de película; el subtítulo va en la franja negra de
+debajo del clip. Gotham Narrow Bold blanca, sin contorno, caja ni sombra, con
+el texto tal como viene (`bold: false`: la fuente ya es la negrita y con `true`
+libass la engruesa más). Cada línea del SRT sale entera en una línea, centrada
+y sin efectos: aparece y desaparece con ella. La primera línea está siempre en
+el mismo sitio, a ~71 % de la altura (centro de la mayúscula a 1369 px de 1920;
+mayúscula de 49 px: `font_size` 12 con `scale_x` y `scale_y` 105). Si la frase
+no cabe en 996 px (`margin_l` y `margin_r` 15), pasa a dos líneas del mismo
+tamaño y la segunda va debajo (`alignment` 8: el texto cuelga de `margin_v`).
+Va con pintado dinámico porque en el estático `force_style` lee `alignment` con
+la numeración antigua de SSA (el 8 queda a media altura y a la izquierda). En
+SOLO VIDEO cada subtítulo es un grupo de 2–3 palabras según la voz
+(`three_two_words`, 16 letras como máximo, con las reglas de SUB-T), con sus
+comas y su punto.
+
+«Sin interfaz» es para los vídeos a pantalla completa (sin marco): Gotham
+Narrow Bold en MAYÚSCULAS (`text_case: uppercase`, con sus tildes y con ¿? ¡!
+y …), sin comas ni puntos (`remove_commas` y `remove_periods`), blanca, sin
+contorno ni caja, con una sombra negra muy suave (`shadow` 1, `back_colour`
+`&HB0000000`, `shadow_blur` 2) para que se lea sobre zonas claras. Grupos de
+1 a 3 palabras según la voz (`three_two_words` con las reglas de SUB-T, 12
+letras como máximo: con 16, como «Con interfaz», un tercio de los grupos de una
+prueba real pasaban de 3 palabras); nada en pantalla en los silencios. Sin animación. La primera línea está siempre a
+~77,5 % de la altura (centro de la mayúscula a 1489 px de 1920; mayúscula de
+40 px: `font_size` 10 con `scale_x` y `scale_y` 105, `margin_v` 218); si un
+grupo no cabe en 996 px, pasa a dos líneas del mismo tamaño y la segunda va
+debajo, como en «Con interfaz». En SRT + VIDEO se pinta el SRT tal cual, solo
+en mayúsculas (con sus comas, si las tiene). La coma corta el grupo antes de
+quitarse. Unos puntos suspensivos escritos con tres puntos («...») cuentan como
+«…»: se quedan tal cual aunque el estilo quite los puntos.
+
+**Segunda voz en amarillo (los dos estilos de PRIMADO NEGATIVO).** En estos
+vídeos hablan dos personas: una en blanco y otra en amarillo (#F0C50F). Whisper
+no sabe quién habla, así que la segunda voz se marca a mano en el SRT y se pinta
+con SRT + VIDEO:
+
+1. Haz SOLO VIDEO con el estilo. Al terminar, el resumen de la terminal dice en
+   la línea `SRT agrupado` dónde queda el SRT agrupado que se pintó
+   (`output/<proyecto>/subtitles/<proyecto>_three_two_words.srt`), ya en trozos
+   cortos.
+2. Cópialo, corrige lo que haga falta y pon un `*` al principio de cada
+   subtítulo de la segunda voz (con o sin espacio detrás). Las palabras, los
+   tiempos y los cortes son los tuyos: SRT + VIDEO los pinta tal cual.
+3. Haz SRT + VIDEO con esa copia y el mismo estilo. Un subtítulo que empieza por
+   `*` sale en amarillo y sin el `*`; los demás, en blanco. En «Sin interfaz»
+   también sale en mayúsculas.
+
+```text
+5
+00:00:05,140 --> 00:00:06,132
+Baba Yaga.
+
+6
+00:00:09,720 --> 00:00:10,060
+*¿El hombre
+
+7
+00:00:10,060 --> 00:00:10,620
+* del saco?
+```
+
+Aquí «Baba Yaga.» sale en blanco y «¿El hombre» y «del saco?», en amarillo. El
+color y la marca están en el perfil (`render_style.second_voice`, apartado 5).
+En SOLO VIDEO no hay marcas: todo sale en blanco. El `<proyecto>_pintado.srt`
+de SRT + VIDEO guarda la copia tal cual, con sus `*`.
+
 **Perfiles iguales a propósito.** En STUDIO vertical, «Línea única» y «Tres
-palabras» (ESTILO ESTÁNDAR) tienen hoy la misma configuración, y también
-«Primado Negativo | Marco» y «Primado Negativo | Tres palabras». Es
+palabras» (ESTILO ESTÁNDAR) tienen hoy la misma configuración. Es
 intencionado: son estilos distintos que se ajustarán por separado; no son
 duplicados.
 
@@ -219,7 +285,7 @@ crea el modelo de corte que pide `cue_policy.mode` a través de
 |---|---|---|
 | `mode` | uno de los 8 modos de abajo | Cómo se agrupan las palabras en líneas |
 | `text_case` | `original`, `uppercase`, `lowercase` | Mayúsculas o minúsculas del texto pintado |
-| `punctuation` | 12 booleanos | Qué signos se quitan del texto pintado: `remove_commas`, `remove_periods`, `remove_colons`, `remove_semicolons`, `remove_question_marks`, `remove_exclamation_marks`, `remove_ellipsis`, `remove_hyphens`, `remove_em_dashes`, `remove_double_quotes`, `remove_single_quotes`, `remove_parentheses` |
+| `punctuation` | 12 booleanos | Qué signos se quitan del texto pintado: `remove_commas`, `remove_periods`, `remove_colons`, `remove_semicolons`, `remove_question_marks`, `remove_exclamation_marks`, `remove_ellipsis`, `remove_hyphens`, `remove_em_dashes`, `remove_double_quotes`, `remove_single_quotes`, `remove_parentheses`. Tres puntos seguidos («...») cuentan como «…»: van con `remove_ellipsis`, no con `remove_periods` |
 | `significant_gap_threshold` | segundos (> 0) | Una pausa de al menos este tiempo entre dos palabras abre un grupo nuevo |
 | `max_chars_per_line` | entero (> 0) | Letras que caben en una línea |
 | `min_duration`, `max_duration` | segundos | Límites de duración de cada línea cuando el tiempo de una línea del SRT se reparte sin tiempos por palabra |
@@ -230,7 +296,7 @@ crea el modelo de corte que pide `cue_policy.mode` a través de
 |---|---|---|
 | `single_line` | Una línea cada vez, cortada por sentido: corta en las pausas, prefiere cortar en la puntuación y evita acabar una línea en una preposición, un artículo o una conjunción, o dejar una palabra sola al final | `max_chars_per_line`, `min_duration`, `max_duration`; `syllabify` (solo con `continuous_karaoke`) |
 | `cumulative_line` | Una línea que crece palabra a palabra dentro de cada frase; solo se ve una línea a la vez | Las de `single_line` |
-| `three_two_words` | Grupos de 3 y 2 palabras alternos o, con `fixed_chunk_size`, grupos de ese número de palabras. La puntuación cierra el grupo y una palabra acabada en «-mente» va sola. Una palabra cortita (`config/three_two_words.json`: «y», «de», «la»…) nunca va sola ni cierra un grupo: va con la palabra siguiente aunque el grupo pase `max_chars_per_line` hasta `extra_chars`; si ni así cabe, pasa al grupo siguiente (o, si el grupo es solo de cortitas, se lleva la palabra igualmente). Un último grupo de una sola palabra se junta con el anterior si caben en el máximo más `extra_chars`, y un grupo con tiempos más corto que `min_group_seconds` (no da tiempo a leerlo) se junta con el siguiente, o con el anterior si cierra frase, si van seguidos y caben. Con tiempos por palabra, cada grupo va del inicio de su primera palabra al final de la última: `min_duration` no lo adelanta ni lo solapa con el siguiente (SUB-T) | `max_chars_per_line`, `min_duration`, `max_duration`, `fixed_chunk_size` (opcional) |
+| `three_two_words` | Grupos de 3 y 2 palabras alternos o, con `fixed_chunk_size`, grupos de ese número de palabras. La puntuación cierra el grupo y una palabra acabada en «-mente» va sola. Una palabra cortita (`config/three_two_words.json`: «y», «de», «la»…) nunca va sola ni cierra un grupo: va con la palabra siguiente aunque el grupo pase `max_chars_per_line` hasta `extra_chars`; si ni así cabe, pasa al grupo siguiente (o, si el grupo es solo de cortitas, se lleva la palabra igualmente). Un último grupo de una sola palabra se junta con el anterior si caben en el máximo más `extra_chars`, y un grupo con tiempos más corto que `min_group_seconds` (no da tiempo a leerlo), también si sus palabras duran 0 s, se junta con el siguiente, o con el anterior si cierra frase, si van seguidos y caben. Si no se puede juntar, dura `min_group_seconds`: toma el silencio de después, lo que le sobra del mínimo al grupo siguiente, el silencio de antes y lo que le sobra al anterior, sin solaparse (un grupo de 0 s con silencio detrás de al menos el mínimo, o pegado al siguiente, sigue como antes). Con tiempos por palabra, cada grupo va del inicio de su primera palabra al final de la última: `min_duration` no lo adelanta ni lo solapa con el siguiente (SUB-T) | `max_chars_per_line`, `min_duration`, `max_duration`, `fixed_chunk_size` (opcional) |
 | `two_lines` | Hasta dos líneas equilibradas en largo | Las de `three_two_words` sin `fixed_chunk_size`; `max_lines` (tiene que ser 2) y `balance_ratio_threshold` (0,5–1,0; si falta, 0,75) |
 | `word_by_word` | Una palabra cada vez | `min_duration`, `max_duration`, `micro_cues` |
 | `rolling_window` | Una ventana de hasta `window_size` palabras que avanza una palabra cada vez; empieza por la palabra que suena y, si no cabe en `max_chars_per_line`, pierde palabras por el final | `window_size` (≥ 2), `max_chars_per_line` |
@@ -295,9 +361,10 @@ valida el bloque al descubrir el perfil.
 | `scroll_duration_ms` | entero (> 0) | Con `roll_up` y pintado dinámico: lo que tarda en subir una línea |
 | `shadow_blur` | número (> 0) | Sombra suave: la sombra (`shadow`, color `back_colour`) se difumina esta cantidad. Exige `dynamic: true` y `shadow` ≥ 1 |
 | `rule` | objeto `{width, thickness, gap, colour}` | Línea fina encima de cada línea mientras se ve: ancho, grosor, separación hasta el texto (números; `gap` puede ser 0) y color ASS. Exige `dynamic: true`, `alignment` 7, 8 o 9 (texto colgado de arriba: la línea no se mueve aunque el texto ocupe más líneas), ningún `cue_effect` y `margin_l` y `margin_r` (la línea se coloca entre ellos, como el texto) |
+| `second_voice` | objeto `{marker, primary_colour}` | Segunda voz de un diálogo: un subtítulo cuyo texto empieza por `marker` (texto sin espacios al principio ni al final, p. ej. `*`; puede llevar espacios detrás) se pinta en `primary_colour` (color ASS) y sin la marca. Con pintado dinámico (lo exige); en las rutas sin marcas (SOLO VIDEO) no cambia nada. Un perfil sin `second_voice` pinta la marca como un carácter más (el SRT tal cual). Lo usan los dos estilos de PRIMADO NEGATIVO (`*`, #F0C50F = `&H000FC5F0`) |
 | `shrink_to_fit` | objeto `{min_font_size, max_lines, keep_out}` | Encoger hasta caber: una línea que no cabe se pinta más pequeña, como mucho hasta `min_font_size` (número, mayor que 0 y menor que `font_size`, en sus mismas unidades). Cabe si, partida entre los márgenes, ocupa como mucho `max_lines` líneas (entero ≥ 1), no se sale del vídeo y no toca ninguna zona de `keep_out` (lista de zonas `{left, top, right, bottom}`, fracciones del vídeo entre 0 y 1 desde la esquina de arriba a la izquierda). `keep_out` es opcional: si falta, el perfil toma las zonas seguras de su formato de `config/subtitle_safe_areas.json` (abajo); un perfil que las necesite distintas declara las suyas. Exige `dynamic: true` y `margin_l` y `margin_r`; no se combina con `active_pill` |
 
-Un valor que no vale en `shadow_blur`, `rule` o `shrink_to_fit` para con un
+Un valor que no vale en `shadow_blur`, `rule`, `shrink_to_fit` o `second_voice` para con un
 error CONFIG en español que nombra el perfil, la clave y cómo arreglarlo.
 
 **Cómo se pintan** (`AssSubtitleBuilder`): con `shadow_blur`, el estilo va sin

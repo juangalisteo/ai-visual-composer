@@ -618,8 +618,10 @@ def test_min_duration_never_moves_nor_overlaps_timed_groups():
         )
     )
 
+    # min_duration (1 s) moves nothing; «Así.» (0,12 s) reaches
+    # min_group_seconds (0,2 s) in the silence after it (PN3), with no overlap.
     assert groups == [
-        ("00:00:10,480", "00:00:10,600", "Así."),
+        ("00:00:10,480", "00:00:10,680", "Así."),
         ("00:00:10,700", "00:00:10,900", "Ya."),
     ]
 
@@ -681,3 +683,94 @@ def test_a_group_too_short_never_joins_across_a_sentence():
     )
 
     assert texts == ["Hola amigos.", "Vamos"]
+
+
+# PN3, fix A: nothing on screen under min_group_seconds, also with words of 0 s.
+
+
+def _seconds(srt_time):
+    hours, minutes, rest = srt_time.split(":")
+    seconds, milliseconds = rest.split(",")
+    return (
+        int(hours) * 3600 + int(minutes) * 60 + int(seconds) + int(milliseconds) / 1000
+    )
+
+
+def test_a_short_group_that_cannot_join_still_lasts_the_minimum():
+    # PN2, «Sin interfaz» (12 letters): «Y» and «tú» of 0 s; «Y tú no vas a
+    # hacer» does not fit in 12 + 6, so «Y tú no» lasted 0,03 s.
+    groups = _groups(
+        _model(max_chars=12).optimize(
+            [],
+            timing=_timed(
+                [
+                    ("Y", 45.872, 45.872),
+                    ("tú", 45.872, 45.872),
+                    ("no", 45.872, 45.90),
+                    ("vas", 45.90, 46.10),
+                    ("a", 46.10, 46.20),
+                    ("hacer", 46.20, 46.42),
+                ]
+            ),
+        )
+    )
+
+    # It takes the time the next group has over the minimum; no overlap.
+    assert groups == [
+        ("00:00:45,872", "00:00:46,072", "Y tú no"),
+        ("00:00:46,072", "00:00:46,420", "vas a hacer"),
+    ]
+
+
+def test_a_group_of_words_of_zero_seconds_joins_the_next():
+    groups = _groups(
+        _model().optimize(
+            [],
+            timing=_timed([("Mira", 2.0, 2.0)], [("esto", 2.1, 2.5)]),
+        )
+    )
+
+    # Before PN3 «Mira» was shown alone 0,1 s (up to «esto»).
+    assert groups == [("00:00:02,000", "00:00:02,500", "Mira esto")]
+
+
+def test_a_zero_second_group_that_closes_a_sentence_lasts_the_minimum():
+    groups = _groups(
+        _model().optimize(
+            [],
+            timing=_timed(
+                [("Vale.", 1.0, 1.0)], [("Vamos", 1.1, 1.6)], [("ya.", 3.0, 3.0)]
+            ),
+        )
+    )
+
+    # «Vale.» would last 0,1 s (up to «Vamos»): it takes that silence and
+    # what «Vamos» has over the minimum. «ya.», with silence after it, is
+    # stretched as before (J3c).
+    assert groups == [
+        ("00:00:01,000", "00:00:01,200", "Vale."),
+        ("00:00:01,200", "00:00:01,600", "Vamos"),
+        ("00:00:03,000", "00:00:03,350", "ya."),
+    ]
+    assert all(
+        round(_seconds(end) - _seconds(start), 3) >= 0.2 for start, end, _ in groups
+    )
+
+
+def test_a_short_group_takes_the_silence_before_it_when_there_is_no_other():
+    groups = _groups(
+        _model().optimize(
+            [],
+            timing=_timed(
+                [("Hola.", 1.0, 1.5)],
+                [("Vale.", 2.0, 2.05)],
+                [("Vamos", 2.05, 2.2)],
+            ),
+        )
+    )
+
+    # No silence after «Vale.» and «Vamos» has nothing over the minimum.
+    assert groups[1] == ("00:00:01,850", "00:00:02,050", "Vale.")
+    assert all(
+        round(_seconds(end) - _seconds(start), 3) >= 0.2 for start, end, _ in groups
+    )

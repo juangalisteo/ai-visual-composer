@@ -172,3 +172,35 @@ def test_every_mode_ends_with_its_label_completed():
     assert "Estado final............... SOLO VIDEO COMPLETADO" in printed
     assert "Subtítulos................. No" in printed
     assert "Perfil de subtítulos" not in printed
+
+
+def test_solo_video_says_where_the_grouped_srt_is():
+    # PN3: the grouped SRT that was painted, to correct and use in SRT + VIDEO.
+    grouped = Path("output/test_project/subtitles/test_project_three_two_words.srt")
+    result = SimpleNamespace(
+        output_path=Path("output/test_project/video/test_project.mp4"),
+        base_subtitle_path=Path("output/test_project/subtitles/test_project.srt"),
+        generated_subtitle_path=grouped,
+    )
+
+    printed = _printed(
+        _request(StudioExecutionRequest(input_mode=StudioInputMode.VIDEO)), result
+    )
+
+    [line] = [line for line in printed.splitlines() if line.startswith("SRT agrupado")]
+    assert str(grouped) in line
+    assert "SRT + VIDEO" in line
+
+
+def test_srt_video_has_no_grouped_srt_line():
+    result = SimpleNamespace(
+        output_path=Path("output/test_project/video/test_project.mp4"),
+        base_subtitle_path=Path("output/test_project/subtitles/a.srt"),
+        generated_subtitle_path=Path("output/test_project/subtitles/b.srt"),
+    )
+
+    printed = _printed(
+        _request(StudioExecutionRequest(input_mode=StudioInputMode.SRT_VIDEO)), result
+    )
+
+    assert "SRT agrupado" not in printed

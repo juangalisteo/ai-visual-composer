@@ -30,6 +30,18 @@ class SubtitleRuleConfig:
 
 
 @dataclass(frozen=True)
+class SubtitleSecondVoiceConfig:
+    """The second voice of a dialogue (render_style.second_voice, PN3).
+
+    A subtitle whose text starts with marker is painted in primary_colour
+    (an ASS &HAABBGGRR colour) and without the marker.
+    """
+
+    marker: str
+    primary_colour: str
+
+
+@dataclass(frozen=True)
 class SubtitleKeepOutArea:
     """A part of the video the subtitle must not touch (shrink_to_fit).
 
@@ -118,3 +130,5 @@ class SubtitleConfig:
     rule: SubtitleRuleConfig | None = None
 
     shrink_to_fit: SubtitleShrinkToFitConfig | None = None
+
+    second_voice: SubtitleSecondVoiceConfig | None = None
