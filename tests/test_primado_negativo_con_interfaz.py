@@ -2,7 +2,9 @@
 
 The subtitle goes in the black band under the clip of the film-strip frame:
 Gotham Narrow Bold, white, no border, box or shadow, the text as it comes,
-each SRT line whole and centred, without effects. The first line always has
+centred, without effects. SOLO VIDEO groups the words in cues of 2-3 words
+with the grouping of «Modo Conciencia | Podcast»; SRT + VIDEO paints each SRT
+line whole. The first line always has
 its centre at ~1368 px of 1920 (~71 %) and its capital letters ~49 px high;
 a phrase wider than the profile's margins wraps to two lines of the same
 size, the second one below. Every value comes from the profile's config.
@@ -21,6 +23,7 @@ from app.managers.font_manager import FontManager
 from app.modules.studio.execution_coordinator import StudioExecutionCoordinator
 from app.modules.studio.render_service import StudioRenderService
 from app.modules.studio.word_times import StudioWordTimes
+from app.modules.subtitles.modes.three_two_words import ThreeTwoWordsModel
 from app.modules.subtitles.pipeline.cue_transformer import SubtitleCueTransformer
 from app.modules.subtitles.policies.timing import (
     SpeechSegment,
@@ -50,6 +53,20 @@ PROFILE_PATH = Path(
 WIDTH, HEIGHT = 1080, 1920
 SHORT = "Esto es Primado Negativo."
 LONG = "Esto es Primado Negativo, y esta frase es demasiado larga para una línea."
+PHRASE = (
+    "Dame un minuto y soy bueno, dame una hora y no hay quien me pare, "
+    "dame seis meses y soy invencible."
+)
+PODCAST_PATH = Path(
+    "config/profiles/studio/vertical/design/subtitulos/modo_conciencia_podcast.json"
+)
+GROUPING_KEYS = (
+    "mode",
+    "max_chars_per_line",
+    "min_duration",
+    "max_duration",
+    "significant_gap_threshold",
+)
 
 
 def _profile():
@@ -97,7 +114,19 @@ def test_its_look_comes_from_its_config():
     assert style.shrink_to_fit is None
     assert not StudioWordTimes.lights_up_words(profile)
     assert profile.cue_policy["text_case"] == "original"
-    assert profile.cue_policy["mode"] == "single_line"
+    assert profile.cue_policy["mode"] == "three_two_words"
+
+
+def test_it_groups_the_words_as_the_podcast_style():
+    podcast = json.loads(PODCAST_PATH.read_text(encoding="utf-8"))["cue_policy"]
+    cue_policy = _profile().cue_policy
+    assert {key: cue_policy[key] for key in GROUPING_KEYS} == {
+        key: podcast[key] for key in GROUPING_KEYS
+    }
+    assert "fixed_chunk_size" not in cue_policy
+    # The text as it comes: unlike the podcast style, it keeps its commas.
+    assert cue_policy["punctuation"]["remove_commas"] is False
+    assert cue_policy["punctuation"]["remove_periods"] is False
 
 
 def test_in_1080x1920_the_first_line_hangs_at_its_place_within_996_px():
@@ -200,29 +229,59 @@ def _cue_texts(srt):
     return [block.splitlines()[2] for block in srt.strip().split("\n\n")]
 
 
-def test_solo_video_keeps_a_short_phrase_whole_in_one_cue():
-    timing = _timing(SHORT)
-    source = "1\n00:00:00,000 --> 00:00:05,000\n" + SHORT + "\n"
+@pytest.mark.parametrize("key", GROUPING_KEYS[1:])
+def test_grouping_without_a_value_stops_with_a_spanish_error(key):
+    cue_policy = dict(_profile().cue_policy)
+    del cue_policy[key]
 
-    transformed = SubtitleCueTransformer(_profile(), 30).transform(
-        source, timing=timing
+    with pytest.raises(ValueError) as caught:
+        ThreeTwoWordsModel(cue_policy)
+
+    assert str(caught.value) == (
+        f"Falta la configuración obligatoria: cue_policy.{key}."
     )
 
-    assert _cue_texts(transformed) == [SHORT]
 
-
-def test_solo_video_cuts_a_long_phrase_in_one_line_pieces_keeping_case():
-    timing = _timing(LONG)
-    source = "1\n00:00:00,000 --> 00:00:09,000\n" + LONG + "\n"
-    limit = _profile().cue_policy["max_chars_per_line"]
+def test_solo_video_groups_the_phrase_in_2_or_3_words_as_it_comes():
+    timing = _timing(PHRASE)
+    source = "1\n00:00:00,000 --> 00:00:07,000\n" + PHRASE + "\n"
 
     cues = _cue_texts(
         SubtitleCueTransformer(_profile(), 30).transform(source, timing=timing)
     )
 
-    assert len(cues) > 1
-    assert all(len(cue) <= limit for cue in cues)
-    assert " ".join(cues) == LONG
+    # A comma or a full stop closes the group; a group never passes 16
+    # letters, so «y soy invencible.» (17) leaves the «y» alone.
+    assert cues == [
+        "Dame un minuto",
+        "y soy bueno,",
+        "dame una hora",
+        "y no",
+        "hay quien",
+        "me pare,",
+        "dame seis meses",
+        "y",
+        "soy invencible.",
+    ]
+    assert " ".join(cues) == PHRASE
+
+
+def test_solo_video_cues_follow_the_voice():
+    timing = _timing(SHORT)
+    source = "1\n00:00:00,000 --> 00:00:05,000\n" + SHORT + "\n"
+
+    blocks = (
+        SubtitleCueTransformer(_profile(), 30)
+        .transform(source, timing=timing)
+        .strip()
+        .split("\n\n")
+    )
+
+    # Each cue lasts from its first word to its last one.
+    assert [block.splitlines()[1:] for block in blocks] == [
+        ["00:00:00,000 --> 00:00:01,150", "Esto es Primado"],
+        ["00:00:01,200 --> 00:00:01,550", "Negativo."],
+    ]
 
 
 def test_each_srt_line_is_one_plain_dialogue_with_the_profile_size(tmp_path):
