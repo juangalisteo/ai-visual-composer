@@ -154,8 +154,9 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
         ).transform(source)
 
         self.assertIn("Bienvenidos", three_two_words)
-        self.assertIn("todos a", three_two_words)
-        self.assertIn("Modo Conciencia.", three_two_words)
+        # SUB-T: the short word «a» goes with its word, never closing a group.
+        self.assertIn("\ntodos\n", three_two_words)
+        self.assertIn("a Modo Conciencia.", three_two_words)
         self.assertIn("Bienvenidos", word_by_word)
         self.assertIn("Conciencia", word_by_word)
         self.assertNotIn("Conciencia.", word_by_word)

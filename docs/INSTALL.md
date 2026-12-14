@@ -592,6 +592,33 @@ models/whisper/
 Whisper depende de FFmpeg, así que FFmpeg también debe estar disponible en el
 `PATH` del sistema.
 
+### Detector de voz (Silero VAD)
+
+Whisper acierta qué se dice, pero no siempre cuándo empieza una palabra tras
+un silencio, y con música debajo no la distingue de la voz. Después de cada
+transcripción, el programa busca dónde está la voz con **Silero VAD**, un
+detector de voz pequeño, y pone ahí los tiempos de los subtítulos. Usa
+`onnxruntime` y `numpy`, que ya instala `requirements.txt`; solo hace falta su
+modelo, que no va en Git (`models/`):
+
+```text
+models/vad/silero_vad.onnx      unos 2,2 MB (model_path de config/voice_detection.json)
+```
+
+Descárgalo del repositorio oficial de Silero VAD, desde la raíz del proyecto:
+
+```powershell
+New-Item -ItemType Directory -Force "models\vad" | Out-Null
+curl.exe -L -o "models\vad\silero_vad.onnx" "https://github.com/snakers4/silero-vad/raw/master/src/silero_vad/data/silero_vad.onnx"
+```
+
+Licencia: **MIT** (Silero Team, `github.com/snakers4/silero-vad`, archivo
+`LICENSE` de ese repositorio), compatible con la GPL-3.0-or-later del proyecto.
+Si falta el modelo, todo lo que transcribe con Whisper (GUION, IMAGEN, VIDEO,
+STUDIO SOLO VIDEO y EXPORTAR SRT · TRANSCRIBIR, TRADUCTOR) se para antes de
+empezar con un error que dice qué falta y remite a este apartado: nunca sigue
+sin detector. STUDIO SRT + VIDEO no lo necesita (no transcribe).
+
 ---
 
 ## 12. Entorno de referencia validado en Windows (Triton)
@@ -943,6 +970,7 @@ Antes de considerar lista la instalación local:
 [ ] Modelo de NudeNet provisto en models/visual_safety/
 [ ] Modelo de Whisper en models/whisper/weights/ (o se descarga ahí solo)
 [ ] Whisper disponible
+[ ] Modelo de Silero VAD en models/vad/silero_vad.onnx
 [ ] Assets propios en su sitio, si los usas (música, overlays; ver assets/README.md)
 [ ] Configuración del proyecto revisada
 [ ] La compilación de Python pasa
