@@ -250,18 +250,17 @@ def test_solo_video_groups_the_phrase_in_2_or_3_words_as_it_comes():
         SubtitleCueTransformer(_profile(), 30).transform(source, timing=timing)
     )
 
-    # A comma or a full stop closes the group; a group never passes 16
-    # letters, so «y soy invencible.» (17) leaves the «y» alone.
+    # A comma or a full stop closes the group. SUB-T: a short word («me»,
+    # «y») never stays alone, so its group may pass 16 letters by the extra
+    # characters of config/three_two_words.json.
     assert cues == [
         "Dame un minuto",
         "y soy bueno,",
         "dame una hora",
         "y no",
-        "hay quien",
-        "me pare,",
+        "hay quien me pare,",
         "dame seis meses",
-        "y",
-        "soy invencible.",
+        "y soy invencible.",
     ]
     assert " ".join(cues) == PHRASE
 
