@@ -47,6 +47,14 @@
         "montserrat-black.ttf"
       ]
     },
+    "Montserrat Medium": {
+      "file": "Montserrat-Medium.ttf",
+      "aliases": [
+        "montserrat medium",
+        "montserrat-medium",
+        "montserrat-medium.ttf"
+      ]
+    },
     "Playfair Display SemiBold": {
       "file": "PlayfairDisplay-SemiBoldItalic.ttf",
       "aliases": [
