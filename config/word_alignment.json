@@ -1,0 +1,18 @@
+{
+    "languages": {
+        "Spanish": {
+            "model_path": "models/alignment/wav2vec2-xlsr-53-es/model.onnx",
+            "vocab_path": "models/alignment/wav2vec2-xlsr-53-es/vocab.json"
+        }
+    },
+    "threads": 8,
+    "sample_rate": 16000,
+    "frame_samples": 320,
+    "window_seconds": 10.0,
+    "window_margin_seconds": 1.0,
+    "chunk_seconds": 60.0,
+    "chunk_margin_seconds": 1.0,
+    "unwritten_sound_penalty": 2.0,
+    "min_word_score": -3.0,
+    "max_unsure_shift_seconds": 0.2
+}

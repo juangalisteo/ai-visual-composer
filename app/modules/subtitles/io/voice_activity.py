@@ -92,47 +92,50 @@ class SileroVoiceDetector:
         return probabilities
 
     def _read_audio(self, audio_path):
-        command = [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-i",
-            str(audio_path),
-            "-ac",
-            "1",
-            "-ar",
-            str(self.settings.sample_rate),
-            "-f",
-            "f32le",
-            "-",
-        ]
-        try:
-            completed = subprocess.run(
-                command,
-                check=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-            )
-        except (OSError, subprocess.CalledProcessError) as error:
-            raise create_operational_error(
-                family="FFMPEG",
-                user_message=(
-                    f"No se pudo leer el audio {audio_path} para buscar la voz."
+        return read_mono_audio(audio_path, self.settings.sample_rate)
+
+
+def read_mono_audio(audio_path, sample_rate):
+    """The sound of ``audio_path`` (any format FFmpeg reads) as one channel."""
+    command = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-i",
+        str(audio_path),
+        "-ac",
+        "1",
+        "-ar",
+        str(sample_rate),
+        "-f",
+        "f32le",
+        "-",
+    ]
+    try:
+        completed = subprocess.run(
+            command,
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise create_operational_error(
+            family="FFMPEG",
+            user_message=(f"No se pudo leer el audio {audio_path} para buscar la voz."),
+            recommended_action=(
+                "Comprueba que FFmpeg esté instalado y que el audio sea válido."
+            ),
+            operation="Buscar la voz en el audio",
+            resource=str(audio_path),
+            technical_metadata={
+                "stderr_summary": summarize_technical_text(
+                    getattr(error, "stderr", b"").decode("utf-8", errors="replace")
+                    if isinstance(getattr(error, "stderr", None), bytes)
+                    else str(error)
                 ),
-                recommended_action=(
-                    "Comprueba que FFmpeg esté instalado y que el audio sea válido."
-                ),
-                operation="Buscar la voz en el audio",
-                resource=str(audio_path),
-                technical_metadata={
-                    "stderr_summary": summarize_technical_text(
-                        getattr(error, "stderr", b"").decode("utf-8", errors="replace")
-                        if isinstance(getattr(error, "stderr", None), bytes)
-                        else str(error)
-                    ),
-                },
-            ) from error
-        return np.frombuffer(completed.stdout, dtype=np.float32)
+            },
+        ) from error
+    return np.frombuffer(completed.stdout, dtype=np.float32)
 
 
 def speech_regions(probabilities, settings):

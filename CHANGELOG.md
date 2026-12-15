@@ -92,6 +92,21 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Corregido
 
+- **Cada palabra de los subtítulos sale cuando se dice.** Whisper ponía algunas
+  palabras hasta 0,7 s tarde o con 0 s de duración, aunque hubiera voz. Ahora,
+  tras Whisper, un modelo de voz en español (wav2vec2, Apache 2.0, fuera de Git:
+  paso nuevo en `docs/INSTALL.md`) oye qué letra suena en cada momento y coloca
+  ahí cada palabra. Vale para GUION, IMAGEN, VIDEO, STUDIO SOLO VIDEO, EXPORTAR
+  SRT → TRANSCRIBIR y la voz en español del TRADUCTOR; SRT + VIDEO sigue
+  pintando el SRT tal cual. Valores en `config/word_alignment.json`.
+- **«Modo Conciencia | Palabra única» ya no parpadea** (GUION, IMAGEN, VIDEO y
+  STUDIO): ninguna palabra se ve menos de 0,2 s. Donde se habla demasiado
+  deprisa, se ven dos palabras juntas. Es `cue_policy.min_word_display`, que
+  cada estilo puede activar.
+- **Grupos de 3 palabras como máximo** en los estilos de `three_two_words`
+  (Podcast, Primado Negativo, Tres palabras…): uno de 4 se parte en 2 + 2, salvo
+  que el corte deje una palabra cortita al final
+  (`max_group_words` de `config/three_two_words.json`).
 - **Ningún grupo de subtítulos parpadea por debajo de 0,2 s.** Con palabras de
   0 s de Whisper, «Y TÚ NO» salía 0,03 s en «Sin interfaz»: no cabía junto al
   grupo siguiente. Ahora un grupo de `three_two_words` más corto que

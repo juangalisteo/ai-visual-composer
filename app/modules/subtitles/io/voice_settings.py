@@ -66,7 +66,14 @@ def voice_detector_settings(
 ) -> VoiceDetectorSettings:
     path = Path(path)
     document = load_settings_document(path, "detección de voz")
-    model_path = _project_file(document, "model_path", path, project_root)
+    model_path = project_file(
+        document,
+        "model_path",
+        path,
+        project_root,
+        "detección de voz",
+        "models/vad/silero_vad.onnx",
+    )
     speech = _probability(document, "speech_threshold", path)
     silence = _probability(document, "silence_threshold", path)
     if silence > speech:
@@ -178,7 +185,7 @@ def positive_int(document, key, path, subject):
 
 def seconds(document, key, path, subject="detección de voz"):
     value = require_key(document, key, path, subject)
-    if not _number(value) or value < 0:
+    if not is_number(value) or value < 0:
         raise settings_error(
             f"En «{_display(path)}», «{key}» debe ser un número de segundos "
             "mayor o igual que 0.",
@@ -192,7 +199,7 @@ def seconds(document, key, path, subject="detección de voz"):
 
 def _probability(document, key, path):
     value = require_key(document, key, path, "detección de voz")
-    if not _number(value) or not 0 < value < 1:
+    if not is_number(value) or not 0 < value < 1:
         raise settings_error(
             f"En «{_display(path)}», «{key}» debe ser un número entre 0 y 1.",
             f"Escriba en «{key}» un número, por ejemplo 0.5.",
@@ -203,8 +210,9 @@ def _probability(document, key, path):
     return float(value)
 
 
-def _project_file(document, key, path, project_root):
-    value = require_key(document, key, path, "detección de voz")
+def project_file(document, key, path, project_root, subject, example):
+    """The file ``key`` declares: relative, and inside the project."""
+    value = require_key(document, key, path, subject)
     root = Path(os.path.abspath(project_root or Path.cwd()))
     declared = Path(value.strip()) if isinstance(value, str) else None
     if declared is not None and value.strip() and not declared.anchor:
@@ -214,15 +222,14 @@ def _project_file(document, key, path, project_root):
     raise settings_error(
         f"En «{_display(path)}», «{key}» debe ser un archivo relativo, dentro "
         "de la carpeta del proyecto.",
-        f"Escriba en «{key}» un archivo del proyecto, por ejemplo "
-        "models/vad/silero_vad.onnx.",
+        f"Escriba en «{key}» un archivo del proyecto, por ejemplo {example}.",
         path,
-        "detección de voz",
+        subject,
         key=key,
     )
 
 
-def _number(value):
+def is_number(value):
     return (
         not isinstance(value, bool)
         and isinstance(value, (int, float))

@@ -298,9 +298,9 @@ crea el modelo de corte que pide `cue_policy.mode` a través de
 |---|---|---|
 | `single_line` | Una línea cada vez, cortada por sentido: corta en las pausas, prefiere cortar en la puntuación y evita acabar una línea en una preposición, un artículo o una conjunción, o dejar una palabra sola al final | `max_chars_per_line`, `min_duration`, `max_duration`; `syllabify` (solo con `continuous_karaoke`) |
 | `cumulative_line` | Una línea que crece palabra a palabra dentro de cada frase; solo se ve una línea a la vez | Las de `single_line` |
-| `three_two_words` | Grupos de 3 y 2 palabras alternos o, con `fixed_chunk_size`, grupos de ese número de palabras. La puntuación cierra el grupo y una palabra acabada en «-mente» va sola. Una palabra cortita (`config/three_two_words.json`: «y», «de», «la»…) nunca va sola ni cierra un grupo: va con la palabra siguiente aunque el grupo pase `max_chars_per_line` hasta `extra_chars`; si ni así cabe, pasa al grupo siguiente (o, si el grupo es solo de cortitas, se lleva la palabra igualmente). Un último grupo de una sola palabra se junta con el anterior si caben en el máximo más `extra_chars`, y un grupo con tiempos más corto que `min_group_seconds` (no da tiempo a leerlo), también si sus palabras duran 0 s, se junta con el siguiente, o con el anterior si cierra frase, si van seguidos y caben. Si no se puede juntar, dura `min_group_seconds`: toma el silencio de después, lo que le sobra del mínimo al grupo siguiente, el silencio de antes y lo que le sobra al anterior, sin solaparse (un grupo de 0 s con silencio detrás de al menos el mínimo, o pegado al siguiente, sigue como antes). Con tiempos por palabra, cada grupo va del inicio de su primera palabra al final de la última: `min_duration` no lo adelanta ni lo solapa con el siguiente (SUB-T) | `max_chars_per_line`, `min_duration`, `max_duration`, `fixed_chunk_size` (opcional) |
+| `three_two_words` | Grupos de 3 y 2 palabras alternos o, con `fixed_chunk_size`, grupos de ese número de palabras. La puntuación cierra el grupo y una palabra acabada en «-mente» va sola. Una palabra cortita (`config/three_two_words.json`: «y», «de», «la»…) nunca va sola ni cierra un grupo: va con la palabra siguiente aunque el grupo pase `max_chars_per_line` hasta `extra_chars`; si ni así cabe, pasa al grupo siguiente (o, si el grupo es solo de cortitas, se lleva la palabra igualmente). Un último grupo de una sola palabra se junta con el anterior si caben en el máximo más `extra_chars`, y un grupo con tiempos más corto que `min_group_seconds` (no da tiempo a leerlo), también si sus palabras duran 0 s, se junta con el siguiente, o con el anterior si cierra frase, si van seguidos y caben. Si no se puede juntar, dura `min_group_seconds`: toma el silencio de después, lo que le sobra del mínimo al grupo siguiente, el silencio de antes y lo que le sobra al anterior, sin solaparse (un grupo de 0 s con silencio detrás de al menos el mínimo, o pegado al siguiente, sigue como antes). Con tiempos por palabra, cada grupo va del inicio de su primera palabra al final de la última: `min_duration` no lo adelanta ni lo solapa con el siguiente (SUB-T). Un grupo tiene como máximo `max_group_words` palabras (3): uno de 4 se parte en 2 + 2 si ningún trozo queda acabado en cortita («nada más \| que hablar.»); si no hay corte limpio («ya se te revelará»), se queda entero (SUB-T2) | `max_chars_per_line`, `min_duration`, `max_duration`, `fixed_chunk_size` (opcional) |
 | `two_lines` | Hasta dos líneas equilibradas en largo | Las de `three_two_words` sin `fixed_chunk_size`; `max_lines` (tiene que ser 2) y `balance_ratio_threshold` (0,5–1,0; si falta, 0,75) |
-| `word_by_word` | Una palabra cada vez | `min_duration`, `max_duration`, `micro_cues` |
+| `word_by_word` | Una palabra cada vez | `min_duration`, `max_duration`, `micro_cues`, `min_word_display` (opcional) |
 | `rolling_window` | Una ventana de hasta `window_size` palabras que avanza una palabra cada vez; empieza por la palabra que suena y, si no cabe en `max_chars_per_line`, pierde palabras por el final | `window_size` (≥ 2), `max_chars_per_line` |
 | `roll_up` | Líneas sucesivas de ancho fijo; con pintado dinámico, las últimas `visible_lines` suben como en un rótulo ([apartado 6](#6-pintado-estático-y-dinámico)) | `max_chars_per_line`, `visible_lines` (2, 3 o 4) |
 | `acoustic_burst` | Un bloque por cada tramo de voz entre pausas, con un tope de letras | `hard_max_chars` |
@@ -311,6 +311,16 @@ crea el modelo de corte que pide `cue_policy.mode` a través de
 `min_display_seconds` segundos se alarga o se une a su vecina, sin quitar
 palabras. Los fotogramas por segundo salen del perfil operacional
 (`video_style.fps`, o `studio.output.fps` en STUDIO).
+
+`min_word_display` (opcional, solo `word_by_word` con tiempos por palabra;
+SUB-T2): ninguna palabra se ve menos de `seconds` segundos. Toma el silencio de
+después o tiempo de las palabras siguientes, que entonces salen algo más tarde:
+nunca antes de su voz ni más de `max_delay_seconds` después. Donde se habla
+demasiado deprisa para eso, se juntan dos palabras (las menos posibles, y sin
+pasar por encima de un signo si se puede evitar). Con esta clave no se aplica
+`micro_cues`. Las dos claves son obligatorias si se declara; si falta o no vale
+una, error CONFIG. La llevan los cuatro «Modo Conciencia | Palabra única» (GUION,
+IMAGEN, VIDEO y STUDIO), con 0,2 y 0,15; los demás estilos, no.
 
 **Con y sin tiempos por palabra.** Si hay tiempos de Whisper utilizables, el
 modo agrupa las palabras con ellos. En GUION, IMAGEN y VIDEO esos tiempos

@@ -4,6 +4,7 @@ from app.modules.subtitles.modes.base import BaseSubtitleModel
 from app.modules.subtitles.modes.letter_timing import distribute_by_letters
 from app.modules.subtitles.policies.micro_cues import MicroCuePolicy
 from app.modules.subtitles.policies.punctuation import PunctuationPolicy
+from app.modules.subtitles.policies.word_display import MinWordDisplay
 from app.shared.config_contract import (
     require_bool,
     require_float,
@@ -83,6 +84,7 @@ class WordByWordModel(BaseSubtitleModel):
             raise ValueError(
                 "cue_policy.render_fps debe ser superior a cero."
             )
+        self.min_word_display = MinWordDisplay.from_cue_policy(config)
         self.last_micro_cue_stats = None
 
     def optimize(self, blocks, timing=None):
@@ -129,6 +131,9 @@ class WordByWordModel(BaseSubtitleModel):
         return optimized_blocks
 
     def _optimize_with_timing(self, timing):
+        if self.min_word_display is not None:
+            return self._optimize_with_min_display(timing)
+
         optimized_blocks = []
         new_index = 1
         policy = self._micro_cue_policy()
@@ -149,6 +154,19 @@ class WordByWordModel(BaseSubtitleModel):
             new_index += 1
 
         return optimized_blocks
+
+    def _optimize_with_min_display(self, timing):
+        """No word shorter than ``min_word_display`` (SUB-T2); it also covers
+        what ``micro_cues`` does, so that policy is not applied."""
+        words = tuple(word for word in timing.words if self._format_word(word.text))
+        return [
+            f"{index}\n"
+            f"{self._seconds_to_time(start)} --> {self._seconds_to_time(end)}\n"
+            f"{' '.join(self._format_word(word.text) for word in shown)}"
+            for index, (start, end, shown) in enumerate(
+                self.min_word_display.cues(words), start=1
+            )
+        ]
 
     def _micro_cue_policy(self):
         return MicroCuePolicy(

@@ -22,6 +22,10 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
     joins the one before when both fit in the limit plus ``extra_chars``.
     With word times, ``min_duration`` never moves a group: groups keep the
     times of their words.
+
+    SUB-T2: no group holds more than ``max_group_words`` words: a longer one
+    is cut where no short word is left alone nor closing a group, four words
+    in 2 + 2. Without such a cut it stays as it is.
     """
 
     _PATTERN = (3, 2)
@@ -260,9 +264,42 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
             cursor += len(chunk)
             pattern_index += 1
 
-        if self.fixed_chunk_size is not None:
-            return chunks
-        return self._avoid_final_orphan(chunks)
+        if self.fixed_chunk_size is None:
+            chunks = self._avoid_final_orphan(chunks)
+        return [piece for chunk in chunks for piece in self._cut_long_group(chunk)]
+
+    def _cut_long_group(self, words):
+        """``words`` in groups of at most ``max_group_words``, if there is a
+        clean cut; otherwise the least long groups with clean cuts."""
+        maximum = self.short_words.max_group_words
+        total = len(words)
+        if total <= maximum:
+            return [words]
+        # best[i]: (words over the maximum, words alone, groups), cut points.
+        best = [None] * (total + 1)
+        best[0] = ((0, 0, 0), ())
+        for end in range(1, total + 1):
+            if end < total and self._is_short(words[end - 1]):
+                continue
+            for start in range(end):
+                if best[start] is None:
+                    continue
+                size = end - start
+                if size == 1 and (total == maximum + 1 or self._is_short(words[start])):
+                    continue
+                cost, cuts = best[start]
+                candidate = (
+                    (
+                        cost[0] + max(0, size - maximum),
+                        cost[1] + (size == 1),
+                        cost[2] + 1,
+                    ),
+                    (*cuts, end),
+                )
+                if best[end] is None or candidate < best[end]:
+                    best[end] = candidate
+        cuts = best[total][1]
+        return [words[start:end] for start, end in zip((0, *cuts), cuts)]
 
     def _ends_with_adverb_suffix(self, word):
         text = self._word_text(word).strip().lower()
@@ -340,7 +377,8 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         before when it closes a sentence, if they follow each other (a gap
         under ``significant_gap_threshold``), no sentence ends between them,
         neither holds a word in -mente and together they fit in
-        ``max_chars_per_line`` plus ``extra_chars``. Groups of no length (words
+        ``max_chars_per_line`` plus ``extra_chars`` and in
+        ``max_group_words``. Groups of no length (words
         of 0 s) join the same way (PN3); the ones that cannot join get their
         time in ``_readable_times``.
         """
@@ -425,6 +463,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
             and not any(
                 self._ends_with_adverb_suffix(word) for word in (*first, *second)
             )
+            and len(first) + len(second) <= self.short_words.max_group_words
             and self._fits(first + second, limit)
         )
 

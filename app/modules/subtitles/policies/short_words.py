@@ -4,7 +4,9 @@
 nor close a group (``short_words``, such as «y», «de», «la»); ``extra_chars``,
 how many characters over the style's ``max_chars_per_line`` a group may grow
 to keep a short word with the word after it (or a last word with the group
-before it); and ``min_group_seconds``: a timed group shorter than this cannot
+before it); ``max_group_words``, how many words a group may hold (SUB-T2: a
+longer one is cut, unless every cut would leave a short word alone or closing
+a group); and ``min_group_seconds``: a timed group shorter than this cannot
 be read, so it joins the next group (or the one before, when it closes a
 sentence) if both fit in that limit. Every key is required.
 """
@@ -29,6 +31,7 @@ _SUBJECT = "los grupos de three_two_words"
 class ShortWordSettings:
     words: frozenset[str]
     extra_chars: int
+    max_group_words: int
     min_group_seconds: float
 
     def is_short(self, text):
@@ -53,6 +56,7 @@ def short_word_settings(path=SHORT_WORDS_SETTINGS_PATH) -> ShortWordSettings:
     return ShortWordSettings(
         words=frozenset(normalized_word(word) for word in words),
         extra_chars=positive_int(document, "extra_chars", path, _SUBJECT),
+        max_group_words=positive_int(document, "max_group_words", path, _SUBJECT),
         min_group_seconds=seconds(document, "min_group_seconds", path, _SUBJECT),
     )
 

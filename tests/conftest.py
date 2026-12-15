@@ -41,20 +41,21 @@ def _whisper_cuda_cache_outside_the_project(request, monkeypatch, tmp_path_facto
 class _NoVoiceCorrection:
     """Leaves Whisper's files as they are (see ``_no_voice_detector_model``)."""
 
-    def ensure_available(self):
+    def ensure_available(self, language):
         return None
 
-    def apply(self, subtitle_path, timing_path, audio_path):
+    def apply(self, subtitle_path, timing_path, audio_path, language):
         return []
 
 
 @pytest.fixture(autouse=True)
 def _no_voice_detector_model(request, monkeypatch):
     """``SubtitleBuilder`` fits Whisper's times to the voice with Silero VAD,
-    whose model (models/vad/silero_vad.onnx) is not in Git: GitHub's tests do
-    not have it. Tests get a correction that changes nothing; the correction
-    itself is tested with a fake detector. Tests that need the real one ask for
-    it with ``@pytest.mark.real_voice_detection``."""
+    whose model (models/vad/silero_vad.onnx) is not in Git, nor is the one that
+    places each word (models/alignment/): GitHub's tests do not have them.
+    Tests get a correction that changes nothing; the correction itself is
+    tested with a fake detector. Tests that need the real one ask for it with
+    ``@pytest.mark.real_voice_detection``."""
     if "real_voice_detection" not in request.keywords:
         monkeypatch.setattr(
             "app.modules.subtitles.io.subtitle_builder.WhisperVoiceCorrection",

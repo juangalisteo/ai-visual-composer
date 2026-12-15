@@ -5,5 +5,6 @@
         "con", "por", "sin", "mi", "tu", "su"
     ],
     "extra_chars": 6,
+    "max_group_words": 3,
     "min_group_seconds": 0.2
 }

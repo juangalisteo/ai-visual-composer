@@ -252,13 +252,14 @@ def test_solo_video_groups_the_phrase_in_2_or_3_words_as_it_comes():
 
     # A comma or a full stop closes the group. SUB-T: a short word («me»,
     # «y») never stays alone, so its group may pass 16 letters by the extra
-    # characters of config/three_two_words.json.
+    # characters of config/three_two_words.json. SUB-T2: 3 words at most.
     assert cues == [
         "Dame un minuto",
         "y soy bueno,",
         "dame una hora",
         "y no",
-        "hay quien me pare,",
+        "hay quien",
+        "me pare,",
         "dame seis meses",
         "y soy invencible.",
     ]
