@@ -76,12 +76,12 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   identidad renombrados a `primado_negativo_con_interfaz`.
 - **PRIMADO NEGATIVO: «Tres palabras» pasa a ser «Primado Negativo | Sin
   interfaz».** Es el estilo de los vídeos a pantalla completa, sin marco.
-  Gotham Narrow Bold blanca en MAYÚSCULAS, con sus tildes y con ¿? ¡! y …,
-  sin comas ni puntos, sin contorno ni caja y con una sombra negra muy suave
-  para que se lea sobre zonas claras. En SOLO VIDEO, grupos de 1 a 3 palabras
-  según la voz (12 letras como máximo); nada en pantalla en los silencios ni en
-  la música. Sin animación. La primera línea está siempre a ~77,5 % de la
-  altura (mayúscula de 40 px); si un grupo no cabe, pasa a dos líneas con la
+  Montserrat Medium blanca (viene con el proyecto) en MAYÚSCULAS, con sus
+  tildes y con ¿? ¡! y …, sin comas ni puntos, sin contorno ni caja y con una
+  sombra negra muy suave para que se lea sobre zonas claras. En SOLO VIDEO,
+  grupos de 1 o 2 palabras, a veces 3, según la voz (10 letras como máximo);
+  nada en pantalla en los silencios ni en la música. Sin animación. La primera
+  línea está siempre a ~70 % de la altura (mayúscula de 34 px); si un grupo no cabe, pasa a dos líneas con la
   misma letra y la segunda va debajo. En SRT + VIDEO se pinta el SRT tal cual,
   en mayúsculas. Archivo e identidad renombrados a
   `primado_negativo_sin_interfaz`.

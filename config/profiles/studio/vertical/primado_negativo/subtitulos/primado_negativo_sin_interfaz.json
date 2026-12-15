@@ -6,7 +6,7 @@
   "display_name": "Primado Negativo | Sin interfaz",
   "cue_policy": {
     "mode": "three_two_words",
-    "max_chars_per_line": 12,
+    "max_chars_per_line": 10,
     "min_duration": 1.0,
     "max_duration": 3.0,
     "significant_gap_threshold": 0.35,
@@ -27,10 +27,10 @@
     }
   },
   "render_style": {
-    "font": "gotham narrow bold",
+    "font": "montserrat medium",
     "font_size": 10,
-    "scale_x": 105.0,
-    "scale_y": 105.0,
+    "scale_x": 100.0,
+    "scale_y": 100.0,
     "bold": false,
     "primary_colour": "&H00FFFFFF",
     "outline_colour": "&H00000000",
@@ -40,7 +40,7 @@
     "shadow": 1,
     "shadow_blur": 2.0,
     "alignment": 8,
-    "margin_v": 218,
+    "margin_v": 196,
     "margin_l": 15,
     "margin_r": 15,
     "offset": 0.0,

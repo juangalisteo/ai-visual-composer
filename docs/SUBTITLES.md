@@ -173,16 +173,17 @@ SOLO VIDEO cada subtítulo es un grupo de 2–3 palabras según la voz
 (`three_two_words`, 16 letras como máximo, con las reglas de SUB-T), con sus
 comas y su punto.
 
-«Sin interfaz» es para los vídeos a pantalla completa (sin marco): Gotham
-Narrow Bold en MAYÚSCULAS (`text_case: uppercase`, con sus tildes y con ¿? ¡!
-y …), sin comas ni puntos (`remove_commas` y `remove_periods`), blanca, sin
-contorno ni caja, con una sombra negra muy suave (`shadow` 1, `back_colour`
+«Sin interfaz» es para los vídeos a pantalla completa (sin marco): Montserrat
+Medium en MAYÚSCULAS (`text_case: uppercase`, con sus tildes y con ¿? ¡! y …),
+sin comas ni puntos (`remove_commas` y `remove_periods`), blanca, sin contorno
+ni caja, con una sombra negra muy suave (`shadow` 1, `back_colour`
 `&HB0000000`, `shadow_blur` 2) para que se lea sobre zonas claras. Grupos de
-1 a 3 palabras según la voz (`three_two_words` con las reglas de SUB-T, 12
-letras como máximo: con 16, como «Con interfaz», un tercio de los grupos de una
-prueba real pasaban de 3 palabras); nada en pantalla en los silencios. Sin animación. La primera línea está siempre a
-~77,5 % de la altura (centro de la mayúscula a 1489 px de 1920; mayúscula de
-40 px: `font_size` 10 con `scale_x` y `scale_y` 105, `margin_v` 218); si un
+1 o 2 palabras, a veces 3, según la voz (`three_two_words` con las reglas de
+SUB-T, 10 letras como máximo); las palabras cortas («de», «la», «que»…) no se
+quedan solas y pueden alargar el grupo hasta 6 letras más. Nada en pantalla en
+los silencios. Sin animación. La primera línea está siempre a ~70 % de la altura
+(centro de la mayúscula a ~1344 px de 1920; mayúscula de 34 px: `font_size` 10
+con `scale_x` y `scale_y` 100, `margin_v` 196); si un
 grupo no cabe en 996 px, pasa a dos líneas del mismo tamaño y la segunda va
 debajo, como en «Con interfaz». En SRT + VIDEO se pinta el SRT tal cual, solo
 en mayúsculas (con sus comas, si las tiene). La coma corta el grupo antes de

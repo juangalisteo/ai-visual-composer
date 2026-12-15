@@ -714,7 +714,7 @@ vídeo final                se pinta con el render_style del perfil (apartado 18
   de `assets/fonts/` y se declaran en `config/fonts.json` (nombre, alias,
   archivo y reserva). libass solo usa la instancia por defecto de una fuente
   variable, así que cada grosor que no sea ese va en su archivo fijo
-  (Montserrat Black, Playfair Display SemiBold Italic); un nombre que no está en
+  (Montserrat Medium y Black, Playfair Display SemiBold Italic); un nombre que no está en
   `assets/fonts/` lo busca entre las fuentes del sistema. `assets/fonts/` solo
   lleva fuentes (libass intenta abrir todo lo que hay): las licencias van en
   `assets/licenses/`.
@@ -1447,7 +1447,7 @@ El modelo de Ollama está en la sección `translator` de `config/ai.json`
   la generación de imágenes) y `tools/`.
 - La configuración: `config/` y `prompts/`.
 - `tests/`.
-- `assets/`: las fuentes Anton, Oswald, Montserrat Black y Playfair Display SemiBold Italic, sus licencias (`assets/licenses/`) y `assets/README.md`.
+- `assets/`: las fuentes Anton, Oswald, Montserrat Medium y Black y Playfair Display SemiBold Italic, sus licencias (`assets/licenses/`) y `assets/README.md`.
 - Los `.txt` de `input/` (vacíos), las carpetas de `input/studio/` (con su
   `.gitkeep`) y el README de `input/traductor/`.
 - La documentación (`docs/`, README, CHANGELOG, LICENSE), `requirements.txt`

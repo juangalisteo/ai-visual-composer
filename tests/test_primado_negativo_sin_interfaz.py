@@ -1,10 +1,10 @@
-"""«Primado Negativo | Sin interfaz», the STUDIO vertical style of PN2.
+"""«Primado Negativo | Sin interfaz», the STUDIO vertical style of PN2 and PN4.
 
-For full-screen videos (no frame): Gotham Narrow Bold in CAPITALS (with its
+For full-screen videos (no frame): Montserrat Medium in CAPITALS (with its
 accents and with ¿? ¡! …), without commas or full stops, white with a very
 soft black shadow, no border or box, centred, without effects. SOLO VIDEO
-groups 1-3 words as the voice goes (three_two_words, 12 letters). The first line always
-has its centre at ~1489 px of 1920 (~77.5 %) and its capitals ~40 px high;
+groups 1-2 words, seldom 3, as the voice goes (three_two_words, 10 letters). The
+first line always has its centre at ~1344 px of 1920 (~70 %) and its capitals ~34 px high;
 a group wider than the margins wraps to two lines of the same size, the
 second one below. Every value comes from the profile's config.
 """
@@ -107,8 +107,9 @@ def test_it_is_in_its_family_with_its_menu_name():
 def test_its_look_comes_from_its_config():
     profile = _profile()
     style = _style()
-    assert FontManager().declaration(style.font).name == "Gotham Narrow Bold"
-    # The font is already the bold one: libass would make it thicker.
+    font = FontManager().declaration(style.font)
+    assert (font.name, font.file) == ("Montserrat Medium", "Montserrat-Medium.ttf")
+    # Medium as it is: libass would make it thicker.
     assert style.bold is False
     assert style.primary_colour == "&H00FFFFFF"
     # No border or box; a black shadow, mostly transparent and blurred.
@@ -128,8 +129,8 @@ def test_it_groups_the_words_as_con_interfaz_in_shorter_groups():
     con_interfaz = json.loads(CON_INTERFAZ_PATH.read_text(encoding="utf-8"))
     cue_policy = _profile().cue_policy
     assert cue_policy["mode"] == "three_two_words"
-    # 12 letters (16 in «Con interfaz»): groups of 1-3 words as the voice goes.
-    assert cue_policy["max_chars_per_line"] == 12
+    # 10 letters (16 in «Con interfaz»): mostly groups of 1-2 words.
+    assert cue_policy["max_chars_per_line"] == 10
     assert {key: cue_policy[key] for key in GROUPING_KEYS} == {
         key: con_interfaz["cue_policy"][key] for key in GROUPING_KEYS
     }
@@ -139,8 +140,8 @@ def test_it_groups_the_words_as_con_interfaz_in_shorter_groups():
 def test_in_1080x1920_its_size_place_and_shadow():
     style = AssVisualScaleNormalizer().normalize(_style(), WIDTH, HEIGHT)
     assert style.font_size == 67
-    assert (style.scale_x, style.scale_y) == (105.0, 105.0)
-    assert style.margin_v == 1453
+    assert (style.scale_x, style.scale_y) == (100.0, 100.0)
+    assert style.margin_v == 1307
     assert style.shadow == 7
     assert WIDTH - style.margin_l - style.margin_r == 996
 
@@ -262,14 +263,8 @@ def test_each_srt_line_is_one_plain_dialogue(tmp_path):
         assert all(tag not in line for line in dialogues)
 
 
-def _gotham_file():
-    declaration = FontManager().declaration("gotham narrow bold")
-    return FontManager.FONTS_DIR / declaration.file
-
-
 @pytest.mark.skipif(
-    shutil.which("ffmpeg") is None or not _gotham_file().is_file(),
-    reason="Hacen falta FFmpeg y Gotham Narrow Bold (fuera de Git) para pintar.",
+    shutil.which("ffmpeg") is None, reason="Hace falta FFmpeg para pintar."
 )
 class TestRealPainting:
     """Painted by FFmpeg/libass as STUDIO paints it (``ass`` filter)."""
@@ -329,10 +324,10 @@ class TestRealPainting:
             )
         return result
 
-    def test_the_first_line_is_centred_at_1489_with_capitals_of_40_px(self, tmp_path):
+    def test_the_first_line_is_centred_at_1344_with_capitals_of_34_px(self, tmp_path):
         [(top, bottom, left, right)] = self._painted_lines(tmp_path, "HHHH")
-        assert abs((top + bottom) / 2 - 1489) <= 4
-        assert abs((bottom - top + 1) - 40) <= 2
+        assert abs((top + bottom) / 2 - 1344) <= 4
+        assert abs((bottom - top + 1) - 34) <= 2
         assert abs((left + right) / 2 - WIDTH / 2) <= 2
 
     def test_a_long_group_wraps_to_two_lines_of_the_same_size(self, tmp_path):
