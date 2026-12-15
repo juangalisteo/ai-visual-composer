@@ -175,8 +175,9 @@ comas y su punto.
 
 «Sin interfaz» es para los vídeos a pantalla completa (sin marco): Montserrat
 Medium en MAYÚSCULAS (`text_case: uppercase`, con sus tildes y con ¿? ¡! y …),
-sin comas ni puntos (`remove_commas` y `remove_periods`), blanca, sin contorno,
-caja ni sombra (`shadow` 0): sobre zonas muy claras contrasta menos. Grupos de
+sin comas ni puntos (`remove_commas` y `remove_periods`), blanca, sin contorno
+ni caja, con una sombra negra muy suave (`shadow` 1, `back_colour`
+`&HB0000000`, `shadow_blur` 2) para que se lea sobre zonas claras. Grupos de
 1 o 2 palabras, a veces 3, según la voz (`three_two_words` con las reglas de
 SUB-T, 10 letras como máximo); las palabras cortas («de», «la», «que»…) no se
 quedan solas y pueden alargar el grupo hasta 6 letras más. Nada en pantalla en
