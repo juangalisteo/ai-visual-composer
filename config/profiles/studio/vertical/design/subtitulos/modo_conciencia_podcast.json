@@ -27,8 +27,8 @@
     }
   },
   "render_style": {
-    "font": "oswald",
-    "font_size": 20,
+    "font": "poppins semibold",
+    "font_size": 22,
     "bold": false,
     "primary_colour": "&H00FFFFFF",
     "outline_colour": "&H80000000",
