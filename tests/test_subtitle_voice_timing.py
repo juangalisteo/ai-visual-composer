@@ -241,7 +241,9 @@ def test_the_builder_checks_the_detector_before_whisper(tmp_path, monkeypatch):
             model="dummy_model", device="cpu", language="Spanish"
         ),
         voice_correction=WhisperVoiceCorrection(
-            detector=SileroVoiceDetector(DETECTOR), settings=SETTINGS
+            detector=SileroVoiceDetector(DETECTOR),
+            settings=SETTINGS,
+            aligner=_NoAligner(),
         ),
         model_dir=tmp_path / "models",
     )
@@ -250,6 +252,16 @@ def test_the_builder_checks_the_detector_before_whisper(tmp_path, monkeypatch):
         builder.build(audio_path=audio, output_path=tmp_path / "voz.srt")
 
     assert "Falta el detector de voz" in caught.value.context.user_message
+
+
+class _NoAligner:
+    """No word alignment (SUB-T2): its tests are in test_word_alignment.py."""
+
+    def supports(self, language):
+        return False
+
+    def ensure_available(self, language):
+        return None
 
 
 class _FakeDetector:
@@ -286,8 +298,8 @@ def test_the_correction_rewrites_whisper_json_and_srt(tmp_path):
     )
 
     removed = WhisperVoiceCorrection(
-        detector=_FakeDetector(((0.6, 2.0),)), settings=SETTINGS
-    ).apply(srt, timing, tmp_path / "voz.wav")
+        detector=_FakeDetector(((0.6, 2.0),)), settings=SETTINGS, aligner=_NoAligner()
+    ).apply(srt, timing, tmp_path / "voz.wav", "Spanish")
 
     data = json.loads(timing.read_text(encoding="utf-8"))
     assert removed == ["Gracias por ver"]
@@ -335,7 +347,9 @@ def test_the_builder_warns_about_text_without_voice(tmp_path, monkeypatch, capsy
             model="dummy_model", device="cpu", language="Spanish"
         ),
         voice_correction=WhisperVoiceCorrection(
-            detector=_FakeDetector(((0.9, 1.5),)), settings=SETTINGS
+            detector=_FakeDetector(((0.9, 1.5),)),
+            settings=SETTINGS,
+            aligner=_NoAligner(),
         ),
         model_dir=tmp_path / "models",
     ).build(audio_path=audio, output_path=tmp_path / "out" / "voz.srt")
@@ -381,7 +395,16 @@ def test_a_missing_voice_key_is_a_config_error(tmp_path, loader, key):
     assert f"no declara «{key}»" in caught.value.context.user_message
 
 
-@pytest.mark.parametrize("key", ["short_words", "extra_chars", "min_group_seconds"])
+@pytest.mark.parametrize(
+    "key",
+    [
+        "short_words",
+        "can_close_group",
+        "extra_chars",
+        "max_group_words",
+        "min_group_seconds",
+    ],
+)
 def test_a_missing_short_word_key_is_a_config_error(tmp_path, key):
     document = json.loads(
         Path("config/three_two_words.json").read_text(encoding="utf-8")
@@ -427,7 +450,9 @@ PUNCTUATION = {
 
 SHORT = ShortWordSettings(
     words=frozenset({"y", "a", "de", "una", "la", "un", "me"}),
+    can_close_group=frozenset(),
     extra_chars=6,
+    max_group_words=3,
     min_group_seconds=0.2,
 )
 
@@ -442,7 +467,11 @@ def _model(max_chars=16, extra_chars=6):
             "punctuation": PUNCTUATION,
         },
         short_words=ShortWordSettings(
-            words=SHORT.words, extra_chars=extra_chars, min_group_seconds=0.2
+            words=SHORT.words,
+            can_close_group=SHORT.can_close_group,
+            extra_chars=extra_chars,
+            max_group_words=3,
+            min_group_seconds=0.2,
         ),
     )
 
@@ -563,7 +592,8 @@ def test_8_a_segment_that_ends_in_a_short_word_goes_on_with_the_next():
         )
     )
 
-    assert texts == ["John va a venir."]
+    # Four words: 2 + 2 (SUB-T2).
+    assert texts == ["John va", "a venir."]
 
 
 def test_a_short_word_before_a_mente_word_goes_with_it():
@@ -645,9 +675,10 @@ def test_the_gap_split_keeps_a_short_word_with_the_next():
     assert any(text.startswith("y soy") for text in texts)
 
 
-def test_4_a_group_too_short_to_read_joins_the_next():
+def test_4_a_group_too_short_to_read_never_joins_past_the_maximum():
     # Whisper put «Y tú» 0,6 s before the voice: moved to it, «Y tú no»
-    # would last 0,03 s.
+    # would last 0,03 s. Joined, it would hold 6 words: it stays and lasts
+    # the minimum (SUB-T2).
     groups = _groups(
         _model().optimize(
             [],
@@ -668,8 +699,7 @@ def test_4_a_group_too_short_to_read_joins_the_next():
         )
     )
 
-    assert groups[0] == ("00:00:45,870", "00:00:46,420", "Y tú no vas a hacer")
-    assert all(text != "Y tú no" for _, _, text in groups)
+    assert groups[0] == ("00:00:45,870", "00:00:46,070", "Y tú no")
 
 
 def test_a_group_too_short_never_joins_across_a_sentence():

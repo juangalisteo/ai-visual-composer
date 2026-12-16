@@ -60,7 +60,9 @@ class SubtitleBuilder:
             else WhisperRepetitionFilter()
         )
         # SUB-T: the word times are fitted to the voice of the audio
-        # (config/voice_detection.json and its Silero VAD model).
+        # (config/voice_detection.json and its Silero VAD model), after
+        # placing each word where it is heard (SUB-T2,
+        # config/word_alignment.json).
         self.voice_correction = (
             voice_correction
             if voice_correction is not None
@@ -130,7 +132,7 @@ class SubtitleBuilder:
             ) from error
 
         # Before Whisper: without the voice detector nothing goes on.
-        self.voice_correction.ensure_available()
+        self.voice_correction.ensure_available(transcription_config.language)
         whisper_environment = self._whisper_environment()
         model_dir = self._whisper_model_dir()
 
@@ -226,6 +228,7 @@ class SubtitleBuilder:
                 generated_srt,
                 generated_json,
                 audio_path,
+                transcription_config.language,
             ):
                 ProgressLogger.info(
                     f"AVISO: se ha quitado texto sin voz: «{text}»"

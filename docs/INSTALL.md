@@ -619,6 +619,39 @@ STUDIO SOLO VIDEO y EXPORTAR SRT · TRANSCRIBIR, TRADUCTOR) se para antes de
 empezar con un error que dice qué falta y remite a este apartado: nunca sigue
 sin detector. STUDIO SRT + VIDEO no lo necesita (no transcribe).
 
+### Alineador de palabras (wav2vec2)
+
+Silero dice dónde hay voz, pero no qué palabra es. Para que cada palabra salga
+cuando se dice, el programa compara sus letras con lo que oye un modelo de voz
+en español, **wav2vec2 XLSR-53** convertido a ONNX. Usa `onnxruntime` y `numpy`,
+ya instalados; solo hace falta el modelo, que no va en Git (`models/`):
+
+```text
+models/alignment/wav2vec2-xlsr-53-es/model.onnx     unos 632 MB
+models/alignment/wav2vec2-xlsr-53-es/vocab.json     380 bytes
+```
+
+Descárgalos desde la raíz del proyecto (siempre la misma versión):
+
+```powershell
+New-Item -ItemType Directory -Force "models\alignment\wav2vec2-xlsr-53-es" | Out-Null
+$u = "https://huggingface.co/subiclip/wav2vec2-xlsr-53-es-onnx/resolve/367f244bdd8d4f125d660510adb04798fba8c42a"
+curl.exe -L -o "models\alignment\wav2vec2-xlsr-53-es\model.onnx" "$u/model.onnx"
+curl.exe -L -o "models\alignment\wav2vec2-xlsr-53-es\vocab.json" "$u/vocab.json"
+Get-FileHash "models\alignment\wav2vec2-xlsr-53-es\model.onnx"
+```
+
+El SHA-256 de `model.onnx` tiene que ser
+`67503BE8FAFC9378862982803EB296A106C296002F26B2AFE5925C7528AB2AA1`.
+
+Licencia: **Apache 2.0**, compatible con la GPL-3.0-or-later del proyecto.
+Modelo de Jonatas Grosman (`jonatasgrosman/wav2vec2-large-xlsr-53-spanish`) sobre
+XLSR-53 de Meta AI; conversión a ONNX de Subiclip. Trabaja en el procesador, no
+en la tarjeta gráfica. Como con Silero, si falta, lo que transcribe en español se
+para antes de empezar con un error que remite a este apartado. Un idioma sin
+modelo en `config/word_alignment.json` (el inglés de los vídeos del TRADUCTOR)
+no lo necesita: sus tiempos se ajustan solo con Silero.
+
 ---
 
 ## 12. Entorno de referencia validado en Windows (Triton)
@@ -971,6 +1004,7 @@ Antes de considerar lista la instalación local:
 [ ] Modelo de Whisper en models/whisper/weights/ (o se descarga ahí solo)
 [ ] Whisper disponible
 [ ] Modelo de Silero VAD en models/vad/silero_vad.onnx
+[ ] Modelo wav2vec2 en models/alignment/wav2vec2-xlsr-53-es/ (model.onnx y vocab.json)
 [ ] Assets propios en su sitio, si los usas (música, overlays; ver assets/README.md)
 [ ] Configuración del proyecto revisada
 [ ] La compilación de Python pasa

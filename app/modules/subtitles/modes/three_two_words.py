@@ -22,6 +22,13 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
     joins the one before when both fit in the limit plus ``extra_chars``.
     With word times, ``min_duration`` never moves a group: groups keep the
     times of their words.
+
+    SUB-T2: no group holds more than ``max_group_words`` words: a longer one
+    is cut where no short word is left alone nor closing a group (the ones in
+    ``can_close_group``, such as «que», may close it), four words in 2 + 2.
+    SUB-T2b: without such a cut, four words go in 3 + 1 if the last one is
+    not short («y sin una / iniciación»); only then may any short word close
+    the piece of three. If that one is short too, the group stays as it is.
     """
 
     _PATTERN = (3, 2)
@@ -199,7 +206,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
                     )
                     regular_group = []
 
-                chunks.append((*leading, word))
+                chunks.extend(self._cut_long_group((*leading, word)))
                 continue
 
             regular_group.append(word)
@@ -260,9 +267,57 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
             cursor += len(chunk)
             pattern_index += 1
 
-        if self.fixed_chunk_size is not None:
-            return chunks
-        return self._avoid_final_orphan(chunks)
+        if self.fixed_chunk_size is None:
+            chunks = self._avoid_final_orphan(chunks)
+        return [piece for chunk in chunks for piece in self._cut_long_group(chunk)]
+
+    def _cut_long_group(self, words):
+        """``words`` in groups of at most ``max_group_words``, if the cuts
+        allowed (see the class) are enough; otherwise the least long groups."""
+        maximum = self.short_words.max_group_words
+        total = len(words)
+        if total <= maximum:
+            return [words]
+        short = [self._is_short(word) for word in words]
+        # forced[i]: the cut before words[i] leaves in front a short word that
+        # may not close a group: only valid after a full group and before a
+        # normal word alone.
+        forced = [False] * (total + 1)
+        for cut in range(1, total):
+            forced[cut] = not self.short_words.can_close(
+                self._word_text(words[cut - 1])
+            )
+        # best[i]: (words over the maximum, forced cuts, words alone, groups,
+        # groups closed by a short word that may), cut points.
+        best = [None] * (total + 1)
+        best[0] = ((0, 0, 0, 0, 0), ())
+        for end in range(1, total + 1):
+            for start in range(end):
+                size = end - start
+                if (
+                    best[start] is None
+                    or (forced[end] and size != maximum)
+                    or (forced[start] and size != 1)
+                    or (size == 1 and short[start])
+                    # Four words go in 3 + 1, never in 1 + 3.
+                    or (size == 1 and total == maximum + 1 and end < total)
+                ):
+                    continue
+                cost, cuts = best[start]
+                candidate = (
+                    (
+                        cost[0] + max(0, size - maximum),
+                        cost[1] + forced[end],
+                        cost[2] + (size == 1),
+                        cost[3] + 1,
+                        cost[4] + (end < total and short[end - 1] and not forced[end]),
+                    ),
+                    (*cuts, end),
+                )
+                if best[end] is None or candidate < best[end]:
+                    best[end] = candidate
+        cuts = best[total][1]
+        return [words[start:end] for start, end in zip((0, *cuts), cuts)]
 
     def _ends_with_adverb_suffix(self, word):
         text = self._word_text(word).strip().lower()
@@ -340,7 +395,8 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         before when it closes a sentence, if they follow each other (a gap
         under ``significant_gap_threshold``), no sentence ends between them,
         neither holds a word in -mente and together they fit in
-        ``max_chars_per_line`` plus ``extra_chars``. Groups of no length (words
+        ``max_chars_per_line`` plus ``extra_chars`` and in
+        ``max_group_words``. Groups of no length (words
         of 0 s) join the same way (PN3); the ones that cannot join get their
         time in ``_readable_times``.
         """
@@ -425,6 +481,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
             and not any(
                 self._ends_with_adverb_suffix(word) for word in (*first, *second)
             )
+            and len(first) + len(second) <= self.short_words.max_group_words
             and self._fits(first + second, limit)
         )
 

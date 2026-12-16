@@ -15,6 +15,10 @@
       "min_display_seconds": 0.05,
       "merge_preference": "next"
     },
+    "min_word_display": {
+      "seconds": 0.2,
+      "max_delay_seconds": 0.15
+    },
     "text_case": "uppercase",
     "punctuation": {
       "remove_commas": true,
