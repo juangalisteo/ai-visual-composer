@@ -142,6 +142,12 @@ letras por línea…): manda el JSON de cada uno.
 
 En total hay 91 perfiles: 79 verticales y 12 horizontales.
 
+**MODO CONCIENCIA**: «Podcast» (vertical) y «Línea única» (horizontal) van en
+Poppins SemiBold blanca con sombra; «Palabra única», en Oswald. «Podcast»:
+`font_size` 22, mayúscula de 58 px y línea base a ~1521 px de 1920 (`margin_v`
+52). «Línea única»: `font_size` 19, mayúscula de 28 px y línea base a ~972 px de
+1080 (`margin_v` 22), igual en GUION, IMAGEN, VIDEO y STUDIO.
+
 **PREMIUM** (vertical; en el menú, primero «Negrita con contorno» por su
 `menu_order`): «Negrita con contorno» es Montserrat Black en MAYÚSCULAS,
 blanca con contorno negro y sombra suave, 2–3 palabras (14 letras) centradas a
@@ -349,7 +355,7 @@ valida el bloque al descubrir el perfil.
 
 | Clave | Valores | Para qué sirve |
 |---|---|---|
-| `font` | texto | Fuente. `FontManager` traduce los alias de `config/fonts.json` (`anton`, `gotham`, `oswald`, `unisans`, `montserrat black`, `playfair display semibold`…) a las fuentes de `assets/fonts/`; otro nombre se pasa tal cual (y libass lo busca también entre las fuentes instaladas en el sistema). Una fuente variable no sirve para otro grosor: libass solo usa su instancia por defecto; hace falta el archivo fijo de ese grosor. Si falta el archivo de una fuente con reserva declarada (`gotham` y `unisans`), se usa su reserva, Anton, y la terminal avisa |
+| `font` | texto | Fuente. `FontManager` traduce los alias de `config/fonts.json` (`anton`, `gotham`, `oswald`, `poppins semibold`, `unisans`, `montserrat black`, `playfair display semibold`…) a las fuentes de `assets/fonts/`; otro nombre se pasa tal cual (y libass lo busca también entre las fuentes instaladas en el sistema). Una fuente variable no sirve para otro grosor: libass solo usa su instancia por defecto; hace falta el archivo fijo de ese grosor. Si falta el archivo de una fuente con reserva declarada (`gotham` y `unisans`), se usa su reserva, Anton, y la terminal avisa |
 | `font_size` | entero (> 0) | Tamaño de letra |
 | `bold` | booleano | Negrita |
 | `primary_colour`, `outline_colour`, `back_colour` | color ASS `&HAABBGGRR` | Texto, contorno y sombra o caja |

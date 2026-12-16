@@ -710,7 +710,7 @@ AI Visual Composer usa los assets locales del proyecto bajo:
 assets/
 ```
 
-Con el proyecto solo vienen las fuentes Anton, Oswald, Montserrat Medium y Black y
+Con el proyecto solo vienen las fuentes Anton, Oswald, Poppins SemiBold, Montserrat Medium y Black y
 Playfair Display SemiBold Italic (SIL OFL; sus licencias, en
 `assets/licenses/`). La
 música, los overlays, los efectos visuales y las fuentes Gotham Narrow Bold

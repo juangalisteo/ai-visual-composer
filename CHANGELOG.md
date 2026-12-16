@@ -64,6 +64,13 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Cambiado
 
+- **«Modo Conciencia | Podcast» y «Modo Conciencia | Línea única», en Poppins
+  SemiBold** en vez de Oswald («Palabra única» sigue en Oswald). Es más ancha, así
+  que cambian el tamaño y el margen para que las mayúsculas midan casi lo mismo
+  (Podcast, de 64 a 58 px; Línea única, de 29 a 28) y la línea base quede donde
+  estaba: Podcast, `font_size` 22 y `margin_v` 52; Línea única, 19 y 22. La fuente
+  (`Poppins-SemiBold.ttf`, SIL OFL 1.1, de Google Fonts) viene con el proyecto y su
+  licencia está en `assets/licenses/OFL_Poppins.txt`.
 - **PRIMADO NEGATIVO: «Marco» pasa a ser «Primado Negativo | Con interfaz».**
   Es el estilo de los vídeos con el marco de tira de película: el subtítulo va
   en la franja negra de debajo del clip. Gotham Narrow Bold blanca, sin
