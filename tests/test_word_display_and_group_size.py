@@ -2,6 +2,7 @@
 group of ``three_two_words`` over the maximum when there is a clean cut."""
 
 import json
+from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -163,24 +164,80 @@ def test_a_long_group_is_cut_where_no_short_word_is_left(text, groups):
     assert _groups(text) == groups
 
 
-@pytest.mark.parametrize("text", ["y que el resto", "ya se te revelará"])
-def test_four_words_without_a_clean_cut_stay_together(text):
-    assert _groups(text) == [text]
+@pytest.mark.parametrize(
+    ("text", "groups"),
+    [
+        # «que» and «ya» may close a piece.
+        ("y que el resto", ["y que", "el resto"]),
+        ("ya que el conocimiento", ["ya que", "el conocimiento"]),
+        # No clean 2 + 2: three words and a normal one alone.
+        ("ya se te revelará", ["ya se te", "revelará"]),
+        ("y sin una iniciación", ["y sin una", "iniciación"]),
+        ("ticlos y que pueden", ["ticlos y que", "pueden"]),
+        # Short words before a word in «-mente».
+        ("y de la simplemente", ["y de la", "simplemente"]),
+    ],
+)
+def test_no_group_of_four_words_is_left(text, groups):
+    assert _groups(text) == groups
 
 
-def test_no_cut_leaves_a_short_word_alone_nor_closing_a_group():
+@pytest.mark.parametrize(
+    ("text", "groups"),
+    [
+        # A cut after «que» or «ya» would leave the last short word alone.
+        ("dice y que la", ["dice y que la"]),
+        ("casa y ya se", ["casa y ya se"]),
+        # They may close a piece, but not be one.
+        ("casa de la que", ["casa de la que"]),
+        ("que de la casa", ["que de la", "casa"]),
+    ],
+)
+def test_que_and_ya_never_leave_a_short_word_alone(text, groups):
+    model = ThreeTwoWordsModel(_policy("studio", "modo_conciencia_podcast"))
+    pieces = model._cut_long_group(tuple(text.split()))
+
+    assert [" ".join(piece) for piece in pieces] == groups
+
+
+def test_every_cut_follows_the_rules():
     model = ThreeTwoWordsModel(_policy("studio", "modo_conciencia_podcast"))
     short = short_word_settings()
-    for size in range(4, 9):
-        for mask in range(2 ** (size - 1)):
-            words = tuple(
-                "la" if mask >> index & 1 else "casa" for index in range(size - 1)
-            ) + ("mesa",)
+    for size in range(4, 8):
+        for words in product(("casa", "la", "que"), repeat=size):
             pieces = model._cut_long_group(words)
             assert sum(pieces, ()) == words
-            assert not any(short.is_short(piece[-1]) for piece in pieces)
-            if size == 4 and len(pieces) > 1:
-                assert [len(piece) for piece in pieces] == [2, 2]
+            if len(pieces) == 1:
+                # Kept whole: no 2 + 2 and the last word cannot go alone.
+                assert short.is_short(words[-1]) or size > 4
+                continue
+            assert not any(
+                len(piece) == 1 and short.is_short(piece[0]) for piece in pieces
+            )
+            for piece, following in zip(pieces, pieces[1:]):
+                assert short.can_close(piece[-1]) or (
+                    len(piece) == 3 and len(following) == 1
+                )
+            if size == 4:
+                clean = short.can_close(words[1])
+                assert [len(piece) for piece in pieces] == ([2, 2] if clean else [3, 1])
+
+
+@pytest.mark.parametrize("value", ["que", [1], [""]])
+def test_a_wrong_list_of_closing_words_is_a_config_error(tmp_path, value):
+    document = json.loads(
+        Path("config/three_two_words.json").read_text(encoding="utf-8")
+    )
+    path = tmp_path / "three_two_words.json"
+    path.write_text(
+        json.dumps({**document, "can_close_group": value}), encoding="utf-8"
+    )
+
+    with pytest.raises(OperationalError) as caught:
+        short_word_settings(path)
+
+    assert caught.value.context.family == "CONFIG"
+    assert "«can_close_group»" in caught.value.context.user_message
 
 
 def test_the_maximum_comes_from_the_config():

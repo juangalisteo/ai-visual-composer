@@ -104,9 +104,11 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   deprisa, se ven dos palabras juntas. Es `cue_policy.min_word_display`, que
   cada estilo puede activar.
 - **Grupos de 3 palabras como máximo** en los estilos de `three_two_words`
-  (Podcast, Primado Negativo, Tres palabras…): uno de 4 se parte en 2 + 2, salvo
-  que el corte deje una palabra cortita al final
-  (`max_group_words` de `config/three_two_words.json`).
+  (Podcast, Primado Negativo, Tres palabras…): uno de 4 se parte en 2 + 2 («ya
+  que / el conocimiento») o, si el corte deja una palabra cortita al final, en
+  3 + 1 («y sin una / iniciación»), siempre que la que queda sola no sea cortita.
+  «Que» y «ya» sí pueden cerrar un trozo (`max_group_words` y `can_close_group`
+  de `config/three_two_words.json`).
 - **Ningún grupo de subtítulos parpadea por debajo de 0,2 s.** Con palabras de
   0 s de Whisper, «Y TÚ NO» salía 0,03 s en «Sin interfaz»: no cabía junto al
   grupo siguiente. Ahora un grupo de `three_two_words` más corto que

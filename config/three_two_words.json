@@ -4,6 +4,7 @@
         "lo", "un", "una", "en", "que", "se", "me", "te", "le", "ya", "ni",
         "con", "por", "sin", "mi", "tu", "su"
     ],
+    "can_close_group": ["que", "ya"],
     "extra_chars": 6,
     "max_group_words": 3,
     "min_group_seconds": 0.2

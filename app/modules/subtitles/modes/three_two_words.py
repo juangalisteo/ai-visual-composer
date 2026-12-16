@@ -24,8 +24,11 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
     times of their words.
 
     SUB-T2: no group holds more than ``max_group_words`` words: a longer one
-    is cut where no short word is left alone nor closing a group, four words
-    in 2 + 2. Without such a cut it stays as it is.
+    is cut where no short word is left alone nor closing a group (the ones in
+    ``can_close_group``, such as «que», may close it), four words in 2 + 2.
+    SUB-T2b: without such a cut, four words go in 3 + 1 if the last one is
+    not short («y sin una / iniciación»); only then may any short word close
+    the piece of three. If that one is short too, the group stays as it is.
     """
 
     _PATTERN = (3, 2)
@@ -203,7 +206,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
                     )
                     regular_group = []
 
-                chunks.append((*leading, word))
+                chunks.extend(self._cut_long_group((*leading, word)))
                 continue
 
             regular_group.append(word)
@@ -269,30 +272,45 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         return [piece for chunk in chunks for piece in self._cut_long_group(chunk)]
 
     def _cut_long_group(self, words):
-        """``words`` in groups of at most ``max_group_words``, if there is a
-        clean cut; otherwise the least long groups with clean cuts."""
+        """``words`` in groups of at most ``max_group_words``, if the cuts
+        allowed (see the class) are enough; otherwise the least long groups."""
         maximum = self.short_words.max_group_words
         total = len(words)
         if total <= maximum:
             return [words]
-        # best[i]: (words over the maximum, words alone, groups), cut points.
+        short = [self._is_short(word) for word in words]
+        # forced[i]: the cut before words[i] leaves in front a short word that
+        # may not close a group: only valid after a full group and before a
+        # normal word alone.
+        forced = [False] * (total + 1)
+        for cut in range(1, total):
+            forced[cut] = not self.short_words.can_close(
+                self._word_text(words[cut - 1])
+            )
+        # best[i]: (words over the maximum, forced cuts, words alone, groups,
+        # groups closed by a short word that may), cut points.
         best = [None] * (total + 1)
-        best[0] = ((0, 0, 0), ())
+        best[0] = ((0, 0, 0, 0, 0), ())
         for end in range(1, total + 1):
-            if end < total and self._is_short(words[end - 1]):
-                continue
             for start in range(end):
-                if best[start] is None:
-                    continue
                 size = end - start
-                if size == 1 and (total == maximum + 1 or self._is_short(words[start])):
+                if (
+                    best[start] is None
+                    or (forced[end] and size != maximum)
+                    or (forced[start] and size != 1)
+                    or (size == 1 and short[start])
+                    # Four words go in 3 + 1, never in 1 + 3.
+                    or (size == 1 and total == maximum + 1 and end < total)
+                ):
                     continue
                 cost, cuts = best[start]
                 candidate = (
                     (
                         cost[0] + max(0, size - maximum),
-                        cost[1] + (size == 1),
-                        cost[2] + 1,
+                        cost[1] + forced[end],
+                        cost[2] + (size == 1),
+                        cost[3] + 1,
+                        cost[4] + (end < total and short[end - 1] and not forced[end]),
                     ),
                     (*cuts, end),
                 )

@@ -397,7 +397,13 @@ def test_a_missing_voice_key_is_a_config_error(tmp_path, loader, key):
 
 @pytest.mark.parametrize(
     "key",
-    ["short_words", "extra_chars", "max_group_words", "min_group_seconds"],
+    [
+        "short_words",
+        "can_close_group",
+        "extra_chars",
+        "max_group_words",
+        "min_group_seconds",
+    ],
 )
 def test_a_missing_short_word_key_is_a_config_error(tmp_path, key):
     document = json.loads(
@@ -444,6 +450,7 @@ PUNCTUATION = {
 
 SHORT = ShortWordSettings(
     words=frozenset({"y", "a", "de", "una", "la", "un", "me"}),
+    can_close_group=frozenset(),
     extra_chars=6,
     max_group_words=3,
     min_group_seconds=0.2,
@@ -461,6 +468,7 @@ def _model(max_chars=16, extra_chars=6):
         },
         short_words=ShortWordSettings(
             words=SHORT.words,
+            can_close_group=SHORT.can_close_group,
             extra_chars=extra_chars,
             max_group_words=3,
             min_group_seconds=0.2,
