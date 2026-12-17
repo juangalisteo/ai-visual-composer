@@ -30,7 +30,6 @@ from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 
 
 class RecordingRunner:
-
     def __init__(self):
         self.command = None
 
@@ -40,7 +39,6 @@ class RecordingRunner:
 
 
 class DurationValidator:
-
     def __init__(self):
         self.profile = None
 
@@ -80,7 +78,9 @@ def _standard_subtitle_key(style):
     )
 
 
-def _summary_request(subtitle_profile_key, input_mode=StudioInputMode.SRT_VIDEO, plan=None):
+def _summary_request(
+    subtitle_profile_key, input_mode=StudioInputMode.SRT_VIDEO, plan=None
+):
     return ApplicationExecutionRequest(
         project_name="video-audio-srt",
         overwrite_project=False,
@@ -165,9 +165,7 @@ def test_video_audio_srt_menu_uses_operational_format_and_never_asks_for_music(
         video_path=video_path,
         audio_path=audio_path,
         subtitle_path=(
-            Path("input/studio/video_audio_srt/human.srt")
-            if subtitles
-            else None
+            Path("input/studio/video_audio_srt/human.srt") if subtitles else None
         ),
     )
     assert controller._select_from_list.call_args_list[0].args == ((True, False),)
@@ -231,7 +229,9 @@ def test_input_requires_required_files_and_ignores_srt_when_disabled():
             "1\n00:00:00,000 --> 00:00:01,000\nDos\n",
             encoding="utf-8",
         )
-        with pytest.raises(StudioVideoAudioSrtInputError, match="seleccionar un archivo SRT"):
+        with pytest.raises(
+            StudioVideoAudioSrtInputError, match="seleccionar un archivo SRT"
+        ):
             service.create_plan(True)
 
 
@@ -285,10 +285,12 @@ def test_input_candidates_are_ordered_and_selected_individually():
         candidates = service.discover(True)
 
         assert tuple(path.name for path in candidates.videos) == (
-            "alpha.mp4", "zeta.mp4",
+            "alpha.mp4",
+            "zeta.mp4",
         )
         assert tuple(path.name for path in candidates.audios) == (
-            "audio-a.flac", "audio-z.mp3",
+            "audio-a.flac",
+            "audio-z.mp3",
         )
         assert tuple(path.name for path in candidates.subtitles) == ("a.srt", "z.srt")
         assert service.create_plan(
@@ -430,9 +432,7 @@ def test_video_audio_srt_subtitle_selection_uses_real_profiles_without_original(
     controller._print = messages.append
     controller._select_from_list = Mock(side_effect=(family, descriptor))
 
-    selected = controller._select_studio_video_audio_srt_subtitle_profile(
-        profile_key
-    )
+    selected = controller._select_studio_video_audio_srt_subtitle_profile(profile_key)
 
     assert selected == descriptor.key
     assert "ORIGINAL" not in "\n".join(messages)
@@ -540,9 +540,7 @@ def test_short_audio_can_be_completed_with_music_only_in_the_final_gap():
 @pytest.mark.parametrize("style", ("single_line", "word_by_word"))
 def test_render_uses_the_common_studio_style_for_human_srt(style):
     profile_key, profile, resolver = _profile_and_subtitles()
-    subtitle_profile = resolver.load(
-        _standard_subtitle_key(style)
-    )
+    subtitle_profile = resolver.load(_standard_subtitle_key(style))
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         video, audio, subtitle = _write_sources(root, with_subtitle=True)
@@ -574,9 +572,7 @@ def test_render_uses_the_common_studio_style_for_human_srt(style):
 @pytest.mark.parametrize("style", ("single_line", "word_by_word"))
 def test_human_srt_is_preserved_without_whisper_or_transformers(style):
     profile_key, profile, resolver = _profile_and_subtitles()
-    subtitle_profile = resolver.load(
-        _standard_subtitle_key(style)
-    )
+    subtitle_profile = resolver.load(_standard_subtitle_key(style))
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         video, audio, subtitle = _write_sources(root, with_subtitle=True)
@@ -603,16 +599,19 @@ def test_human_srt_is_preserved_without_whisper_or_transformers(style):
             output_path_resolver=resolver_output,
             service=renderer,
         )
-        with patch(
-            "app.modules.studio.execution_coordinator."
-            "ExternalMediaSubtitlePreparationService"
-        ) as whisper, patch(
-            "app.modules.studio.execution_coordinator.SubtitleCueTransformer"
-        ) as transformer:
-                result = StudioExecutionCoordinator().run_video_audio_srt(
-                    StudioVideoAudioSrtPlan(video, audio, subtitle),
-                    **options,
-                )
+        with (
+            patch(
+                "app.modules.studio.execution_coordinator."
+                "ExternalMediaSubtitlePreparationService"
+            ) as whisper,
+            patch(
+                "app.modules.studio.execution_coordinator.SubtitleCueTransformer"
+            ) as transformer,
+        ):
+            result = StudioExecutionCoordinator().run_video_audio_srt(
+                StudioVideoAudioSrtPlan(video, audio, subtitle),
+                **options,
+            )
 
         whisper.assert_not_called()
         transformer.assert_not_called()
@@ -634,14 +633,16 @@ def test_human_srt_is_preserved_without_whisper_or_transformers(style):
 
 def test_human_srt_allows_only_a_visual_uppercase_derivative():
     profile_key, profile, resolver = _profile_and_subtitles()
-    subtitle_profile = resolver.load(
-        _standard_subtitle_key("single_line")
-    )
-    subtitle_profile = type("UppercaseProfile", (), {
-        "key": subtitle_profile.key,
-        "cue_policy": {**subtitle_profile.cue_policy, "text_case": "uppercase"},
-        "render_style": subtitle_profile.render_style,
-    })()
+    subtitle_profile = resolver.load(_standard_subtitle_key("single_line"))
+    subtitle_profile = type(
+        "UppercaseProfile",
+        (),
+        {
+            "key": subtitle_profile.key,
+            "cue_policy": {**subtitle_profile.cue_policy, "text_case": "uppercase"},
+            "render_style": subtitle_profile.render_style,
+        },
+    )()
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         video, audio, subtitle = _write_sources(root, with_subtitle=True)
@@ -690,9 +691,10 @@ def test_subtitle_display_name_falls_back_when_profile_does_not_exist():
         "test_family",
     )
 
-    assert studio_summary._subtitle_display_name(
-        _summary_request(missing_key)
-    ) == "dummy_profile"
+    assert (
+        studio_summary._subtitle_display_name(_summary_request(missing_key))
+        == "dummy_profile"
+    )
 
 
 def test_subtitle_display_name_falls_back_on_resolver_operational_error():
@@ -738,10 +740,13 @@ def test_video_audio_srt_summary_identifies_all_required_inputs_and_durations():
         generated_subtitle_path=Path("output/subtitles/final.srt"),
     )
     summary = Mock()
-    with patch.object(studio_summary, "PipelineSummary", return_value=summary), patch.object(
-        studio_summary,
-        "_subtitle_display_name",
-        return_value="Línea única",
+    with (
+        patch.object(studio_summary, "PipelineSummary", return_value=summary),
+        patch.object(
+            studio_summary,
+            "_subtitle_display_name",
+            return_value="Línea única",
+        ),
     ):
         studio_summary.print_studio_summary(request, result, 1.0)
 
@@ -764,7 +769,9 @@ def test_video_audio_srt_summary_identifies_all_required_inputs_and_durations():
 
 
 @pytest.mark.parametrize("with_timing", (True, False))
-def test_render_hands_the_word_times_to_the_subtitle_preparation(with_timing, monkeypatch):
+def test_render_hands_the_word_times_to_the_subtitle_preparation(
+    with_timing, monkeypatch
+):
     # J3c: the words file beside the SRT reaches the ASS of this mode.
     _, profile, resolver = _profile_and_subtitles()
     subtitle_profile = resolver.load(_standard_subtitle_key("single_line"))

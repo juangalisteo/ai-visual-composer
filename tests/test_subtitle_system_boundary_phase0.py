@@ -97,7 +97,9 @@ def test_phase0_standard_selection_preserves_system_operational_projection(
     manager = ConfigManager(operational_profile_key=operational_key)
     resolver = SubtitleProfileResolver()
     descriptor = resolver.discover_profiles_for_family(
-        component, profile_format, "estandar",
+        component,
+        profile_format,
+        "estandar",
     )[0]
 
     before = _operational_projection(
@@ -122,7 +124,9 @@ def test_phase0_standard_profiles_are_subtitle_specialists(component, profile_fo
     resolver = SubtitleProfileResolver()
 
     descriptors = resolver.discover_profiles_for_family(
-        component, profile_format, "estandar",
+        component,
+        profile_format,
+        "estandar",
     )
     assert descriptors
 
@@ -152,7 +156,9 @@ def test_phase0_design_vertical_identity_and_subtitle_payload_are_preserved(
 ):
     subtitle_resolver = SubtitleProfileResolver()
     descriptors = subtitle_resolver.discover_profiles_for_family(
-        component, "vertical", "design",
+        component,
+        "vertical",
+        "design",
     )
     assert descriptors
 
@@ -185,20 +191,26 @@ def test_phase1_design_selection_keeps_system_operational_projection(
     system_key = _operational_key(component, "vertical")
     subtitle_resolver = SubtitleProfileResolver()
     subtitle_key = subtitle_resolver.discover_profiles_for_family(
-        component, "vertical", "design",
+        component,
+        "vertical",
+        "design",
     )[0].key
     standard_key = subtitle_resolver.discover_profiles_for_family(
-        component, "vertical", "estandar",
+        component,
+        "vertical",
+        "estandar",
     )[0].key
 
     manager = ConfigManager(operational_profile_key=system_key)
     before = _operational_projection(
-        manager.get_profile_config(), component,
+        manager.get_profile_config(),
+        component,
     )
     standard = manager.get_subtitle_profile_by_key(standard_key)
     design = manager.get_subtitle_profile_by_key(subtitle_key)
     after = _operational_projection(
-        manager.get_profile_config(), component,
+        manager.get_profile_config(),
+        component,
     )
 
     assert standard.key.family == "estandar"
@@ -212,7 +224,9 @@ def test_phase3_studio_loads_design_subtitle_identity_without_composition():
     design_subtitle_key = next(
         descriptor.key
         for descriptor in resolver.discover_profiles_for_family(
-            "studio", "vertical", "design",
+            "studio",
+            "vertical",
+            "design",
         )
         if descriptor.profile_id == "modo_conciencia_palabra_unica"
     )
@@ -231,7 +245,9 @@ def test_phase3_studio_loads_selected_design_profile_without_mode_coupling():
     system_key = _operational_key(ProfileComponent.STUDIO, "vertical")
     resolver = SubtitleProfileResolver()
     descriptors = resolver.discover_profiles_for_family(
-        "studio", "vertical", "design",
+        "studio",
+        "vertical",
+        "design",
     )
     assert descriptors
 
@@ -253,7 +269,9 @@ def test_phase0_design_subtitle_choice_must_not_replace_system_profile_key():
     descriptor = next(
         item
         for item in SubtitleProfileResolver().discover_profiles_for_family(
-            "guion", "vertical", "design",
+            "guion",
+            "vertical",
+            "design",
         )
         if item.display_name == "Modo Conciencia | Palabra única"
     )

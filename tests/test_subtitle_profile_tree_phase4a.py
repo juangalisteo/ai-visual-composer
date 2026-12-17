@@ -12,7 +12,6 @@ from app.shared.subtitle_profile_identity import SubtitleProfileKey
 
 
 class SubtitleProfileTreePhase4ATest(unittest.TestCase):
-
     COMPONENTS = ("guion", "imagen", "video")
     FORMATS = ("horizontal", "vertical")
     MODES = {
@@ -128,9 +127,9 @@ class SubtitleProfileTreePhase4ATest(unittest.TestCase):
         actual = {
             path
             for component in self.COMPONENTS
-            for path in Path(
-                "config/profiles"
-            ).glob(f"{component}/*/estandar/subtitulos/*.json")
+            for path in Path("config/profiles").glob(
+                f"{component}/*/estandar/subtitulos/*.json"
+            )
         }
 
         self.assertTrue(self._expected_paths().issubset(actual))
@@ -147,13 +146,13 @@ class SubtitleProfileTreePhase4ATest(unittest.TestCase):
 
                 self.assertEqual(
                     {
-                    "component",
-                    "format",
-                    "family",
-                    "profile_id",
-                    "display_name",
-                    "cue_policy",
-                    "render_style",
+                        "component",
+                        "format",
+                        "family",
+                        "profile_id",
+                        "display_name",
+                        "cue_policy",
+                        "render_style",
                     },
                     set(profile),
                 )
@@ -234,9 +233,7 @@ class SubtitleProfileTreePhase4ATest(unittest.TestCase):
             )
 
             with self.subTest(path=path):
-                loaded = ConfigManager().get_subtitle_profile_by_key(
-                    subtitle_key
-                )
+                loaded = ConfigManager().get_subtitle_profile_by_key(subtitle_key)
 
             self.assertEqual(path, loaded.path)
             self.assertEqual(self._load(path)["cue_policy"], loaded.cue_policy)
@@ -266,7 +263,8 @@ class SubtitleProfileTreePhase4ATest(unittest.TestCase):
                         Path("config/profiles")
                         / component
                         / profile_format
-                        / "estandar" / "subtitulos"
+                        / "estandar"
+                        / "subtitulos"
                         / f"subtitulo_{component}_{profile_format}_{suffix}.json",
                     )
 
@@ -277,7 +275,9 @@ class SubtitleProfileTreePhase4ATest(unittest.TestCase):
     def _display_name_for(profile_format, mode):
         if mode == "single_line":
             return "Línea única"
-        return "Palabra única" if profile_format == "vertical" else "Palabra por palabra"
+        return (
+            "Palabra única" if profile_format == "vertical" else "Palabra por palabra"
+        )
 
     def _load(self, path):
         return json.loads(Path(path).read_text(encoding="utf-8"))

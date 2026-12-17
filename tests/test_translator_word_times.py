@@ -8,7 +8,10 @@ from types import SimpleNamespace
 import pytest
 
 from app.cli.translator_summary import print_translator_summary
-from app.core.execution_request import ApplicationExecutionRequest, TranslatorExecutionRequest
+from app.core.execution_request import (
+    ApplicationExecutionRequest,
+    TranslatorExecutionRequest,
+)
 from app.modules.translator.execution_coordinator import TranslatorExecutionCoordinator
 from app.modules.translator.final_video import (
     FinalVideoMaker,
@@ -27,7 +30,12 @@ from app.modules.video.subtitles.ass_subtitle_builder import AssSubtitleBuilder
 from app.shared.operational_error import OperationalError
 from app.shared.profile_identity import ProfileComponent
 from app.shared.subtitle_profile_identity import SubtitleProfileKey
-from tests.test_translator_final_video import TIMELINE, _small, needs_ffmpeg, render_inputs  # noqa: F401
+from tests.test_translator_final_video import (
+    TIMELINE,
+    _small,
+    needs_ffmpeg,
+    render_inputs,  # noqa: F401
+)
 from tests.translator_fakes import DUBBING_RULES, VOICE_CONFIG, FakeDubber, FakeProbe
 
 
@@ -54,7 +62,11 @@ def test_each_word_of_the_translation_takes_the_time_whisper_heard():
         _heard(("hola", 0.25, 0.5), ("Que", 0.55, 0.7), ("tal.", 0.72, 1.1)),
     )
     # The text is the translation's; case and accents do not stop the match.
-    assert _words(result) == [("Hola,", 0.25, 0.5), ("¿qué", 0.55, 0.7), ("tal?", 0.72, 1.1)]
+    assert _words(result) == [
+        ("Hola,", 0.25, 0.5),
+        ("¿qué", 0.55, 0.7),
+        ("tal?", 0.72, 1.1),
+    ]
     assert (result.heard, result.total) == (3, 3)
 
 
@@ -85,7 +97,11 @@ def test_every_word_stays_inside_its_phrase_and_lasts_at_least_a_millisecond():
         _heard(("cuatro", 4.9, 5.2), ("cinco", 5.9, 6.05)),
     )
     words = _words(result)
-    assert words[:3] == [("uno", 0.2, 0.201), ("dos", 0.201, 0.202), ("tres", 0.202, 0.204)]
+    assert words[:3] == [
+        ("uno", 0.2, 0.201),
+        ("dos", 0.201, 0.202),
+        ("tres", 0.202, 0.204),
+    ]
     # A heard word that goes out of its phrase is cut at its edges.
     assert words[3:] == [("cuatro", 5.0, 5.2), ("cinco", 5.9, 6.0)]
 
@@ -162,9 +178,12 @@ def _cues(path):
     for block in path.read_text(encoding="utf-8").strip().split("\n\n"):
         lines = block.splitlines()
         begin, finish = (
-            sum(float(part) * factor for part, factor in zip(
-                stamp.replace(",", ".").split(":"), (3600, 60, 1)
-            ))
+            sum(
+                float(part) * factor
+                for part, factor in zip(
+                    stamp.replace(",", ".").split(":"), (3600, 60, 1)
+                )
+            )
             for stamp in lines[1].split(" --> ")
         )
         cues.append((round(begin, 3), round(finish, 3), " ".join(lines[2:])))
@@ -181,7 +200,9 @@ def test_a_highlighted_word_splits_each_phrase_as_guion_with_its_words_file(tmp_
 
     # Two phrases one right after the other: no block takes words of both.
     phrases = (
-        SimpleNamespace(start=0.0, end=3.0, spanish="En el centro de la teoría está esta creencia"),
+        SimpleNamespace(
+            start=0.0, end=3.0, spanish="En el centro de la teoría está esta creencia"
+        ),
         SimpleNamespace(start=3.0, end=5.0, spanish="de que estás salvando al mundo."),
     )
     timeline = SimpleNamespace(phrases=phrases)
@@ -194,7 +215,12 @@ def test_a_highlighted_word_splits_each_phrase_as_guion_with_its_words_file(tmp_
     work = tmp_path / "work"
     work.mkdir()
     result = FinalVideoMaker(service=Service()).make(
-        profiles, timeline, tmp_path / "v.mp4", tmp_path / "mix.wav", output, work,
+        profiles,
+        timeline,
+        tmp_path / "v.mp4",
+        tmp_path / "mix.wav",
+        output,
+        work,
         word_timing=timing,
     )
     subtitles = output.parent.parent / "subtitles"
@@ -208,12 +234,16 @@ def test_a_highlighted_word_splits_each_phrase_as_guion_with_its_words_file(tmp_
     # The limits of the profile, as in GUION: one line of at most 14 characters,
     # or 6 more (extra_chars) to keep a short word with its word (SUB-T).
     assert all(len(text) <= 14 + 6 for _, _, text in cues)
-    assert not any(text.split()[-1].lower() in {"de", "la", "al", "el"} for _, _, text in cues[:-1])
+    assert not any(
+        text.split()[-1].lower() in {"de", "la", "al", "el"} for _, _, text in cues[:-1]
+    )
     # Each block inside its phrase, none over the next one.
     for begin, finish, text in cues:
         phrase = next(p for p in phrases if p.start <= begin < p.end)
         assert finish <= phrase.end
-        assert set(text.lower().split()) <= set(phrase.spanish.lower().replace(".", "").split())
+        assert set(text.lower().split()) <= set(
+            phrase.spanish.lower().replace(".", "").split()
+        )
     assert all(cues[i][1] <= cues[i + 1][0] for i in range(len(cues) - 1))
     assert result.word_times_path == subtitles / "p_palabras.json"
     saved = json.loads(result.word_times_path.read_text(encoding="utf-8"))["words"]
@@ -221,9 +251,12 @@ def test_a_highlighted_word_splits_each_phrase_as_guion_with_its_words_file(tmp_
     plan, options = rendered[0]
     assert plan.subtitle_path == result.painted_subtitle_path
     # Every block lights up its words with their time.
-    assert AssSubtitleBuilder().cues_without_word_times(
-        result.painted_subtitle_path, options["subtitle_timing"]
-    ) == 0
+    assert (
+        AssSubtitleBuilder().cues_without_word_times(
+            result.painted_subtitle_path, options["subtitle_timing"]
+        )
+        == 0
+    )
 
 
 def test_any_other_style_shares_each_phrase_among_its_blocks_by_letters(tmp_path):
@@ -234,7 +267,8 @@ def test_any_other_style_shares_each_phrase_among_its_blocks_by_letters(tmp_path
 
     phrases = (
         SimpleNamespace(
-            start=0.0, end=4.0,
+            start=0.0,
+            end=4.0,
             spanish="Si puedo ayudar a salvar al mundo de problemas, estoy dispuesto a hacerlo.",
         ),
         SimpleNamespace(start=4.0, end=5.0, spanish="Estoy dispuesto."),
@@ -247,8 +281,12 @@ def test_any_other_style_shares_each_phrase_among_its_blocks_by_letters(tmp_path
     work = tmp_path / "work"
     work.mkdir()
     result = FinalVideoMaker(service=Service()).make(
-        profiles, SimpleNamespace(phrases=phrases), tmp_path / "v.mp4",
-        tmp_path / "mix.wav", output, work,
+        profiles,
+        SimpleNamespace(phrases=phrases),
+        tmp_path / "v.mp4",
+        tmp_path / "mix.wav",
+        output,
+        work,
     )
     assert result.word_times_path is None
     cues = _cues(result.painted_subtitle_path)
@@ -260,19 +298,28 @@ def test_any_other_style_shares_each_phrase_among_its_blocks_by_letters(tmp_path
     # Back to back, each block's time by its letters.
     assert all(first[i][1] == first[i + 1][0] for i in range(len(first) - 1))
     for begin, finish, text in first:
-        assert finish - begin == pytest.approx(4.0 * len(text) / sum(len(t) for _, _, t in first), abs=0.15)
+        assert finish - begin == pytest.approx(
+            4.0 * len(text) / sum(len(t) for _, _, t in first), abs=0.15
+        )
     assert cues[-1] == (4.0, 5.0, "Estoy dispuesto.")
 
 
 @needs_ffmpeg
 def test_the_final_video_with_a_highlighted_word(render_inputs):  # noqa: F811
-    profiles = _small(resolve_profiles(REAL, "vertical", True, subtitle_profile_key=PREMIUM))
+    profiles = _small(
+        resolve_profiles(REAL, "vertical", True, subtitle_profile_key=PREMIUM)
+    )
     timing = phrase_word_times(
         ((phrase.start, phrase.end, phrase.spanish) for phrase in TIMELINE.phrases), ()
     ).timing
     result = FinalVideoMaker().make(
-        profiles, TIMELINE, render_inputs.video, render_inputs.mix, render_inputs.output,
-        render_inputs.work, word_timing=timing,
+        profiles,
+        TIMELINE,
+        render_inputs.video,
+        render_inputs.mix,
+        render_inputs.output,
+        render_inputs.work,
+        word_timing=timing,
     )
     assert result.video_path.is_file()
     assert result.duration == pytest.approx(3.0, abs=0.05)
@@ -290,7 +337,9 @@ class Settings:
         return LongPhraseRules(8.0, 2.0, (",",), 0.3)
 
     def output_names(self):
-        return TranslatorOutputNames("_en.srt", "_es.srt", "_b.txt", "_v.mp3", "EN", "ES")
+        return TranslatorOutputNames(
+            "_en.srt", "_es.srt", "_b.txt", "_v.mp3", "EN", "ES"
+        )
 
     def dubbing_rules(self):
         return DUBBING_RULES
@@ -307,9 +356,20 @@ class VideoMaker:
     def __init__(self):
         self.word_timings = []
 
-    def make(self, profiles, timeline, video_path, mix_path, output_path, work_dir, word_timing=None):
+    def make(
+        self,
+        profiles,
+        timeline,
+        video_path,
+        mix_path,
+        output_path,
+        work_dir,
+        word_timing=None,
+    ):
         self.word_timings.append(word_timing)
-        return FinalVideoResult(Path(output_path), timeline.duration, 1.0, None, None, None)
+        return FinalVideoResult(
+            Path(output_path), timeline.duration, 1.0, None, None, None
+        )
 
 
 def _run(tmp_path, profiles):
@@ -332,7 +392,9 @@ def _run(tmp_path, profiles):
     result = TranslatorExecutionCoordinator(
         settings,
         SimpleNamespace(transcribe=lambda path: (words, 1.0)),
-        SimpleNamespace(prepare=lambda: None, translate=lambda phrases: (translated, 2.0)),
+        SimpleNamespace(
+            prepare=lambda: None, translate=lambda phrases: (translated, 2.0)
+        ),
         dubber=FakeDubber(),
         voice_config=VOICE_CONFIG,
         video_maker=video_maker,
@@ -360,16 +422,29 @@ def test_with_a_highlighted_word_whisper_listens_to_the_dubbed_voice(tmp_path):
     result, listened, video_maker, settings = _run(tmp_path, profiles)
     assert listened == [tmp_path / "output" / "p" / "p_v.mp3"]
     assert settings.calls == ["voice_language"]
-    assert [word.text for word in video_maker.word_timings[0].words] == ["Hola.", "Adiós."]
-    assert (result.heard_words, result.timed_words, result.word_times_seconds) == (2, 2, 2.5)
+    assert [word.text for word in video_maker.word_timings[0].words] == [
+        "Hola.",
+        "Adiós.",
+    ]
+    assert (result.heard_words, result.timed_words, result.word_times_seconds) == (
+        2,
+        2,
+        2.5,
+    )
 
 
 def test_any_other_style_paints_as_before_without_listening(tmp_path):
-    result, listened, video_maker, settings = _run(tmp_path, resolve_profiles(REAL, "vertical", True))
+    result, listened, video_maker, settings = _run(
+        tmp_path, resolve_profiles(REAL, "vertical", True)
+    )
     assert listened == []
     assert settings.calls == []
     assert video_maker.word_timings == [None]
-    assert (result.heard_words, result.timed_words, result.word_times_seconds) == (None, None, None)
+    assert (result.heard_words, result.timed_words, result.word_times_seconds) == (
+        None,
+        None,
+        None,
+    )
 
 
 def test_the_summary_says_how_many_words_got_their_time(tmp_path, capsys):
@@ -381,11 +456,18 @@ def test_the_summary_says_how_many_words_got_their_time(tmp_path, capsys):
         operational_profile_key=None,
         subtitle_profile_key=PREMIUM,
         route=TranslatorExecutionRequest(
-            "vertical", TranslatorVideo(Path("v.mp4"), 3.0, 720, 1280, 0), True, "test_voice"
+            "vertical",
+            TranslatorVideo(Path("v.mp4"), 3.0, 720, 1280, 0),
+            True,
+            "test_voice",
         ),
     )
-    settings = SimpleNamespace(formats=lambda: (TranslatorFormat("vertical", "Vertical", "portrait"),))
+    settings = SimpleNamespace(
+        formats=lambda: (TranslatorFormat("vertical", "Vertical", "portrait"),)
+    )
     print_translator_summary(request, result, 10.0, settings=settings)
     screen = capsys.readouterr().out
     assert re.search(r"^Palabras a su tiempo\.+ 2 de 2$", screen, re.MULTILINE)
-    assert re.search(r"^Tiempos de palabras \(Whisper\)\.+ 2,50 s$", screen, re.MULTILINE)
+    assert re.search(
+        r"^Tiempos de palabras \(Whisper\)\.+ 2,50 s$", screen, re.MULTILINE
+    )

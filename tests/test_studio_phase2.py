@@ -56,7 +56,6 @@ def _load_studio_profile(profile_key):
 
 
 class StudioPhase2Test(unittest.TestCase):
-
     def setUp(self):
         self.profile_key = OperationalProfileKey(
             "studio", "vertical", "studio_vertical"
@@ -64,8 +63,10 @@ class StudioPhase2Test(unittest.TestCase):
         self.profile = _load_studio_profile(self.profile_key)
         self.subtitle_profile = SubtitleProfileResolver().load(
             SubtitleProfileKey(
-                "studio", "vertical",
-                "subtitulo_studio_vertical_linea_unica", "estandar",
+                "studio",
+                "vertical",
+                "subtitulo_studio_vertical_linea_unica",
+                "estandar",
             )
         )
         self.source_info = MediaInfo(
@@ -116,14 +117,17 @@ class StudioPhase2Test(unittest.TestCase):
 
         base_path = Path("output/studio/subtitles/result.srt")
         derived_path = Path("output/studio/subtitles/result_three_two_words.srt")
-        with patch.object(
-            StudioExecutionCoordinator,
-            "persist_subtitle_base",
-            return_value=base_path,
-        ), patch.object(
-            StudioExecutionCoordinator,
-            "persist_render_subtitle",
-            return_value=derived_path,
+        with (
+            patch.object(
+                StudioExecutionCoordinator,
+                "persist_subtitle_base",
+                return_value=base_path,
+            ),
+            patch.object(
+                StudioExecutionCoordinator,
+                "persist_render_subtitle",
+                return_value=derived_path,
+            ),
         ):
             result = StudioExecutionCoordinator().run_standard(
                 subtitle_profile_key=self.subtitle_profile.key,
@@ -161,11 +165,14 @@ class StudioPhase2Test(unittest.TestCase):
             subtitle_profile_key=self.subtitle_profile.key,
             route=StudioExecutionRequest(input_mode=StudioInputMode.SRT_VIDEO),
         )
-        with patch.object(StudioExecutionCoordinator, "run_standard") as studio, patch(
-            "app.core.start.ProjectManager"
-        ) as projects, patch("app.modules.standard.execution_coordinator.VideoBuilder") as video, patch(
-            "app.modules.standard.execution_coordinator.SrtOptimizer"
-        ) as optimizer:
+        with (
+            patch.object(StudioExecutionCoordinator, "run_standard") as studio,
+            patch("app.core.start.ProjectManager") as projects,
+            patch("app.modules.standard.execution_coordinator.VideoBuilder") as video,
+            patch(
+                "app.modules.standard.execution_coordinator.SrtOptimizer"
+            ) as optimizer,
+        ):
             run_application(request=request)
 
         studio.assert_called_once()
@@ -193,9 +200,7 @@ class StudioPhase2Test(unittest.TestCase):
         )
         self.assertEqual(first, second)
         self.assertEqual(
-            Path(
-                "output/Proyecto Studio/video/Proyecto Studio.mp4"
-            ),
+            Path("output/Proyecto Studio/video/Proyecto Studio.mp4"),
             first,
         )
 
@@ -268,7 +273,9 @@ class StudioPhase2Test(unittest.TestCase):
         self.assertIn("[1:a:0]aresample=48000", graph)
 
     def test_vertical_and_horizontal_keep_independent_output_contracts(self):
-        horizontal_key = OperationalProfileKey("studio", "horizontal", "studio_horizontal")
+        horizontal_key = OperationalProfileKey(
+            "studio", "horizontal", "studio_horizontal"
+        )
         horizontal_profile = _load_studio_profile(horizontal_key)
         vertical_command = StudioRenderService().build_command(
             "source.mp4",
@@ -286,9 +293,7 @@ class StudioPhase2Test(unittest.TestCase):
             horizontal_profile,
             "FontName=Arial",
         )
-        vertical_graph = vertical_command[
-            vertical_command.index("-filter_complex") + 1
-        ]
+        vertical_graph = vertical_command[vertical_command.index("-filter_complex") + 1]
         horizontal_graph = horizontal_command[
             horizontal_command.index("-filter_complex") + 1
         ]
@@ -310,9 +315,7 @@ class StudioPhase2Test(unittest.TestCase):
             ),
         )
         graph = command[command.index("-filter_complex") + 1]
-        font = FontManager().resolve_name(
-            self.subtitle_profile.render_style["font"]
-        )
+        font = FontManager().resolve_name(self.subtitle_profile.render_style["font"])
         self.assertIn(f"FontName={font}", graph)
         self.assertIn("FontSize=10", graph)
         self.assertIn("Alignment=2", graph)
@@ -434,8 +437,12 @@ class StudioPhase2Test(unittest.TestCase):
             self.assertEqual(output_path, result.output_path)
             self.assertTrue(output_path.exists())
             self.assertFalse(output_path.with_name("result.rendering.mp4").exists())
-            self.assertEqual(before_video, hashlib.sha256(video_path.read_bytes()).digest())
-            self.assertEqual(before_srt, hashlib.sha256(subtitle_path.read_bytes()).digest())
+            self.assertEqual(
+                before_video, hashlib.sha256(video_path.read_bytes()).digest()
+            )
+            self.assertEqual(
+                before_srt, hashlib.sha256(subtitle_path.read_bytes()).digest()
+            )
 
     def test_render_or_validation_failure_never_leaves_final_or_temporary(self):
         for stage in ("render", "validate"):
@@ -448,7 +455,9 @@ class StudioPhase2Test(unittest.TestCase):
                 if stage == "render":
                     runner.run.side_effect = RuntimeError("render failed")
                 else:
-                    runner.run.side_effect = lambda command: Path(command[-1]).write_bytes(b"bad")
+                    runner.run.side_effect = lambda command: Path(
+                        command[-1]
+                    ).write_bytes(b"bad")
                     validator.validate.side_effect = RuntimeError("invalid")
                 service = self._service(runner=runner, validator=validator)
                 with self.assertRaises(RuntimeError):
@@ -556,7 +565,9 @@ class StudioPhase2Test(unittest.TestCase):
             self.assertEqual(0, result.returncode)
         result = subprocess.run(
             [
-                "git", "check-ignore", "-q",
+                "git",
+                "check-ignore",
+                "-q",
                 "input/studio/srt_video/.gitkeep",
             ],
             check=False,
@@ -569,7 +580,6 @@ class StudioPhase2Test(unittest.TestCase):
     "FFmpeg y FFprobe son obligatorios para la prueba real STUDIO.",
 )
 class StudioPhase2RealFFmpegTest(unittest.TestCase):
-
     def _profile(self, profile_format="vertical"):
         key = OperationalProfileKey(
             "studio", profile_format, STUDIO_PROFILE_IDS[profile_format]
@@ -587,14 +597,23 @@ class StudioPhase2RealFFmpegTest(unittest.TestCase):
 
     def _source(self, path, with_audio=True, size="320x180", color="red"):
         command = [
-            "ffmpeg", "-y", "-f", "lavfi", "-i",
+            "ffmpeg",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
             f"color=c={color}:s={size}:r=24:d=1.5",
         ]
         if with_audio:
-            command.extend([
-                "-f", "lavfi", "-i", "sine=frequency=440:duration=1.5",
-                "-shortest",
-            ])
+            command.extend(
+                [
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "sine=frequency=440:duration=1.5",
+                    "-shortest",
+                ]
+            )
         command.extend(["-c:v", "libx264", "-pix_fmt", "yuv420p"])
         if with_audio:
             command.extend(["-c:a", "aac"])
@@ -631,9 +650,20 @@ class StudioPhase2RealFFmpegTest(unittest.TestCase):
     def _pixel(self, path, x, y):
         result = subprocess.run(
             [
-                "ffmpeg", "-v", "error", "-ss", "0.100", "-i", str(path),
-                "-vf", f"crop=1:1:{x}:{y},format=rgb24", "-frames:v", "1",
-                "-f", "rawvideo", "-",
+                "ffmpeg",
+                "-v",
+                "error",
+                "-ss",
+                "0.100",
+                "-i",
+                str(path),
+                "-vf",
+                f"crop=1:1:{x}:{y},format=rgb24",
+                "-frames:v",
+                "1",
+                "-f",
+                "rawvideo",
+                "-",
             ],
             capture_output=True,
             check=True,
@@ -643,9 +673,20 @@ class StudioPhase2RealFFmpegTest(unittest.TestCase):
     def _subtitle_frame_peak(self, path):
         result = subprocess.run(
             [
-                "ffmpeg", "-v", "error", "-ss", "0.700", "-i", str(path),
-                "-vf", "signalstats,metadata=print:file=-", "-frames:v", "1",
-                "-f", "null", "-",
+                "ffmpeg",
+                "-v",
+                "error",
+                "-ss",
+                "0.700",
+                "-i",
+                str(path),
+                "-vf",
+                "signalstats,metadata=print:file=-",
+                "-frames:v",
+                "1",
+                "-f",
+                "null",
+                "-",
             ],
             capture_output=True,
             text=True,

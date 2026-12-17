@@ -42,9 +42,7 @@ STUDIO_PROFILE_IDS = {
 
 STUDIO_STANDARD_SUBTITLE_PROFILE_IDS = {
     ("vertical", "single_line"): "subtitulo_studio_vertical_linea_unica",
-    ("vertical", "word_by_word"): (
-        "subtitulo_studio_vertical_palabra_por_palabra"
-    ),
+    ("vertical", "word_by_word"): ("subtitulo_studio_vertical_palabra_por_palabra"),
     ("horizontal", "single_line"): "subtitulo_studio_horizontal_linea_unica",
     ("horizontal", "word_by_word"): "subtitulo_studio_horizontal_palabra_por_palabra",
 }
@@ -63,11 +61,8 @@ def _load_studio_profile(profile_key):
 
 
 class StudioSubtitleInputModesTest(unittest.TestCase):
-
     SOURCE_SRT = (
-        "1\n"
-        "00:00:01,000 --> 00:00:04,000\n"
-        "Bienvenidos todos a Modo Conciencia.\n"
+        "1\n00:00:01,000 --> 00:00:04,000\nBienvenidos todos a Modo Conciencia.\n"
     )
 
     def setUp(self):
@@ -90,7 +85,9 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
     @staticmethod
     def _design_subtitle_key():
         descriptors = SubtitleProfileResolver().discover_profiles_for_family(
-            "studio", "vertical", "design",
+            "studio",
+            "vertical",
+            "design",
         )
         return next(
             descriptor.key
@@ -215,12 +212,15 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
             )
             resolver = Mock(resolve=Mock(return_value=output_path))
 
-            with patch(
-                "app.modules.studio.execution_coordinator.time.perf_counter",
-                side_effect=(10.0, 12.5),
-            ), patch(
-                "app.modules.studio.execution_coordinator.ProgressLogger"
-            ) as progress_logger:
+            with (
+                patch(
+                    "app.modules.studio.execution_coordinator.time.perf_counter",
+                    side_effect=(10.0, 12.5),
+                ),
+                patch(
+                    "app.modules.studio.execution_coordinator.ProgressLogger"
+                ) as progress_logger,
+            ):
                 result = StudioExecutionCoordinator().run_standard(
                     subtitle_profile_key=preparation.subtitle_profile.key,
                     input_mode="video",
@@ -244,9 +244,7 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
             self.assertEqual(persisted, result.generated_subtitle_path)
             self.assertEqual(base, result.base_subtitle_path)
             self.assertEqual(2.5, result.subtitle_preparation_duration)
-            progress_logger.start.assert_called_once_with(
-                "PREPARANDO SUBTÍTULOS"
-            )
+            progress_logger.start.assert_called_once_with("PREPARANDO SUBTÍTULOS")
             progress_logger.finish.assert_called_once_with(
                 "SUBTÍTULOS PREPARADOS",
                 2.5,
@@ -291,19 +289,16 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
             derived = root / "demo" / "subtitles" / "demo_three_two_words.srt"
             self.assertEqual(source_bytes, human_srt.read_bytes())
             self.assertEqual(self.SOURCE_SRT, base.read_text(encoding="utf-8"))
-            self.assertNotEqual(base.read_text(encoding="utf-8"), derived.read_text(encoding="utf-8"))
+            self.assertNotEqual(
+                base.read_text(encoding="utf-8"), derived.read_text(encoding="utf-8")
+            )
             self.assertEqual(
                 derived,
                 renderer.render.call_args.kwargs["subtitle_path"],
             )
 
     def test_srt_video_original_preserves_the_persisted_base_for_render(self):
-        source = (
-            "1\n"
-            "00:00:10,000 --> 00:00:11,500\n"
-            "MATEO 13\n"
-            "Con puntuacion.\n"
-        )
+        source = "1\n00:00:10,000 --> 00:00:11,500\nMATEO 13\nCon puntuacion.\n"
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             human_srt = root / "human.srt"
@@ -404,19 +399,13 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
             transformer.assert_not_called()
 
     def test_design_original_with_text_case_original_uses_the_persisted_base(self):
-        source = (
-            "1\n"
-            "00:00:01,000 --> 00:00:02,000\n"
-            "Texto humano sin cambios\n"
-        )
+        source = "1\n00:00:01,000 --> 00:00:02,000\nTexto humano sin cambios\n"
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             base = root / "demo" / "subtitles" / "demo.srt"
             base.parent.mkdir(parents=True)
             # Mixed line ends: no text rewrite can give these bytes back.
-            base.write_bytes(
-                source.replace("\n", "\r\n", 1).encode("utf-8")
-            )
+            base.write_bytes(source.replace("\n", "\r\n", 1).encode("utf-8"))
             design_profile = ConfigManager().get_subtitle_profile_by_key(
                 self._design_subtitle_key(),
             )
@@ -472,7 +461,10 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
     def test_original_preserves_srt_base_for_both_studio_formats(self):
         source = "1\n00:00:00,000 --> 00:00:01,000\nMATEO 13\n"
         for profile_format in ("horizontal", "vertical"):
-            with self.subTest(profile_format=profile_format), tempfile.TemporaryDirectory() as directory:
+            with (
+                self.subTest(profile_format=profile_format),
+                tempfile.TemporaryDirectory() as directory,
+            ):
                 root = Path(directory)
                 profile_key = OperationalProfileKey(
                     "studio", profile_format, STUDIO_PROFILE_IDS[profile_format]
@@ -531,36 +523,52 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
     def test_menu_selects_subtitles_before_video(self):
         controller = RunController()
         order = []
-        with patch.object(
-            controller, "_select_studio_profile_selection",
-            side_effect=lambda *_: (
-                order.append("subtitle"),
-                StudioProfileSelection(
-                    operational=StudioOperationalSelection(
-                        self.operational_key,
-                        self.profile,
+        with (
+            patch.object(
+                controller,
+                "_select_studio_profile_selection",
+                side_effect=lambda *_: (
+                    order.append("subtitle"),
+                    StudioProfileSelection(
+                        operational=StudioOperationalSelection(
+                            self.operational_key,
+                            self.profile,
+                        ),
+                        subtitle=StudioSubtitleSelection(
+                            self._subtitle_profile("single_line").key,
+                            False,
+                        ),
                     ),
-                    subtitle=StudioSubtitleSelection(
-                        self._subtitle_profile("single_line").key,
-                        False,
-                    ),
-                ),
-            )[-1],
-        ), patch.object(
-            controller, "select_studio_input_mode",
-            side_effect=lambda: order.append("input") or "video",
-        ), patch.object(
-            controller,
-            "select_studio_input_files",
-            side_effect=lambda *_: order.append("files") or SimpleNamespace(
-                video_path=Path("input/studio/video/source.mp4"),
-                subtitle_path=None,
+                )[-1],
             ),
-        ), patch.object(
-            controller, "select_studio_music", return_value=None,
-        ), patch.object(
-            controller, "select_studio_intro_outro", return_value=None,
-        ), patch.object(controller, "ask_project", return_value=("studio", False)):
+            patch.object(
+                controller,
+                "select_studio_input_mode",
+                side_effect=lambda: order.append("input") or "video",
+            ),
+            patch.object(
+                controller,
+                "select_studio_input_files",
+                side_effect=lambda *_: (
+                    order.append("files")
+                    or SimpleNamespace(
+                        video_path=Path("input/studio/video/source.mp4"),
+                        subtitle_path=None,
+                    )
+                ),
+            ),
+            patch.object(
+                controller,
+                "select_studio_music",
+                return_value=None,
+            ),
+            patch.object(
+                controller,
+                "select_studio_intro_outro",
+                return_value=None,
+            ),
+            patch.object(controller, "ask_project", return_value=("studio", False)),
+        ):
             request = controller._run_studio()
 
         self.assertEqual(["input", "subtitle", "files"], order)
@@ -574,12 +582,16 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
         design = next(
             item
             for item in resolver.discover_profiles_for_family(
-                "studio", "vertical", "design",
+                "studio",
+                "vertical",
+                "design",
             )
             if item.display_name == "Modo Conciencia | Podcast"
         )
         standard = resolver.discover_profiles_for_family(
-            "studio", "vertical", "estandar",
+            "studio",
+            "vertical",
+            "estandar",
         )
         controller._select_from_list = Mock(
             side_effect=("vertical", "design", design),
@@ -602,9 +614,7 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
                 "Tres palabras",
                 "Línea única",
                 "Palabra única",
-            }.issubset(
-                {descriptor.display_name for descriptor in standard}
-            )
+            }.issubset({descriptor.display_name for descriptor in standard})
         )
 
     def test_srt_video_selector_uses_real_profiles_and_activates_original_policy(self):
@@ -627,7 +637,9 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
                 descriptor = next(
                     item
                     for item in resolver.discover_profiles_for_family(
-                        "studio", profile_format, family,
+                        "studio",
+                        profile_format,
+                        family,
                     )
                     if item.profile_id == profile_id
                 )
@@ -643,14 +655,18 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
                 self.assertTrue(original)
                 self.assertNotIn("ORIGINAL", "\n".join(messages))
 
-    def test_studio_primado_negativo_uses_visible_label_and_keeps_technical_family(self):
+    def test_studio_primado_negativo_uses_visible_label_and_keeps_technical_family(
+        self,
+    ):
         controller = RunController()
         messages = []
         controller._print = messages.append
         descriptor = next(
             item
             for item in SubtitleProfileResolver().discover_profiles_for_family(
-                "studio", "vertical", "primado_negativo",
+                "studio",
+                "vertical",
+                "primado_negativo",
             )
             if item.display_name == "Primado Negativo | Con interfaz"
         )
@@ -681,7 +697,9 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
         )
         resolver = SubtitleProfileResolver()
         descriptors = resolver.discover_profiles_for_family(
-            "studio", "vertical", "estandar",
+            "studio",
+            "vertical",
+            "estandar",
         )
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -689,9 +707,12 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
             base.parent.mkdir(parents=True)
             base.write_text(source, encoding="utf-8")
             for descriptor in descriptors:
-                with self.subTest(profile_id=descriptor.profile_id), patch(
-                    "app.modules.studio.execution_coordinator.SubtitleCueTransformer"
-                ) as transformer:
+                with (
+                    self.subTest(profile_id=descriptor.profile_id),
+                    patch(
+                        "app.modules.studio.execution_coordinator.SubtitleCueTransformer"
+                    ) as transformer,
+                ):
                     rendered_path = StudioExecutionCoordinator.persist_render_subtitle(
                         base_subtitle_path=base,
                         output_path=root / "demo" / "video" / "demo.mp4",
@@ -733,12 +754,15 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
                     }
                 )
                 (subtitle_dir / f"{profile_id}.json").write_text(
-                    json.dumps(payload), encoding="utf-8",
+                    json.dumps(payload),
+                    encoding="utf-8",
                 )
 
             resolver = SubtitleProfileResolver(root)
             descriptors = resolver.discover_profiles_for_family(
-                "studio", "vertical", "test_family",
+                "studio",
+                "vertical",
+                "test_family",
             )
             selected_descriptor = next(
                 descriptor
@@ -747,7 +771,9 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
             )
             controller = RunController(subtitle_profile_resolver=resolver)
             operational_key = OperationalProfileKey(
-                "studio", "vertical", "test_operational",
+                "studio",
+                "vertical",
+                "test_operational",
             )
             controller._select_from_list = Mock(
                 side_effect=("vertical", "test_family", selected_descriptor),
@@ -774,10 +800,14 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
     def test_design_and_standard_profiles_are_independent_by_identity(self):
         resolver = SubtitleProfileResolver()
         design = resolver.discover_profiles_for_family(
-            "studio", "vertical", "design",
+            "studio",
+            "vertical",
+            "design",
         )
         standard = resolver.discover_profiles_for_family(
-            "studio", "vertical", "estandar",
+            "studio",
+            "vertical",
+            "estandar",
         )
 
         self.assertTrue(design)
@@ -818,13 +848,16 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
                 }
             )
             (subtitle_dir / "test_profile.json").write_text(
-                json.dumps(payload), encoding="utf-8",
+                json.dumps(payload),
+                encoding="utf-8",
             )
 
             resolver = SubtitleProfileResolver(root)
             families = resolver.discover_families("studio", "vertical")
             descriptors = resolver.discover_profiles_for_family(
-                "studio", "vertical", "test_family",
+                "studio",
+                "vertical",
+                "test_family",
             )
             self.assertFalse(any(subtitle_dir.parent.glob("*.json")))
 
@@ -851,38 +884,39 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
                 ("palabra_por_palabra", "word_by_word"),
                 ("modo_conciencia", "word_by_word"),
             ):
-                profile_id = (
-                    "subtitulo_studio_vertical_"
-                    + profile_suffix
-                )
+                profile_id = "subtitulo_studio_vertical_" + profile_suffix
                 (subtitle_dir / f"{profile_id}.json").write_text(
-                    json.dumps({
-                        "component": "studio",
-                        "format": "vertical",
-                        "family": "estandar",
-                        "profile_id": profile_id,
-                        "display_name": profile_id,
-                        "cue_policy": {"mode": mode},
-                        "render_style": {
-                            "font": "unisans",
-                            "font_size": 14,
-                            "bold": False,
-                            "primary_colour": "&H00FFFFFF",
-                            "outline_colour": "&H80000000",
-                            "back_colour": "&H00000000",
-                            "border_style": 1,
-                            "outline": 0,
-                            "shadow": 1,
-                            "alignment": 2,
-                            "margin_v": 55,
-                            "offset": 0.0,
-                        },
-                    }),
+                    json.dumps(
+                        {
+                            "component": "studio",
+                            "format": "vertical",
+                            "family": "estandar",
+                            "profile_id": profile_id,
+                            "display_name": profile_id,
+                            "cue_policy": {"mode": mode},
+                            "render_style": {
+                                "font": "unisans",
+                                "font_size": 14,
+                                "bold": False,
+                                "primary_colour": "&H00FFFFFF",
+                                "outline_colour": "&H80000000",
+                                "back_colour": "&H00000000",
+                                "border_style": 1,
+                                "outline": 0,
+                                "shadow": 1,
+                                "alignment": 2,
+                                "margin_v": 55,
+                                "offset": 0.0,
+                            },
+                        }
+                    ),
                     encoding="utf-8",
                 )
 
             descriptors = SubtitleProfileResolver(root).discover_profiles_for_family(
-                "studio", "vertical", "estandar",
+                "studio",
+                "vertical",
+                "estandar",
             )
 
         self.assertEqual(
@@ -892,7 +926,6 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
 
 
 class _AudioExtractionRunner:
-
     def __init__(self):
         self.command = ()
 
@@ -902,7 +935,6 @@ class _AudioExtractionRunner:
 
 
 class _WhisperSubtitleBuilder:
-
     def build(self, audio_path, output_path):
         output_path = Path(output_path)
         output_path.write_text(
@@ -910,21 +942,24 @@ class _WhisperSubtitleBuilder:
             encoding="utf-8",
         )
         whisper_timing_path(output_path).write_text(
-            json.dumps({
-                "segments": [{
-                    "words": [
-                        {"word": "uno", "start": 0.0, "end": 0.2},
-                        {"word": "dos", "start": 0.9, "end": 1.2},
+            json.dumps(
+                {
+                    "segments": [
+                        {
+                            "words": [
+                                {"word": "uno", "start": 0.0, "end": 0.2},
+                                {"word": "dos", "start": 0.9, "end": 1.2},
+                            ],
+                        }
                     ],
-                }],
-            }),
+                }
+            ),
             encoding="utf-8",
         )
         return output_path
 
 
 class _CapturingSubtitlePreparation:
-
     def prepare(self, video_path, working_directory):
         working_directory = Path(working_directory)
         self.audio_path = working_directory / "source_audio.wav"
@@ -946,13 +981,17 @@ class _CapturingSubtitlePreparation:
 
     def _write_sidecar(self):
         whisper_timing_path(self.subtitle_path).write_text(
-            json.dumps({
-                "segments": [{
-                    "words": [
-                        {"word": "uno", "start": 0.0, "end": 0.2},
+            json.dumps(
+                {
+                    "segments": [
+                        {
+                            "words": [
+                                {"word": "uno", "start": 0.0, "end": 0.2},
+                            ],
+                        }
                     ],
-                }],
-            }),
+                }
+            ),
             encoding="utf-8",
         )
         return self.subtitle_path

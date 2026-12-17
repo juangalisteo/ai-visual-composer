@@ -25,7 +25,9 @@ class SubtitleSelection:
     def _families(self, component, profile_format, presentation_families):
         """Families in menu order: today's order, moved by their menu_order."""
         families = presentation_families(
-            self._subtitle_profile_resolver.discover_families(component, profile_format),
+            self._subtitle_profile_resolver.discover_families(
+                component, profile_format
+            ),
         )
         return SubtitleProfileResolver.menu_ordered(
             families,
@@ -49,9 +51,7 @@ class SubtitleSelection:
         presentation_families=None,
     ):
         family_label = family_label or labels.family_label
-        presentation_families = (
-            presentation_families or labels.presentation_families
-        )
+        presentation_families = presentation_families or labels.presentation_families
         families = self._families(
             component,
             profile_format,
@@ -59,8 +59,7 @@ class SubtitleSelection:
         )
         if not families:
             raise FileNotFoundError(
-                "No hay familias de subtítulos para el formato "
-                f"{profile_format}."
+                f"No hay familias de subtítulos para el formato {profile_format}."
             )
         self._write("\nSUBTÍTULOS\n", writer)
         self._write("FAMILIA\n", writer)
@@ -91,14 +90,14 @@ class SubtitleSelection:
         component = ProfileComponent.STUDIO
         label = label or labels.label
         family_label = family_label or labels.family_label
-        presentation_families = (
-            presentation_families or labels.presentation_families
-        )
+        presentation_families = presentation_families or labels.presentation_families
         if profile_format is None:
             self._write("\nFORMATO\n", writer)
-            profile_formats = tuple((order or sorted)(
-                self._subtitle_profile_resolver.discover_formats(component),
-            ))
+            profile_formats = tuple(
+                (order or sorted)(
+                    self._subtitle_profile_resolver.discover_formats(component),
+                )
+            )
             if not profile_formats:
                 raise FileNotFoundError(
                     "No hay perfiles de subtítulos STUDIO disponibles."
@@ -150,9 +149,7 @@ class SubtitleSelection:
         component = ProfileComponent.STUDIO
         profile_format = profile_key.format
         family_label = family_label or labels.family_label
-        presentation_families = (
-            presentation_families or labels.presentation_families
-        )
+        presentation_families = presentation_families or labels.presentation_families
         self._write("\nFAMILIA\n", writer)
         families = self._families(
             component,
@@ -176,8 +173,7 @@ class SubtitleSelection:
         )
         if not descriptors:
             raise FileNotFoundError(
-                "No hay perfiles de subtítulos STUDIO para la familia "
-                f"{family}."
+                f"No hay perfiles de subtítulos STUDIO para la familia {family}."
             )
         if first is not None:
             descriptors = _first_where(descriptors, lambda item: item.key == first)
@@ -190,7 +186,6 @@ class SubtitleSelection:
 def _first_where(items, wanted):
     """``items`` with the ones ``wanted`` accepts first, each group in its order."""
     items = tuple(items)
-    return (
-        tuple(item for item in items if wanted(item))
-        + tuple(item for item in items if not wanted(item))
+    return tuple(item for item in items if wanted(item)) + tuple(
+        item for item in items if not wanted(item)
     )

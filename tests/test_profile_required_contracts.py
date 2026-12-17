@@ -60,7 +60,6 @@ WORD_BY_WORD_SUBTITLE_PROFILE_IDS = {
 
 
 class RequiredProfileContractsTest(unittest.TestCase):
-
     RUNTIME_COMPONENTS = (
         ProfileComponent.GUION,
         ProfileComponent.IMAGEN,
@@ -267,11 +266,13 @@ class RequiredProfileContractsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             catalog_path = Path(temp_dir) / "formats.json"
             catalog_path.write_text(
-                json.dumps({
-                    "formats": {
-                        "vertical": {"display_name": "Vertical", "order": 1},
-                    },
-                }),
+                json.dumps(
+                    {
+                        "formats": {
+                            "vertical": {"display_name": "Vertical", "order": 1},
+                        },
+                    }
+                ),
                 encoding="utf-8",
             )
             with self.assertRaises(OperationalError) as caught:
@@ -325,22 +326,24 @@ class RequiredProfileContractsTest(unittest.TestCase):
                 cue_policy["render_fps"] = 30
 
                 model_type = (
-                    SingleLineModel
-                    if style == "single_line"
-                    else WordByWordModel
+                    SingleLineModel if style == "single_line" else WordByWordModel
                 )
                 required_keys = (
-                    "max_chars_per_line",
-                    "min_duration",
-                    "max_duration",
-                    "significant_gap_threshold",
-                ) if style == "single_line" else (
-                    "min_duration",
-                    "max_duration",
-                    "punctuation",
-                    "significant_gap_threshold",
-                    "render_fps",
-                    "micro_cues",
+                    (
+                        "max_chars_per_line",
+                        "min_duration",
+                        "max_duration",
+                        "significant_gap_threshold",
+                    )
+                    if style == "single_line"
+                    else (
+                        "min_duration",
+                        "max_duration",
+                        "punctuation",
+                        "significant_gap_threshold",
+                        "render_fps",
+                        "micro_cues",
+                    )
                 )
 
                 for key in required_keys:

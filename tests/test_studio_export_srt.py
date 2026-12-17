@@ -75,7 +75,6 @@ def _studio_selection(profile_key, subtitle_key, studio_profile=None):
 
 
 class _WhisperBuilder:
-
     def __init__(self):
         self.calls = []
 
@@ -84,23 +83,26 @@ class _WhisperBuilder:
         output_path = Path(output_path)
         output_path.write_text(SRT_CONTENT, encoding="utf-8")
         whisper_timing_path(output_path).write_text(
-            json.dumps({
-                "segments": [{
-                    "start": 0.0,
-                    "end": 1.0,
-                    "words": [
-                        {"word": "Hola", "start": 0.0, "end": 0.4},
-                        {"word": "mundo", "start": 0.5, "end": 1.0},
+            json.dumps(
+                {
+                    "segments": [
+                        {
+                            "start": 0.0,
+                            "end": 1.0,
+                            "words": [
+                                {"word": "Hola", "start": 0.0, "end": 0.4},
+                                {"word": "mundo", "start": 0.5, "end": 1.0},
+                            ],
+                        }
                     ],
-                }],
-            }),
+                }
+            ),
             encoding="utf-8",
         )
         return output_path
 
 
 class _ExtractionRunner:
-
     def __init__(self):
         self.calls = []
 
@@ -110,7 +112,6 @@ class _ExtractionRunner:
 
 
 class StudioSubtitleExportInputTest(unittest.TestCase):
-
     def test_transcribir_discovers_mp4_and_mp3_in_deterministic_order(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "studio"
@@ -146,9 +147,9 @@ class StudioSubtitleExportInputTest(unittest.TestCase):
             candidates = service.discover(StudioSubtitleExportMode.CONVERTIR)
             plan = service.prepare("convertir")
 
-            self.assertEqual(("fuente.srt",), tuple(
-                path.name for path in candidates.sources
-            ))
+            self.assertEqual(
+                ("fuente.srt",), tuple(path.name for path in candidates.sources)
+            )
             self.assertEqual(source / "fuente.srt", plan.source_path)
 
     def test_export_discovery_fails_clearly_without_candidates(self):
@@ -206,7 +207,6 @@ class StudioSubtitleExportInputTest(unittest.TestCase):
 
 
 class ExternalMediaSubtitlePreparationTest(unittest.TestCase):
-
     def test_mp4_extracts_audio_before_one_whisper_build(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -239,7 +239,9 @@ class ExternalMediaSubtitlePreparationTest(unittest.TestCase):
                 subtitle_builder=builder,
             )
 
-            prepared = service.prepare(media_path=source, working_directory=root / "work")
+            prepared = service.prepare(
+                media_path=source, working_directory=root / "work"
+            )
 
             self.assertEqual([], runner.calls)
             self.assertEqual([(source, root / "work" / "whisper.srt")], builder.calls)
@@ -284,7 +286,6 @@ class ExternalMediaSubtitlePreparationTest(unittest.TestCase):
 
 
 class StudioSubtitleExportServiceTest(unittest.TestCase):
-
     def setUp(self):
         self.operational_key = OperationalProfileKey(
             "studio", "vertical", "studio_vertical"
@@ -298,8 +299,10 @@ class StudioSubtitleExportServiceTest(unittest.TestCase):
         if style == "three_two_words":
             return SubtitleProfileResolver().load(
                 SubtitleProfileKey(
-                    "studio", "vertical",
-                    "subtitulo_studio_vertical_linea_unica", "estandar",
+                    "studio",
+                    "vertical",
+                    "subtitulo_studio_vertical_linea_unica",
+                    "estandar",
                 )
             )
         profile_id = {
@@ -352,7 +355,9 @@ class StudioSubtitleExportServiceTest(unittest.TestCase):
                 project.subtitles_dir() / "exportacion.srt",
                 result.output_path,
             )
-            self.assertEqual(SRT_CONTENT, result.output_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                SRT_CONTENT, result.output_path.read_text(encoding="utf-8")
+            )
             # J3b: the time of each word, beside the SRT.
             self.assertEqual(
                 project.subtitles_dir() / "exportacion_palabras.json",
@@ -398,7 +403,9 @@ class StudioSubtitleExportServiceTest(unittest.TestCase):
                 )
 
             self.assertEqual([], preparer.prepare.call_args_list)
-            self.assertEqual(source_hash, hashlib.sha256(source.read_bytes()).hexdigest())
+            self.assertEqual(
+                source_hash, hashlib.sha256(source.read_bytes()).hexdigest()
+            )
             self.assertEqual(
                 ("convertido_three_two_words.srt", "convertido_word_by_word.srt"),
                 tuple(path.name for path in outputs),
@@ -417,10 +424,12 @@ class StudioSubtitleExportServiceTest(unittest.TestCase):
         for block in content.strip().split("\n\n"):
             _, timestamp, *_ = block.splitlines()
             start, end = timestamp.split(" --> ")
-            ranges.append((
-                StudioSubtitleExportServiceTest._milliseconds(start),
-                StudioSubtitleExportServiceTest._milliseconds(end),
-            ))
+            ranges.append(
+                (
+                    StudioSubtitleExportServiceTest._milliseconds(start),
+                    StudioSubtitleExportServiceTest._milliseconds(end),
+                )
+            )
         return ranges
 
     @staticmethod
@@ -436,14 +445,11 @@ class StudioSubtitleExportServiceTest(unittest.TestCase):
 
 
 class StudioSubtitleExportControllerTest(unittest.TestCase):
-
     def test_controller_lists_studio_inputs_in_the_expected_order(self):
         controller = RunController()
         messages = []
         controller._print = messages.append
-        controller._select_from_list = Mock(
-            return_value=StudioInputMode.VIDEO.value
-        )
+        controller._select_from_list = Mock(return_value=StudioInputMode.VIDEO.value)
 
         selected = controller.select_studio_input_mode()
 
@@ -474,9 +480,7 @@ class StudioSubtitleExportControllerTest(unittest.TestCase):
             with self.subTest(selected_mode=selected_mode):
                 controller = RunController()
                 controller._print = Mock()
-                controller._select_from_list = Mock(
-                    return_value=selected_mode
-                )
+                controller._select_from_list = Mock(return_value=selected_mode)
 
                 selected = controller.select_studio_input_mode()
 
@@ -489,23 +493,45 @@ class StudioSubtitleExportControllerTest(unittest.TestCase):
             Path("input/studio/exportar_srt/source.srt"),
         )
         controller = RunController()
-        profile_key = OperationalProfileKey(
-            "studio", "vertical", "studio_vertical"
+        profile_key = OperationalProfileKey("studio", "vertical", "studio_vertical")
+        subtitle_key = (
+            SubtitleProfileResolver()
+            .discover_profiles_for_family(
+                "studio",
+                "vertical",
+                "estandar",
+            )[0]
+            .key
         )
-        subtitle_key = SubtitleProfileResolver().discover_profiles_for_family(
-            "studio", "vertical", "estandar",
-        )[0].key
-        with patch.object(controller, "_select_studio_profile_selection", return_value=_studio_selection(
-            profile_key,
-            subtitle_key,
-        )), patch.object(controller, "select_studio_input_mode", return_value="exportar_srt"), patch.object(
-            controller, "select_studio_subtitle_export_mode",
-            return_value=StudioSubtitleExportMode.CONVERTIR,
-        ), patch.object(
-            controller, "select_studio_subtitle_export_plan", return_value=plan,
-        ), patch.object(controller, "select_studio_music") as music, patch.object(
-            controller, "select_studio_intro_outro",
-        ) as intro_outro, patch.object(controller, "ask_project", return_value=("demo", False)):
+        with (
+            patch.object(
+                controller,
+                "_select_studio_profile_selection",
+                return_value=_studio_selection(
+                    profile_key,
+                    subtitle_key,
+                ),
+            ),
+            patch.object(
+                controller, "select_studio_input_mode", return_value="exportar_srt"
+            ),
+            patch.object(
+                controller,
+                "select_studio_subtitle_export_mode",
+                return_value=StudioSubtitleExportMode.CONVERTIR,
+            ),
+            patch.object(
+                controller,
+                "select_studio_subtitle_export_plan",
+                return_value=plan,
+            ),
+            patch.object(controller, "select_studio_music") as music,
+            patch.object(
+                controller,
+                "select_studio_intro_outro",
+            ) as intro_outro,
+            patch.object(controller, "ask_project", return_value=("demo", False)),
+        ):
             request = controller._run_studio()
 
         self.assertIs(StudioInputMode.EXPORTAR_SRT, request.route.input_mode)
@@ -534,11 +560,15 @@ class StudioSubtitleExportControllerTest(unittest.TestCase):
             ("horizontal", "estandar", "word_by_word"),
         )
         for profile_format, family, expected_mode in cases:
-            with self.subTest(profile_format=profile_format, family=family, mode=expected_mode):
+            with self.subTest(
+                profile_format=profile_format, family=family, mode=expected_mode
+            ):
                 descriptor = next(
                     item
                     for item in resolver.discover_profiles_for_family(
-                        "studio", profile_format, family,
+                        "studio",
+                        profile_format,
+                        family,
                     )
                     if resolver.load(item.key).cue_policy["mode"] == expected_mode
                 )
@@ -546,23 +576,31 @@ class StudioSubtitleExportControllerTest(unittest.TestCase):
                 profile_key = OperationalProfileKey(
                     "studio", profile_format, STUDIO_PROFILE_IDS[profile_format]
                 )
-                with patch.object(
-                    controller,
-                    "_select_studio_profile_selection",
-                    return_value=_studio_selection(profile_key, descriptor.key),
-                ), patch.object(
-                    controller,
-                    "select_studio_input_mode",
-                    return_value="exportar_srt",
-                ), patch.object(
-                    controller,
-                    "select_studio_subtitle_export_mode",
-                    return_value=StudioSubtitleExportMode.CONVERTIR,
-                ), patch.object(
-                    controller,
-                    "select_studio_subtitle_export_plan",
-                    return_value=plan,
-                ), patch.object(controller, "ask_project", return_value=("demo", False)):
+                with (
+                    patch.object(
+                        controller,
+                        "_select_studio_profile_selection",
+                        return_value=_studio_selection(profile_key, descriptor.key),
+                    ),
+                    patch.object(
+                        controller,
+                        "select_studio_input_mode",
+                        return_value="exportar_srt",
+                    ),
+                    patch.object(
+                        controller,
+                        "select_studio_subtitle_export_mode",
+                        return_value=StudioSubtitleExportMode.CONVERTIR,
+                    ),
+                    patch.object(
+                        controller,
+                        "select_studio_subtitle_export_plan",
+                        return_value=plan,
+                    ),
+                    patch.object(
+                        controller, "ask_project", return_value=("demo", False)
+                    ),
+                ):
                     request = controller._run_studio()
 
                 self.assertEqual(descriptor.key, request.subtitle_profile_key)
@@ -585,45 +623,61 @@ class StudioSubtitleExportControllerTest(unittest.TestCase):
                 "subtitulo_studio_vertical_linea_unica.json"
             )
             payload = json.loads(source.read_text(encoding="utf-8"))
-            payload.update({
-                "component": "studio",
-                "format": "test_format",
-                "family": "test_family",
-                "profile_id": "test_profile",
-                "display_name": "Test profile",
-            })
+            payload.update(
+                {
+                    "component": "studio",
+                    "format": "test_format",
+                    "family": "test_family",
+                    "profile_id": "test_profile",
+                    "display_name": "Test profile",
+                }
+            )
             path = (
-                root / "studio" / "test_format" / "test_family"
-                / "subtitulos" / "test_profile.json"
+                root
+                / "studio"
+                / "test_format"
+                / "test_family"
+                / "subtitulos"
+                / "test_profile.json"
             )
             path.parent.mkdir(parents=True)
             path.write_text(json.dumps(payload), encoding="utf-8")
             resolver = SubtitleProfileResolver(root)
             descriptor = resolver.discover_profiles_for_family(
-                "studio", "test_format", "test_family",
+                "studio",
+                "test_format",
+                "test_family",
             )[0]
             mode = resolver.load(descriptor.key).cue_policy["mode"]
             controller = RunController(subtitle_profile_resolver=resolver)
             profile_key = OperationalProfileKey(
-                "studio", "test_format", "test_operational",
+                "studio",
+                "test_format",
+                "test_operational",
             )
-            with patch.object(
-                controller,
-                "_select_studio_profile_selection",
-                return_value=_studio_selection(profile_key, descriptor.key),
-            ), patch.object(
-                controller,
-                "select_studio_input_mode",
-                return_value="exportar_srt",
-            ), patch.object(
-                controller,
-                "select_studio_subtitle_export_mode",
-                return_value=StudioSubtitleExportMode.CONVERTIR,
-            ), patch.object(
-                controller,
-                "select_studio_subtitle_export_plan",
-                return_value=plan,
-            ), patch.object(controller, "ask_project", return_value=("demo", False)):
+            with (
+                patch.object(
+                    controller,
+                    "_select_studio_profile_selection",
+                    return_value=_studio_selection(profile_key, descriptor.key),
+                ),
+                patch.object(
+                    controller,
+                    "select_studio_input_mode",
+                    return_value="exportar_srt",
+                ),
+                patch.object(
+                    controller,
+                    "select_studio_subtitle_export_mode",
+                    return_value=StudioSubtitleExportMode.CONVERTIR,
+                ),
+                patch.object(
+                    controller,
+                    "select_studio_subtitle_export_plan",
+                    return_value=plan,
+                ),
+                patch.object(controller, "ask_project", return_value=("demo", False)),
+            ):
                 request = controller._run_studio()
 
         self.assertEqual(descriptor.key, request.subtitle_profile_key)
@@ -635,19 +689,25 @@ class StudioSubtitleExportControllerTest(unittest.TestCase):
             Path("input/studio/exportar_srt/source.mp3"),
         )
         controller = RunController()
-        with patch.object(
-            controller,
-            "select_studio_input_mode",
-            return_value=StudioInputMode.EXPORTAR_SRT.value,
-        ), patch.object(
-            controller,
-            "select_studio_subtitle_export_mode",
-            return_value=StudioSubtitleExportMode.TRANSCRIBIR,
-        ), patch.object(
-            controller,
-            "select_studio_subtitle_export_plan",
-            return_value=plan,
-        ), patch.object(controller, "select_profile") as profile, patch.object(controller, "ask_project", return_value=("demo", False)):
+        with (
+            patch.object(
+                controller,
+                "select_studio_input_mode",
+                return_value=StudioInputMode.EXPORTAR_SRT.value,
+            ),
+            patch.object(
+                controller,
+                "select_studio_subtitle_export_mode",
+                return_value=StudioSubtitleExportMode.TRANSCRIBIR,
+            ),
+            patch.object(
+                controller,
+                "select_studio_subtitle_export_plan",
+                return_value=plan,
+            ),
+            patch.object(controller, "select_profile") as profile,
+            patch.object(controller, "ask_project", return_value=("demo", False)),
+        ):
             request = controller._run_studio()
 
         profile.assert_not_called()
@@ -656,7 +716,6 @@ class StudioSubtitleExportControllerTest(unittest.TestCase):
 
 
 class StudioSubtitleExportStartTest(unittest.TestCase):
-
     def test_start_transcribe_does_not_require_a_profile_or_subtitle_style(self):
         service = Mock()
         expected = StudioSubtitleExportResult(
@@ -713,14 +772,14 @@ class StudioSubtitleExportStartTest(unittest.TestCase):
             StudioSubtitleExportMode.CONVERTIR,
             Path("source.srt"),
         )
-        profile_key = OperationalProfileKey(
-            "studio", "vertical", "studio_vertical"
-        )
+        profile_key = OperationalProfileKey("studio", "vertical", "studio_vertical")
         resolver = SubtitleProfileResolver()
         selected_key = next(
             descriptor.key
             for descriptor in resolver.discover_profiles_for_family(
-                "studio", "vertical", "estandar",
+                "studio",
+                "vertical",
+                "estandar",
             )
             if resolver.load(descriptor.key).cue_policy["mode"] == "word_by_word"
         )
@@ -768,13 +827,14 @@ class StudioSubtitleExportStartTest(unittest.TestCase):
             ),
         )
         expected = Mock()
-        with patch(
-            "app.core.start.ProjectManager"
-        ) as projects, patch.object(
-            StudioExecutionCoordinator,
-            "run_subtitle_export",
-            return_value=expected,
-        ) as exporter:
+        with (
+            patch("app.core.start.ProjectManager") as projects,
+            patch.object(
+                StudioExecutionCoordinator,
+                "run_subtitle_export",
+                return_value=expected,
+            ) as exporter,
+        ):
             result = run_application(request=request)
 
         self.assertIs(expected, result)
@@ -802,13 +862,14 @@ class StudioSubtitleExportStartTest(unittest.TestCase):
                 music_path=None,
             ),
         )
-        with patch.dict(os.environ, {}, clear=True), patch(
-            "main.RunController"
-        ) as controller, patch(
-            "main.run_application",
-            return_value=Mock(),
-        ) as run_application_mock, patch(
-            "app.cli.studio_summary._print_subtitle_export_summary"
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("main.RunController") as controller,
+            patch(
+                "main.run_application",
+                return_value=Mock(),
+            ) as run_application_mock,
+            patch("app.cli.studio_summary._print_subtitle_export_summary"),
         ):
             controller.return_value.run.return_value = controller_request
             self.assertEqual(0, main.main())
@@ -820,7 +881,6 @@ class StudioSubtitleExportStartTest(unittest.TestCase):
 
 
 class StudioSubtitleExportSummaryTest(unittest.TestCase):
-
     def test_summary_describes_export_without_video_render_details(self):
         plan = StudioSubtitleExportPlan(
             StudioSubtitleExportMode.CONVERTIR,
@@ -899,9 +959,7 @@ class StudioSubtitleExportSummaryTest(unittest.TestCase):
 
         details = [call.args for call in summary.add_detail.call_args_list]
         self.assertNotIn(("Formato", ""), details)
-        self.assertFalse(
-            any(name in {"Formato", "Perfil"} for name, _ in details)
-        )
+        self.assertFalse(any(name in {"Formato", "Perfil"} for name, _ in details))
         self.assertFalse(any(name == "Tiempos" for name, _ in details))
         # Whisper's long sentences: convert before painting (A2-J).
         self.assertIn(

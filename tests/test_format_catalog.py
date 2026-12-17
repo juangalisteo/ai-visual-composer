@@ -46,12 +46,15 @@ def test_without_catalog_formats_use_the_generic_label_and_alphabetical_order(
 
 
 def test_undeclared_formats_follow_the_declared_ones_alphabetically(tmp_path):
-    path = _write_catalog(tmp_path, {
-        "formats": {
-            "test_format_c": {"display_name": "Primero declarado", "order": 1},
-            "test_format_b": {"display_name": "Segundo declarado", "order": 2},
+    path = _write_catalog(
+        tmp_path,
+        {
+            "formats": {
+                "test_format_c": {"display_name": "Primero declarado", "order": 1},
+                "test_format_b": {"display_name": "Segundo declarado", "order": 2},
+            },
         },
-    })
+    )
     catalog = FormatCatalog(path)
 
     assert catalog.ordered(
@@ -64,12 +67,15 @@ def test_undeclared_formats_follow_the_declared_ones_alphabetically(tmp_path):
 
 def test_declaration_without_format_directory_is_a_clear_config_error(tmp_path):
     root = _profiles_root(tmp_path, "test_format")
-    path = _write_catalog(tmp_path, {
-        "formats": {
-            "test_format": {"display_name": "Formato técnico", "order": 1},
-            "missing_format": {"display_name": "Sin carpeta", "order": 2},
+    path = _write_catalog(
+        tmp_path,
+        {
+            "formats": {
+                "test_format": {"display_name": "Formato técnico", "order": 1},
+                "missing_format": {"display_name": "Sin carpeta", "order": 2},
+            },
         },
-    })
+    )
 
     with pytest.raises(OperationalError) as caught:
         FormatCatalog(path).validate(ProfileResolver(root))
@@ -85,23 +91,182 @@ def test_declaration_without_format_directory_is_a_clear_config_error(tmp_path):
 @pytest.mark.parametrize(
     ("content", "detail"),
     (
-        ({"formats": {"test_format": {"order": 1}}}, "formats.test_format.display_name"),
-        ({"formats": {"test_format": {"display_name": "Formato técnico"}}}, "formats.test_format.order"),
-        ({"formats": {"test_format": {"display_name": "Formato técnico", "order": "primero"}}}, "formats.test_format.order"),
-        ({"formats": {"test_format": {"display_name": "   ", "order": 1}}}, "formats.test_format.display_name"),
+        (
+            {"formats": {"test_format": {"order": 1}}},
+            "formats.test_format.display_name",
+        ),
+        (
+            {"formats": {"test_format": {"display_name": "Formato técnico"}}},
+            "formats.test_format.order",
+        ),
+        (
+            {
+                "formats": {
+                    "test_format": {
+                        "display_name": "Formato técnico",
+                        "order": "primero",
+                    }
+                }
+            },
+            "formats.test_format.order",
+        ),
+        (
+            {"formats": {"test_format": {"display_name": "   ", "order": 1}}},
+            "formats.test_format.display_name",
+        ),
         ({"formats": {"test_format": "Formato técnico"}}, "formats.test_format"),
         ({"formatos": {}}, "formats"),
         ("{", "Expecting property name"),
-        ({"formats": {"test_format": {"display_name": "Formato técnico", "order": 1, "orientation": "test_orientation"}}}, "formats.test_format.orientation debe ser portrait o landscape"),
-        ({"formats": {"test_format": {"display_name": "Formato técnico", "order": 1, "image_guidance": "   "}}}, "formats.test_format.image_guidance"),
-        ({"formats": {"test_format": {"display_name": "Formato técnico", "order": 1, "scene_seconds": 7}}}, "formats.test_format.scene_seconds"),
-        ({"formats": {"test_format": {"display_name": "Formato técnico", "order": 1, "scene_seconds": {"min": 5, "target_min": 6, "target_max": 8}}}}, "formats.test_format.scene_seconds.max"),
-        ({"formats": {"test_format": {"display_name": "Formato técnico", "order": 1, "scene_seconds": {"min": 5, "target_min": "seis", "target_max": 8, "max": 9}}}}, "formats.test_format.scene_seconds.target_min"),
-        ({"formats": {"test_format": {"display_name": "Formato técnico", "order": 1, "scene_seconds": {"min": 5, "target_min": 6, "target_max": 8, "max": True}}}}, "formats.test_format.scene_seconds.max"),
-        ({"formats": {"test_format": {"display_name": "Formato técnico", "order": 1, "scene_seconds": {"min": 0, "target_min": 6, "target_max": 8, "max": 9}}}}, "0 < min <= target_min <= target_max <= max"),
-        ({"formats": {"test_format": {"display_name": "Formato técnico", "order": 1, "scene_seconds": {"min": 5, "target_min": 8, "target_max": 6, "max": 9}}}}, "0 < min <= target_min <= target_max <= max"),
-        ({"formats": {"test_format": {"display_name": "Formato técnico", "order": 1, "scene_seconds": {"min": 5, "target_min": 6, "target_max": 10, "max": 9}}}}, "0 < min <= target_min <= target_max <= max"),
-        ({"formats": {"test_format": {"display_name": "Formato técnico", "order": 1, "scene_seconds": {"min": 6.5, "target_min": 6, "target_max": 8, "max": 9}}}}, "0 < min <= target_min <= target_max <= max"),
+        (
+            {
+                "formats": {
+                    "test_format": {
+                        "display_name": "Formato técnico",
+                        "order": 1,
+                        "orientation": "test_orientation",
+                    }
+                }
+            },
+            "formats.test_format.orientation debe ser portrait o landscape",
+        ),
+        (
+            {
+                "formats": {
+                    "test_format": {
+                        "display_name": "Formato técnico",
+                        "order": 1,
+                        "image_guidance": "   ",
+                    }
+                }
+            },
+            "formats.test_format.image_guidance",
+        ),
+        (
+            {
+                "formats": {
+                    "test_format": {
+                        "display_name": "Formato técnico",
+                        "order": 1,
+                        "scene_seconds": 7,
+                    }
+                }
+            },
+            "formats.test_format.scene_seconds",
+        ),
+        (
+            {
+                "formats": {
+                    "test_format": {
+                        "display_name": "Formato técnico",
+                        "order": 1,
+                        "scene_seconds": {"min": 5, "target_min": 6, "target_max": 8},
+                    }
+                }
+            },
+            "formats.test_format.scene_seconds.max",
+        ),
+        (
+            {
+                "formats": {
+                    "test_format": {
+                        "display_name": "Formato técnico",
+                        "order": 1,
+                        "scene_seconds": {
+                            "min": 5,
+                            "target_min": "seis",
+                            "target_max": 8,
+                            "max": 9,
+                        },
+                    }
+                }
+            },
+            "formats.test_format.scene_seconds.target_min",
+        ),
+        (
+            {
+                "formats": {
+                    "test_format": {
+                        "display_name": "Formato técnico",
+                        "order": 1,
+                        "scene_seconds": {
+                            "min": 5,
+                            "target_min": 6,
+                            "target_max": 8,
+                            "max": True,
+                        },
+                    }
+                }
+            },
+            "formats.test_format.scene_seconds.max",
+        ),
+        (
+            {
+                "formats": {
+                    "test_format": {
+                        "display_name": "Formato técnico",
+                        "order": 1,
+                        "scene_seconds": {
+                            "min": 0,
+                            "target_min": 6,
+                            "target_max": 8,
+                            "max": 9,
+                        },
+                    }
+                }
+            },
+            "0 < min <= target_min <= target_max <= max",
+        ),
+        (
+            {
+                "formats": {
+                    "test_format": {
+                        "display_name": "Formato técnico",
+                        "order": 1,
+                        "scene_seconds": {
+                            "min": 5,
+                            "target_min": 8,
+                            "target_max": 6,
+                            "max": 9,
+                        },
+                    }
+                }
+            },
+            "0 < min <= target_min <= target_max <= max",
+        ),
+        (
+            {
+                "formats": {
+                    "test_format": {
+                        "display_name": "Formato técnico",
+                        "order": 1,
+                        "scene_seconds": {
+                            "min": 5,
+                            "target_min": 6,
+                            "target_max": 10,
+                            "max": 9,
+                        },
+                    }
+                }
+            },
+            "0 < min <= target_min <= target_max <= max",
+        ),
+        (
+            {
+                "formats": {
+                    "test_format": {
+                        "display_name": "Formato técnico",
+                        "order": 1,
+                        "scene_seconds": {
+                            "min": 6.5,
+                            "target_min": 6,
+                            "target_max": 8,
+                            "max": 9,
+                        },
+                    }
+                }
+            },
+            "0 < min <= target_min <= target_max <= max",
+        ),
     ),
 )
 def test_invalid_catalog_is_a_config_error_that_names_the_problem(
@@ -122,17 +287,20 @@ def test_invalid_catalog_is_a_config_error_that_names_the_problem(
 
 
 def test_orientation_and_image_guidance_come_only_from_the_declaration(tmp_path):
-    path = _write_catalog(tmp_path, {
-        "formats": {
-            "test_portrait_format": {
-                "display_name": "Formato técnico alto",
-                "order": 1,
-                "orientation": "portrait",
-                "image_guidance": "test portrait guidance",
+    path = _write_catalog(
+        tmp_path,
+        {
+            "formats": {
+                "test_portrait_format": {
+                    "display_name": "Formato técnico alto",
+                    "order": 1,
+                    "orientation": "portrait",
+                    "image_guidance": "test portrait guidance",
+                },
+                "test_bare_format": {"display_name": "Formato técnico", "order": 2},
             },
-            "test_bare_format": {"display_name": "Formato técnico", "order": 2},
         },
-    })
+    )
     catalog = FormatCatalog(path)
 
     assert catalog.orientation("test_portrait_format") == "portrait"
@@ -151,21 +319,24 @@ def test_orientation_and_image_guidance_come_only_from_the_declaration(tmp_path)
 
 
 def test_scene_seconds_come_only_from_the_declaration(tmp_path):
-    path = _write_catalog(tmp_path, {
-        "formats": {
-            "test_timed_format": {
-                "display_name": "Formato técnico con escenas",
-                "order": 1,
-                "scene_seconds": {
-                    "min": 4,
-                    "target_min": 4.5,
-                    "target_max": 7,
-                    "max": 7,
+    path = _write_catalog(
+        tmp_path,
+        {
+            "formats": {
+                "test_timed_format": {
+                    "display_name": "Formato técnico con escenas",
+                    "order": 1,
+                    "scene_seconds": {
+                        "min": 4,
+                        "target_min": 4.5,
+                        "target_max": 7,
+                        "max": 7,
+                    },
                 },
+                "test_bare_format": {"display_name": "Formato técnico", "order": 2},
             },
-            "test_bare_format": {"display_name": "Formato técnico", "order": 2},
         },
-    })
+    )
     catalog = FormatCatalog(path)
 
     assert catalog.scene_seconds("test_timed_format") == SceneSeconds(
@@ -209,9 +380,11 @@ def test_project_catalog_declares_vertical_first_with_its_aspect_ratio():
 def test_main_stops_before_the_first_menu_when_the_catalog_is_broken(tmp_path):
     path = _write_catalog(tmp_path, "{")
 
-    with patch("main.FormatCatalog", return_value=FormatCatalog(path)), patch(
-        "main.RunController"
-    ) as controller, patch("builtins.print") as print_mock:
+    with (
+        patch("main.FormatCatalog", return_value=FormatCatalog(path)),
+        patch("main.RunController") as controller,
+        patch("builtins.print") as print_mock,
+    ):
         result = main.main()
 
     assert result == 1
@@ -225,7 +398,7 @@ def test_main_stops_before_the_first_menu_when_the_catalog_is_broken(tmp_path):
 def _first_menu(print_mock):
     printed = [str(call.args[0]) for call in print_mock.call_args_list if call.args]
     start = printed.index("\nFORMATO\n")
-    return printed[start:start + 3]
+    return printed[start : start + 3]
 
 
 def test_every_format_menu_lists_the_declared_order_and_labels():
@@ -248,9 +421,10 @@ def test_every_format_menu_lists_the_declared_order_and_labels():
             "MODO CONCIENCIA",
             "Modo Conciencia | Línea única",
         )
-        with patch("builtins.input", side_effect=answers.input), patch(
-            "builtins.print", side_effect=answers.print
-        ) as print_mock:
+        with (
+            patch("builtins.input", side_effect=answers.input),
+            patch("builtins.print", side_effect=answers.print) as print_mock,
+        ):
             select()
 
         assert _first_menu(print_mock) == [
@@ -278,18 +452,22 @@ class _TwoFormatResolver:
 
 
 def test_run_controller_presents_formats_with_the_injected_catalog(tmp_path):
-    path = _write_catalog(tmp_path, {
-        "formats": {"test_format_b": {"display_name": "Formato B", "order": 1}},
-    })
+    path = _write_catalog(
+        tmp_path,
+        {
+            "formats": {"test_format_b": {"display_name": "Formato B", "order": 1}},
+        },
+    )
     controller = RunController(
         profile_resolver=_TwoFormatResolver(),
         format_catalog=FormatCatalog(path),
     )
     answers = MenuAnswers("Test Format A")
 
-    with patch("builtins.input", side_effect=answers.input), patch(
-        "builtins.print", side_effect=answers.print
-    ) as print_mock:
+    with (
+        patch("builtins.input", side_effect=answers.input),
+        patch("builtins.print", side_effect=answers.print) as print_mock,
+    ):
         selected = controller._select_profile_identity(
             ProfileComponent.GUION,
             select_subtitles=False,

@@ -36,9 +36,7 @@ STUDIO_PROFILE_IDS = {
 
 STUDIO_STANDARD_SUBTITLE_PROFILE_IDS = {
     ("vertical", "single_line"): "subtitulo_studio_vertical_linea_unica",
-    ("vertical", "word_by_word"): (
-        "subtitulo_studio_vertical_palabra_por_palabra"
-    ),
+    ("vertical", "word_by_word"): ("subtitulo_studio_vertical_palabra_por_palabra"),
     ("horizontal", "single_line"): "subtitulo_studio_horizontal_linea_unica",
     ("horizontal", "word_by_word"): "subtitulo_studio_horizontal_palabra_por_palabra",
 }
@@ -57,14 +55,13 @@ def _load_studio_profile(profile_key):
 
 
 class StudioFinalContractTest(unittest.TestCase):
-
     def test_design_subtitles_do_not_replace_the_studio_system_profile(self):
-        system_key = OperationalProfileKey(
-            "studio", "vertical", "studio_vertical"
-        )
+        system_key = OperationalProfileKey("studio", "vertical", "studio_vertical")
         profile = _load_studio_profile(system_key)
         descriptors = SubtitleProfileResolver().discover_profiles_for_family(
-            "studio", "vertical", "design",
+            "studio",
+            "vertical",
+            "design",
         )
 
         self.assertEqual(1080, profile.width)
@@ -84,7 +81,6 @@ class StudioFinalContractTest(unittest.TestCase):
                 )
                 self.assertIn("design", subtitle.path.parts)
 
-
     def test_profiles_and_dynamic_subtitle_styles_cover_final_matrix(self):
         resolver = SubtitleProfileResolver()
 
@@ -99,19 +95,22 @@ class StudioFinalContractTest(unittest.TestCase):
                 self.assertEqual(30, profile.fps)
                 self.assertEqual("libx264", profile.codec)
                 self.assertEqual("yuv420p", profile.pixel_format)
-                self.assertEqual(("aac", 48000, 2), (
-                    profile.audio_codec,
-                    profile.audio_sample_rate,
-                    profile.audio_channels,
-                ))
+                self.assertEqual(
+                    ("aac", 48000, 2),
+                    (
+                        profile.audio_codec,
+                        profile.audio_sample_rate,
+                        profile.audio_channels,
+                    ),
+                )
                 descriptors = resolver.discover_profiles_for_family(
-                    "studio", profile_format, "estandar",
+                    "studio",
+                    profile_format,
+                    "estandar",
                 )
                 self.assertTrue(descriptors)
                 for descriptor in descriptors:
-                    resolved = resolver.load(
-                        descriptor.key
-                    )
+                    resolved = resolver.load(descriptor.key)
                     self.assertEqual(0, resolved.render_style["offset"])
 
     def test_realistic_input_names_are_discovered_without_hardcoding(self):
@@ -126,9 +125,7 @@ class StudioFinalContractTest(unittest.TestCase):
                 "1\n00:00:00,000 --> 00:00:01,000\nTexto íntegro.\n",
                 encoding="utf-8",
             )
-            key = OperationalProfileKey(
-                "studio", "vertical", "studio_vertical"
-            )
+            key = OperationalProfileKey("studio", "vertical", "studio_vertical")
             profile = _load_studio_profile(key)
             prepared = StudioInputPreparationService(root).prepare(
                 profile,
@@ -140,11 +137,15 @@ class StudioFinalContractTest(unittest.TestCase):
 
     def test_output_path_is_project_owned_for_all_feature_combinations(self):
         key = OperationalProfileKey("studio", "vertical", "studio_vertical")
-        project = type("Project", (), {
-            "video_path": lambda self: Path(
-                "output/studio-test/video/studio-test.mp4"
-            ),
-        })()
+        project = type(
+            "Project",
+            (),
+            {
+                "video_path": lambda self: Path(
+                    "output/studio-test/video/studio-test.mp4"
+                ),
+            },
+        )()
         resolver = StudioOutputPathResolver(project)
         intro = IntroOutroSelection(Path("Intro marca (01).mp4"), "intro")
         outro = IntroOutroSelection(Path("Outro marca (01).mp4"), "outro")
@@ -181,7 +182,6 @@ class StudioFinalContractTest(unittest.TestCase):
     "Set RUN_STUDIO_FINAL_FFMPEG=1 to run the native STUDIO certification.",
 )
 class StudioFinalRealFFmpegTest(unittest.TestCase):
-
     class _FirstAssetRng:
         @staticmethod
         def choice(values):
@@ -218,20 +218,37 @@ class StudioFinalRealFFmpegTest(unittest.TestCase):
     ):
         path.parent.mkdir(parents=True, exist_ok=True)
         command = [
-            "ffmpeg", "-y", "-loglevel", "error",
-            "-f", "lavfi", "-i",
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
             f"color=c={color}:s={size}:r={fps}:d={duration}",
         ]
         if audio:
-            command.extend([
-                "-f", "lavfi", "-i",
-                f"sine=frequency={frequency}:sample_rate=48000:duration={duration}",
-                "-shortest",
-            ])
-        command.extend([
-            "-c:v", "libx264", "-preset", "ultrafast",
-            "-pix_fmt", "yuv420p", "-r", str(fps),
-        ])
+            command.extend(
+                [
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    f"sine=frequency={frequency}:sample_rate=48000:duration={duration}",
+                    "-shortest",
+                ]
+            )
+        command.extend(
+            [
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                "-pix_fmt",
+                "yuv420p",
+                "-r",
+                str(fps),
+            ]
+        )
         if audio:
             command.extend(["-c:a", "aac", "-ar", "48000", "-ac", "2"])
         command.append(str(path))
@@ -260,19 +277,25 @@ class StudioFinalRealFFmpegTest(unittest.TestCase):
 
     def _music(self, path, duration=0.35):
         path.parent.mkdir(parents=True, exist_ok=True)
-        self._run([
-            "ffmpeg", "-y", "-loglevel", "error",
-            "-f", "lavfi", "-i",
-            f"sine=frequency=880:sample_rate=48000:duration={duration}",
-            "-c:a", "pcm_s16le", str(path),
-        ])
+        self._run(
+            [
+                "ffmpeg",
+                "-y",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                f"sine=frequency=880:sample_rate=48000:duration={duration}",
+                "-c:a",
+                "pcm_s16le",
+                str(path),
+            ]
+        )
 
     @staticmethod
     def _hashes(paths):
-        return {
-            path: hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in paths
-        }
+        return {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
 
     def _assert_hashes(self, expected):
         for path, digest in expected.items():
@@ -282,21 +305,35 @@ class StudioFinalRealFFmpegTest(unittest.TestCase):
         info = MediaProbe.inspect(result.output_path)
         self.assertEqual((profile.width, profile.height), (info.width, info.height))
         self.assertAlmostEqual(profile.fps, info.nominal_fps, places=2)
-        self.assertEqual(("h264", "yuv420p"), (
-            info.video_codec, info.pixel_format
-        ))
-        self.assertEqual(("aac", 48000, 2), (
-            info.audio_codec, info.audio_sample_rate, info.audio_channels
-        ))
+        self.assertEqual(("h264", "yuv420p"), (info.video_codec, info.pixel_format))
+        self.assertEqual(
+            ("aac", 48000, 2),
+            (info.audio_codec, info.audio_sample_rate, info.audio_channels),
+        )
         self.assertLessEqual(abs(info.duration - expected_duration), 0.2)
 
     @staticmethod
     def _tone_amplitude(path, frequency, start=0.1, duration=0.5):
         result = subprocess.run(
             [
-                "ffmpeg", "-v", "error", "-ss", str(start), "-i", str(path),
-                "-t", str(duration), "-map", "0:a:0", "-ac", "1", "-ar", "8000",
-                "-f", "f32le", "-",
+                "ffmpeg",
+                "-v",
+                "error",
+                "-ss",
+                str(start),
+                "-i",
+                str(path),
+                "-t",
+                str(duration),
+                "-map",
+                "0:a:0",
+                "-ac",
+                "1",
+                "-ar",
+                "8000",
+                "-f",
+                "f32le",
+                "-",
             ],
             capture_output=True,
             check=True,
@@ -320,8 +357,20 @@ class StudioFinalRealFFmpegTest(unittest.TestCase):
     def _frame_mean(path, timestamp):
         result = subprocess.run(
             [
-                "ffmpeg", "-v", "error", "-ss", str(timestamp), "-i", str(path),
-                "-vf", "format=gray", "-frames:v", "1", "-f", "rawvideo", "-",
+                "ffmpeg",
+                "-v",
+                "error",
+                "-ss",
+                str(timestamp),
+                "-i",
+                str(path),
+                "-vf",
+                "format=gray",
+                "-frames:v",
+                "1",
+                "-f",
+                "rawvideo",
+                "-",
             ],
             capture_output=True,
             check=True,
@@ -332,9 +381,20 @@ class StudioFinalRealFFmpegTest(unittest.TestCase):
     def _center_rgb(path, timestamp):
         result = subprocess.run(
             [
-                "ffmpeg", "-v", "error", "-ss", str(timestamp), "-i", str(path),
-                "-vf", "crop=1:1:(iw-1)/2:(ih-1)/2,format=rgb24",
-                "-frames:v", "1", "-f", "rawvideo", "-",
+                "ffmpeg",
+                "-v",
+                "error",
+                "-ss",
+                str(timestamp),
+                "-i",
+                str(path),
+                "-vf",
+                "crop=1:1:(iw-1)/2:(ih-1)/2,format=rgb24",
+                "-frames:v",
+                "1",
+                "-f",
+                "rawvideo",
+                "-",
             ],
             capture_output=True,
             check=True,
@@ -345,9 +405,20 @@ class StudioFinalRealFFmpegTest(unittest.TestCase):
     def _subtitle_peak(path, timestamp):
         result = subprocess.run(
             [
-                "ffmpeg", "-v", "error", "-ss", str(timestamp), "-i", str(path),
-                "-vf", "signalstats,metadata=print:file=-", "-frames:v", "1",
-                "-f", "null", "-",
+                "ffmpeg",
+                "-v",
+                "error",
+                "-ss",
+                str(timestamp),
+                "-i",
+                str(path),
+                "-vf",
+                "signalstats,metadata=print:file=-",
+                "-frames:v",
+                "1",
+                "-f",
+                "null",
+                "-",
             ],
             capture_output=True,
             text=True,
@@ -374,9 +445,7 @@ class StudioFinalRealFFmpegTest(unittest.TestCase):
     ):
         key, profile, subtitle_profile = self._context(profile_format, style)
         source_name = "Vídeo prueba (01).mp4" if special_names else "source.mp4"
-        subtitle_name = (
-            "Subtítulos vídeo 01.srt" if special_names else "source.srt"
-        )
+        subtitle_name = "Subtítulos vídeo 01.srt" if special_names else "source.srt"
         source = root / source_name
         subtitle = root / subtitle_name
         self._video(source, duration, audio=source_audio)
@@ -409,18 +478,18 @@ class StudioFinalRealFFmpegTest(unittest.TestCase):
         plan = None
         if intro or outro:
             plan = IntroOutroPlan(
-                intro=(
-                    IntroOutroSelection(intro_path, "intro") if intro else None
-                ),
-                outro=(
-                    IntroOutroSelection(outro_path, "outro") if outro else None
-                ),
+                intro=(IntroOutroSelection(intro_path, "intro") if intro else None),
+                outro=(IntroOutroSelection(outro_path, "outro") if outro else None),
             )
-        project = type("Project", (), {
-            "video_path": lambda self: (
-                root / "salida STUDIO" / "video" / "studio.mp4"
-            ),
-        })()
+        project = type(
+            "Project",
+            (),
+            {
+                "video_path": lambda self: (
+                    root / "salida STUDIO" / "video" / "studio.mp4"
+                ),
+            },
+        )()
         output = StudioOutputPathResolver(project).resolve(key)
         expected_duration = duration + (0.5 if intro else 0) + (0.5 if outro else 0)
         before = self._hashes(protected)
@@ -436,21 +505,28 @@ class StudioFinalRealFFmpegTest(unittest.TestCase):
         )
         self._assert_output(result, profile, expected_duration)
         self._assert_hashes(before)
-        self.assertGreater(self._subtitle_peak(result.output_path, 0.5 + (0.5 if intro else 0)), 32)
+        self.assertGreater(
+            self._subtitle_peak(result.output_path, 0.5 + (0.5 if intro else 0)), 32
+        )
         if source_audio:
             self.assertGreater(
-                self._tone_amplitude(result.output_path, 440, start=0.6 if intro else 0.1),
+                self._tone_amplitude(
+                    result.output_path, 440, start=0.6 if intro else 0.1
+                ),
                 0.03,
             )
         if music:
             self.assertGreater(
-                self._tone_amplitude(result.output_path, 880, start=0.6 if intro else 0.1),
+                self._tone_amplitude(
+                    result.output_path, 880, start=0.6 if intro else 0.1
+                ),
                 0.008,
             )
         if plan is not None:
-            self.assertEqual("copy", result.intro_outro_command[
-                result.intro_outro_command.index("-c") + 1
-            ])
+            self.assertEqual(
+                "copy",
+                result.intro_outro_command[result.intro_outro_command.index("-c") + 1],
+            )
             self.assertNotIn("-filter_complex", result.intro_outro_command)
             self.assertNotIn("libx264", result.intro_outro_command)
         if intro:
@@ -476,8 +552,12 @@ class StudioFinalRealFFmpegTest(unittest.TestCase):
     def test_case_c_vertical_complete(self):
         with tempfile.TemporaryDirectory() as directory:
             result = self._render(
-                Path(directory), "vertical", 5.4,
-                music=True, intro=True, outro=True,
+                Path(directory),
+                "vertical",
+                5.4,
+                music=True,
+                intro=True,
+                outro=True,
             )
             # Fuente negra de 5,4 s entre intro (0-0,5 s) y outro (5,9-6,4 s):
             # brillo alto solo dentro de intro y outro; el centro es la fuente.
@@ -488,9 +568,13 @@ class StudioFinalRealFFmpegTest(unittest.TestCase):
     def test_case_d_horizontal_complete(self):
         with tempfile.TemporaryDirectory() as directory:
             result = self._render(
-                Path(directory), "horizontal", 5.4,
-                style="word_by_word", music=True,
-                intro=True, outro=True,
+                Path(directory),
+                "horizontal",
+                5.4,
+                style="word_by_word",
+                music=True,
+                intro=True,
+                outro=True,
             )
             # Fuente negra de 5,4 s entre intro (0-0,5 s) y outro (5,9-6,4 s):
             # brillo alto solo dentro de intro y outro; el centro es la fuente.
@@ -501,16 +585,25 @@ class StudioFinalRealFFmpegTest(unittest.TestCase):
     def test_case_e_source_without_audio(self):
         with tempfile.TemporaryDirectory() as directory:
             result = self._render(
-                Path(directory), "vertical", 1.4,
-                source_audio=False, music=True, intro=True, outro=True,
+                Path(directory),
+                "vertical",
+                1.4,
+                source_audio=False,
+                music=True,
+                intro=True,
+                outro=True,
             )
             self.assertTrue(result.silence_added)
 
     def test_case_f_realistic_paths(self):
         with tempfile.TemporaryDirectory(prefix="STUDIO prueba (área) ") as directory:
             result = self._render(
-                Path(directory), "horizontal", 1.4,
-                music=True, intro=True, outro=True,
+                Path(directory),
+                "horizontal",
+                1.4,
+                music=True,
+                intro=True,
+                outro=True,
                 special_names=True,
             )
             self.assertNotIn(" ", result.output_path.name)
