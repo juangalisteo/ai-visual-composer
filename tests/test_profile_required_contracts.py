@@ -37,30 +37,26 @@ OPERATIONAL_PROFILE_IDS = {
     (ProfileComponent.VIDEO, "horizontal"): "video_horizontal",
 }
 
-WORD_BY_WORD_SUBTITLE_PROFILE_IDS = {
+SUBTITLE_PROFILES = {
     (ProfileComponent.GUION, "vertical"): (
-        "subtitulo_guion_vertical_palabra_por_palabra"
+        "estandar",
+        "subtitulo_guion_vertical_palabra_por_palabra",
     ),
-    (ProfileComponent.GUION, "horizontal"): (
-        "subtitulo_guion_horizontal_palabra_por_palabra"
-    ),
+    (ProfileComponent.GUION, "horizontal"): ("aivc", "aivc_modo_estandar"),
     (ProfileComponent.IMAGEN, "vertical"): (
-        "subtitulo_imagen_vertical_palabra_por_palabra"
+        "estandar",
+        "subtitulo_imagen_vertical_palabra_por_palabra",
     ),
-    (ProfileComponent.IMAGEN, "horizontal"): (
-        "subtitulo_imagen_horizontal_palabra_por_palabra"
-    ),
+    (ProfileComponent.IMAGEN, "horizontal"): ("aivc", "aivc_modo_estandar"),
     (ProfileComponent.VIDEO, "vertical"): (
-        "subtitulo_video_vertical_palabra_por_palabra"
+        "estandar",
+        "subtitulo_video_vertical_palabra_por_palabra",
     ),
-    (ProfileComponent.VIDEO, "horizontal"): (
-        "subtitulo_video_horizontal_palabra_por_palabra"
-    ),
+    (ProfileComponent.VIDEO, "horizontal"): ("aivc", "aivc_modo_estandar"),
 }
 
 
 class RequiredProfileContractsTest(unittest.TestCase):
-
     RUNTIME_COMPONENTS = (
         ProfileComponent.GUION,
         ProfileComponent.IMAGEN,
@@ -267,11 +263,13 @@ class RequiredProfileContractsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             catalog_path = Path(temp_dir) / "formats.json"
             catalog_path.write_text(
-                json.dumps({
-                    "formats": {
-                        "vertical": {"display_name": "Vertical", "order": 1},
-                    },
-                }),
+                json.dumps(
+                    {
+                        "formats": {
+                            "vertical": {"display_name": "Vertical", "order": 1},
+                        },
+                    }
+                ),
                 encoding="utf-8",
             )
             with self.assertRaises(OperationalError) as caught:
@@ -325,22 +323,24 @@ class RequiredProfileContractsTest(unittest.TestCase):
                 cue_policy["render_fps"] = 30
 
                 model_type = (
-                    SingleLineModel
-                    if style == "single_line"
-                    else WordByWordModel
+                    SingleLineModel if style == "single_line" else WordByWordModel
                 )
                 required_keys = (
-                    "max_chars_per_line",
-                    "min_duration",
-                    "max_duration",
-                    "significant_gap_threshold",
-                ) if style == "single_line" else (
-                    "min_duration",
-                    "max_duration",
-                    "punctuation",
-                    "significant_gap_threshold",
-                    "render_fps",
-                    "micro_cues",
+                    (
+                        "max_chars_per_line",
+                        "min_duration",
+                        "max_duration",
+                        "significant_gap_threshold",
+                    )
+                    if style == "single_line"
+                    else (
+                        "min_duration",
+                        "max_duration",
+                        "punctuation",
+                        "significant_gap_threshold",
+                        "render_fps",
+                        "micro_cues",
+                    )
                 )
 
                 for key in required_keys:
@@ -408,14 +408,15 @@ class RequiredProfileContractsTest(unittest.TestCase):
 
     def _subtitle_profile(self, profile_key, profile):
         del profile
+        family, profile_id = SUBTITLE_PROFILES[
+            (profile_key.component, profile_key.format)
+        ]
         return self.subtitle_resolver.load(
             SubtitleProfileKey(
                 profile_key.component,
                 profile_key.format,
-                WORD_BY_WORD_SUBTITLE_PROFILE_IDS[
-                    (profile_key.component, profile_key.format)
-                ],
-                "estandar",
+                profile_id,
+                family,
             )
         )
 

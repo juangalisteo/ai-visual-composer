@@ -23,17 +23,15 @@ from app.shared.operational_error import OperationalError
 
 
 COMPONENTS = ("studio", "guion", "imagen", "video")
-STYLE = (
-    "config/profiles/{}/horizontal/design/subtitulos/modo_conciencia_linea_unica.json"
-)
+STYLE = "config/profiles/{}/horizontal/aivc/subtitulos/aivc_modo_estandar.json"
 SPEECH = (
     "Hasta entonces no hay nada más que hablar. ¿Por qué? Porque no estás "
     "iniciado y sin una iniciación previa, a lo mejor, quieres utilizar el "
     "conocimiento para hacer el mal. Y ahí ya os digo yo que ninguna puerta "
     "se va a abrir ya que el conocimiento universal solamente se abre."
 )
-# What the standard styles gave with commit 7ae79ef, before these rules.
-STANDARD_LINES = [
+# What 60 letters without the rules gave with commit 7ae79ef, before them.
+LINES_WITHOUT_RULES = [
     "Hasta entonces no hay nada más que hablar. ¿Por qué?",
     "Porque no estás iniciado y sin una iniciación previa, a lo",
     "mejor, quieres utilizar el conocimiento para hacer el mal.",
@@ -313,19 +311,15 @@ def test_only_the_four_styles_have_the_rules():
     )
 
 
-@pytest.mark.parametrize("component", COMPONENTS)
-def test_the_standard_styles_are_as_before(component):
-    path = Path(
-        f"config/profiles/{component}/horizontal/estandar/subtitulos/"
-        f"subtitulo_{component}_horizontal_linea_unica.json"
-    )
-    policy = json.loads(path.read_text(encoding="utf-8"))["cue_policy"]
+def test_a_style_without_the_rules_is_as_before():
+    policy = {**_policy(), "max_chars_per_line": 60}
+    del policy["sentence_breaks"]
     srt = SubtitleCueTransformer(SimpleNamespace(cue_policy=policy), 30).transform(
         f"1\n00:00:00,000 --> 00:00:20,000\n{SPEECH}\n",
         timing=_timing(_words(SPEECH)),
     )
 
-    assert srt.split("\n")[2::4] == STANDARD_LINES
+    assert srt.split("\n")[2::4] == LINES_WITHOUT_RULES
 
 
 @pytest.mark.parametrize("value", ["sí", 1, None])

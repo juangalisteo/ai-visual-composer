@@ -80,7 +80,6 @@ from app.modules.studio import (
 
 
 class RunController:
-
     def __init__(
         self,
         profile_resolver=None,
@@ -111,45 +110,29 @@ class RunController:
         existing_project_selection=None,
         menu_navigation_loader=None,
     ):
-        self.profile_resolver = (
-            profile_resolver
-            or ProfileResolver()
-        )
-        self.intro_outro_catalog = (
-            intro_outro_catalog
-            or IntroOutroCatalog()
-        )
+        self.profile_resolver = profile_resolver or ProfileResolver()
+        self.intro_outro_catalog = intro_outro_catalog or IntroOutroCatalog()
         self.subtitle_profile_resolver = (
-            subtitle_profile_resolver
-            or SubtitleProfileResolver()
+            subtitle_profile_resolver or SubtitleProfileResolver()
         )
-        self.studio_music_selector = (
-            studio_music_selector
-            or MusicSelector()
-        )
+        self.studio_music_selector = studio_music_selector or MusicSelector()
         self.studio_input_preparation_service = (
-            studio_input_preparation_service
-            or StudioInputPreparationService()
+            studio_input_preparation_service or StudioInputPreparationService()
         )
         self.studio_subtitle_export_input_service = (
-            studio_subtitle_export_input_service
-            or StudioSubtitleExportInputService()
+            studio_subtitle_export_input_service or StudioSubtitleExportInputService()
         )
         self.studio_intro_outro_input_service = (
-            studio_intro_outro_input_service
-            or StudioIntroOutroInputService()
+            studio_intro_outro_input_service or StudioIntroOutroInputService()
         )
-        self.studio_video_audio_srt_input_service = studio_video_audio_srt_input_service or StudioVideoAudioSrtInputService()
+        self.studio_video_audio_srt_input_service = (
+            studio_video_audio_srt_input_service or StudioVideoAudioSrtInputService()
+        )
         self.media_probe = media_probe or MediaProbe()
-        self.studio_profile_loader = (
-            studio_profile_loader
-            or StudioProfileLoader()
-        )
+        self.studio_profile_loader = studio_profile_loader or StudioProfileLoader()
         self.studio_montage_planning_service = (
             studio_montage_planning_service
-            or StudioMontagePlanningService(
-                self.studio_input_preparation_service
-            )
+            or StudioMontagePlanningService(self.studio_input_preparation_service)
         )
         self.terminal = terminal or Terminal()
         self.navigation = navigation or Navigation(
@@ -176,17 +159,21 @@ class RunController:
             self.resource_selection,
         )
         self.studio_video_audio_srt_selection = (
-            studio_video_audio_srt_selection or StudioVideoAudioSrtSelection(
+            studio_video_audio_srt_selection
+            or StudioVideoAudioSrtSelection(
                 self.studio_video_audio_srt_input_service,
                 self.resource_selection,
                 self.media_probe,
                 self.studio_music_selector,
             )
         )
-        self.studio_montage_selection = studio_montage_selection or StudioMontageSelection(
-            self.studio_montage_planning_service,
-            self.terminal,
-            self._exit_application,
+        self.studio_montage_selection = (
+            studio_montage_selection
+            or StudioMontageSelection(
+                self.studio_montage_planning_service,
+                self.terminal,
+                self._exit_application,
+            )
         )
         self.studio_intro_outro_route_selection = (
             studio_intro_outro_route_selection
@@ -209,6 +196,7 @@ class RunController:
             self.subtitle_profile_resolver,
             self.terminal,
             self._exit_application,
+            menu_navigation_loader=self._menu_texts,
         )
         self.format_catalog = format_catalog or FormatCatalog()
         self.translator_selection = translator_selection or TranslatorSelection(
@@ -223,9 +211,7 @@ class RunController:
                 self._exit_application,
             )
         )
-        self._menu_navigation_loader = (
-            menu_navigation_loader or load_menu_navigation
-        )
+        self._menu_navigation_loader = menu_navigation_loader or load_menu_navigation
         self._menu_navigation = None
         self._answers = AnswerReplay()
 
@@ -266,9 +252,7 @@ class RunController:
             pipeline_mode = f"design_{design_target}"
         else:
             pipeline_mode = self.select_pipeline_mode(
-                include_full_without_subtitles=(
-                    script_source == "manual"
-                )
+                include_full_without_subtitles=(script_source == "manual")
             )
 
         produces_final_video = pipeline_mode in {
@@ -279,7 +263,7 @@ class RunController:
         profile_scope = self._profile_scope(
             script_source=script_source,
             visual_pipeline=visual_pipeline,
-            design_target=design_target
+            design_target=design_target,
         )
         if pipeline_mode in {
             "audio",
@@ -301,10 +285,7 @@ class RunController:
         new_protagonist = False
         own_photos = False
 
-        if pipeline_mode not in {
-            "design_image",
-            "design_video"
-        }:
+        if pipeline_mode not in {"design_image", "design_video"}:
             voice_config = self.select_voice_config()
             music_category = self.select_music_category()
 
@@ -314,10 +295,9 @@ class RunController:
             own_photos = self.select_image_source().own_photos
 
         # Every route that generates images with Flux asks it.
-        if (produces_final_video or pipeline_mode in {
-            "design_image",
-            "design_video"
-        }) and not own_photos:
+        if (
+            produces_final_video or pipeline_mode in {"design_image", "design_video"}
+        ) and not own_photos:
             image_quality = self.select_image_quality()
 
         # Only a storyboard with its images can keep the same person.
@@ -330,15 +310,10 @@ class RunController:
             overlays_mode = self.select_overlays_mode()
 
         if produces_final_video:
-            intro_outro_selection = (
-                self.select_intro_outro(profile_key.format)
-            )
+            intro_outro_selection = self.select_intro_outro(profile_key.format)
 
         project_name, overwrite_project = self.ask_project()
-        if pipeline_mode in {
-            "design_image",
-            "design_video"
-        }:
+        if pipeline_mode in {"design_image", "design_video"}:
             route = DesignExecutionRequest(
                 mode=pipeline_mode,
                 image_quality=image_quality,
@@ -420,15 +395,9 @@ class RunController:
             component, scope_selects_subtitles = components[visual_pipeline]
             return self._select_profile_identity(
                 component,
-                select_subtitles=(
-                    scope_selects_subtitles
-                    and select_subtitles
-                ),
+                select_subtitles=(scope_selects_subtitles and select_subtitles),
             )
-        raise ValueError(
-            "Ámbito de perfil no soportado: "
-            f"{visual_pipeline}"
-        )
+        raise ValueError(f"Ámbito de perfil no soportado: {visual_pipeline}")
 
     def _select_profile_identity(self, component, select_subtitles=True):
         selection = self.profile_selection.select_profile_identity(
@@ -547,6 +516,7 @@ class RunController:
             writer=self._print,
             selector=self._select_from_list,
         )
+
     def select_studio_input_files(self, profile, input_mode):
         return self.studio_input_selection.select_files(
             profile,
@@ -665,10 +635,7 @@ class RunController:
             writer=self._print,
         )
 
-    def _select_from_list(
-        self,
-        items
-    ):
+    def _select_from_list(self, items):
         """The item chosen in a menu, which offers «Volver» as its last option."""
         return self._select(items, back=True)
 
@@ -699,28 +666,20 @@ class RunController:
         return items[index]
 
     def _back_label(self):
+        return self._menu_texts().back_label
+
+    def _menu_texts(self):
         if self._menu_navigation is None:
             self._menu_navigation = self._menu_navigation_loader()
-        return self._menu_navigation.back_label
+        return self._menu_navigation
 
-    def _label(
-        self,
-        value
-    ):
+    def _label(self, value):
         return self.format_catalog.label(value)
 
-    def _format_order(
-        self,
-        profile_formats
-    ):
+    def _format_order(self, profile_formats):
         return self.format_catalog.ordered(profile_formats)
 
-    def _profile_scope(
-        self,
-        script_source,
-        visual_pipeline,
-        design_target
-    ):
+    def _profile_scope(self, script_source, visual_pipeline, design_target):
         if script_source == "manual":
             return "script"
 
@@ -743,9 +702,7 @@ class RunController:
             if enabled:
                 subtitle_path = self.select_studio_video_audio_srt_subtitle()
                 subtitle_profile_key = (
-                    self._select_studio_video_audio_srt_subtitle_profile(
-                        profile_key
-                    )
+                    self._select_studio_video_audio_srt_subtitle_profile(profile_key)
                 )
             plan = self.select_studio_video_audio_srt_plan(
                 enabled,
@@ -937,9 +894,7 @@ class RunController:
         return self.profile_selection.select_studio_operational_profile(
             profile_format=profile_format,
             profiles_by_format=profiles_by_format,
-            profiles_by_format_provider=(
-                self._studio_operational_profiles_by_format
-            ),
+            profiles_by_format_provider=(self._studio_operational_profiles_by_format),
             select_format=self._select_studio_operational_format,
             writer=self._print,
             selector=self._select_from_list,
@@ -978,10 +933,7 @@ class RunController:
             )
         )
 
-    def _print(
-        self,
-        message
-    ):
+    def _print(self, message):
         # Going back answers the menus before by itself, without showing them.
         if self._answers.replaying:
             return

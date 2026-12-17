@@ -29,8 +29,8 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 - **Los estilos de subtítulos de STUDIO, también en el TRADUCTOR.** Tras
   «¿Quieres subtítulos? Sí» salen FAMILIA y PERFIL con los mismos estilos que
   STUDIO tiene para el formato del vídeo (vertical u horizontal) y «Volver» al
-  final. El estilo de siempre del TRADUCTOR (ESTILO ESTÁNDAR: «Palabra única»
-  en vertical, «Línea única» en horizontal) es el primero de los dos menús:
+  final. El estilo de siempre del TRADUCTOR (en vertical, ESTILO ESTÁNDAR
+  «Palabra única») es el primero de los dos menús:
   «1» y «1» pintan lo de antes. Ese estilo por defecto sigue en
   `config/translator.json` (`subtitle_profile`) y, si no existe, el programa
   para antes de los menús con un error de configuración en español.
@@ -64,9 +64,23 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Cambiado
 
-- **«Modo Conciencia | Línea única»: letra más grande y cortes por frases.** La
-  mayúscula pasa de 28 a 42 px (`font_size` 28, `margin_v` 19, misma altura en
-  pantalla) y cada línea lleva como máximo 42 letras. Las líneas acaban donde
+- **«AIVC | Modo Estándar», el estilo de subtítulos por defecto del sistema en
+  horizontal.** Es el único horizontal en GUION, IMAGEN, VIDEO, STUDIO y
+  TRADUCTOR: el que se llamaba «Modo Conciencia | Línea única», con la misma
+  letra, tamaño, posición, sombra y cortes por frases (familia `aivc`, perfil
+  `aivc_modo_estandar`). Salen del horizontal «Modo Conciencia | Línea única» y
+  los dos de ESTILO ESTÁNDAR, «Línea única» y «Palabra por palabra»; los modos de
+  corte siguen en el programa para los próximos estilos. En STUDIO SRT + VIDEO el
+  SRT se pinta tal cual. El vertical no cambia.
+- **Con un solo estilo de subtítulos en el formato, no se pregunta.** En
+  horizontal ya no salen FAMILIA ni PERFIL: se usa el que hay y se dice en una
+  línea, «Subtítulos: AIVC | Modo Estándar» (texto en `single_subtitle_style`,
+  nuevo y obligatorio en `config/menu_navigation.json`). Con dos o más estilos,
+  los menús vuelven solos.
+- **«Modo Conciencia | Línea única» (hoy «AIVC | Modo Estándar»): letra más
+  grande y cortes por frases.** La mayúscula pasa de 28 a 42 px (`font_size` 28,
+  `margin_v` 19, misma altura en pantalla) y cada línea lleva como máximo 42
+  letras. Las líneas acaban donde
   acaba la frase si cabe, no juntan el final de una con un trozo de la siguiente y
   no terminan en palabras cortitas ni en las que abren idea («porque», «pero»…;
   lista nueva en `config/single_line.json`). Una línea de menos de 1 s

@@ -58,6 +58,12 @@ config/profiles/<componente>/<formato>/<familia>/subtitulos/<archivo>.json
   MINIMALISTA, ESTILO KARAOKE y PRIMADO NEGATIVO (`app/controllers/interaction/labels.py`);
   una familia nueva sale después, con el nombre de su carpeta en mayúsculas.
   Los perfiles salen por orden alfabético de `display_name`.
+- **Un solo estilo, sin menú.** Si el formato tiene un solo estilo (hoy, el
+  horizontal), no se preguntan FAMILIA ni PERFIL: se usa ese y sale una línea,
+  «Subtítulos: AIVC | Modo Estándar» (texto: `single_subtitle_style` de
+  `config/menu_navigation.json`, con `{style}` donde va el nombre). En cuanto
+  hay dos o más, vuelven los menús. Vale para todos los componentes, todos los
+  modos de STUDIO que pintan o convierten subtítulos y el TRADUCTOR.
 - **Orden del menú (`menu_order`).** Una familia puede declarar su posición en
   `<familia>/familia.json` (`{"menu_order": 6}`, junto a la carpeta
   `subtitulos/`; no admite otras claves) y un perfil, en su propio JSON
@@ -84,8 +90,9 @@ config/profiles/<componente>/<formato>/<familia>/subtitulos/<archivo>.json
 
 | Familia (carpeta) | En el menú | Formatos |
 |---|---|---|
-| `design` | MODO CONCIENCIA | vertical y horizontal |
-| `estandar` | ESTILO ESTÁNDAR | vertical y horizontal |
+| `aivc` | AIVC | horizontal |
+| `design` | MODO CONCIENCIA | vertical |
+| `estandar` | ESTILO ESTÁNDAR | vertical |
 | `minimalista` | MODO MINIMALISTA | vertical |
 | `karaoke` | ESTILO KARAOKE | vertical |
 | `primado_negativo` | PRIMADO NEGATIVO | vertical, solo STUDIO |
@@ -136,18 +143,30 @@ letras por línea…): manda el JSON de cada uno.
 
 | Familia | Perfil | Modo de cue | Efecto | Pintado | Componentes |
 |---|---|---|---|---|---|
-| MODO CONCIENCIA | Modo Conciencia \| Línea única | `single_line` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
-| ESTILO ESTÁNDAR | Línea única | `single_line` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
-| ESTILO ESTÁNDAR | Palabra por palabra | `word_by_word` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
+| AIVC | AIVC \| Modo Estándar | `single_line` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
 
-En total hay 91 perfiles: 79 verticales y 12 horizontales.
+En total hay 83 perfiles: 79 verticales y 4 horizontales.
 
-**MODO CONCIENCIA**: «Podcast» (vertical) y «Línea única» (horizontal) van en
-Poppins SemiBold blanca con sombra; «Palabra única», en Oswald. «Podcast»:
-`font_size` 22, mayúscula de 58 px y línea base a ~1521 px de 1920 (`margin_v`
-52). «Línea única»: `font_size` 28, mayúscula de 42 px y línea base a ~972 px de
-1080 (`margin_v` 19), 42 letras por línea como máximo y cortes por frases
-(`sentence_breaks`, [§4](#4-cue_policy-cómo-se-corta-el-texto)), igual en GUION, IMAGEN, VIDEO y STUDIO.
+**AIVC | Modo Estándar** (`aivc_modo_estandar`) es el estilo por defecto del
+sistema en horizontal y, de momento, el único: GUION, IMAGEN, VIDEO, STUDIO y
+TRADUCTOR. Poppins SemiBold blanca con sombra, `font_size` 28, mayúscula de
+42 px y línea base a ~972 px de 1080 (`margin_v` 19), 42 letras por línea como
+máximo y cortes por frases (`sentence_breaks`,
+[§4](#4-cue_policy-cómo-se-corta-el-texto)). En STUDIO SRT + VIDEO lleva la
+misma letra, tamaño, posición y sombra, pero el SRT se pinta tal cual, sin
+cortes por frases ni agrupar; una línea del SRT que no cabe en el ancho pasa a
+dos.
+
+Otro estilo horizontal («AIVC | Modo Conciencia», «AIVC | Modo Premium»…) es un
+JSON por componente en la misma carpeta, sin tocar Python:
+`config/profiles/<componente>/horizontal/aivc/subtitulos/<profile_id>.json`,
+con `family` `aivc` y su propio `profile_id` y `display_name`. Todos los modos
+de cue y efectos del [apartado 4](#4-cue_policy-cómo-se-corta-el-texto) en
+adelante valen también en horizontal.
+
+**MODO CONCIENCIA** (vertical): «Podcast» va en Poppins SemiBold blanca con
+sombra; «Palabra única», en Oswald. «Podcast»: `font_size` 22, mayúscula de
+58 px y línea base a ~1521 px de 1920 (`margin_v` 52).
 
 **PREMIUM** (vertical; en el menú, primero «Negrita con contorno» por su
 `menu_order`): «Negrita con contorno» es Montserrat Black en MAYÚSCULAS,

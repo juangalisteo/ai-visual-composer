@@ -49,7 +49,10 @@ def _controller(*labels):
 
 
 def test_the_repository_declares_volver():
-    assert load_menu_navigation() == MenuNavigationSettings(back_label="Volver")
+    assert load_menu_navigation() == MenuNavigationSettings(
+        back_label="Volver",
+        single_subtitle_style="Subtítulos: {style}",
+    )
 
 
 @pytest.mark.parametrize(
@@ -61,6 +64,15 @@ def test_the_repository_declares_volver():
         ("{}", "no declara «back_label»"),
         ('{"back_label": "  "}', "«back_label» debe ser un texto no vacío"),
         ('{"back_label": 3}', "«back_label» debe ser un texto no vacío"),
+        ('{"back_label": "Volver"}', "no declara «single_subtitle_style»"),
+        (
+            '{"back_label": "Volver", "single_subtitle_style": " "}',
+            "«single_subtitle_style» debe ser un texto no vacío",
+        ),
+        (
+            '{"back_label": "Volver", "single_subtitle_style": "Subtítulos"}',
+            "«single_subtitle_style» debe llevar «{style}»",
+        ),
     ],
 )
 def test_each_wrong_text_is_a_spanish_config_error(tmp_path, content, message):
@@ -75,7 +87,11 @@ def test_each_wrong_text_is_a_spanish_config_error(tmp_path, content, message):
 
 def test_the_label_comes_from_the_config(tmp_path):
     path = tmp_path / "menu_navigation.json"
-    path.write_text(json.dumps({"back_label": " Atrás de prueba "}), encoding="utf-8")
+    document = {
+        "back_label": " Atrás de prueba ",
+        "single_subtitle_style": "Estilo de prueba: {style}",
+    }
+    path.write_text(json.dumps(document), encoding="utf-8")
     screen = Screen("Guion", "Atrás de prueba")
     controller = RunController(
         terminal=screen,
@@ -121,16 +137,31 @@ def test_a_kept_answer_that_no_longer_fits_asks_again():
 
 def test_volver_twice_goes_two_steps_back_and_keeps_the_choices_before():
     controller, screen = _controller(
-        "Guion", "Video", "Solo audio", "Volver", "Volver",
-        "Imagen", "Solo audio", "Vertical 9:16",
-        "Piper Davefx (rápida, CPU)", "Sin música",
+        "Guion",
+        "Video",
+        "Solo audio",
+        "Volver",
+        "Volver",
+        "Imagen",
+        "Solo audio",
+        "Vertical 9:16",
+        "Piper Davefx (rápida, CPU)",
+        "Sin música",
     )
 
     request = controller.run()
 
     assert screen.titles() == [
-        "AI VISUAL COMPOSER", "DESTINO", "MODO", "FORMATO", "MODO", "DESTINO",
-        "MODO", "FORMATO", "VOZ", "MÚSICA",
+        "AI VISUAL COMPOSER",
+        "DESTINO",
+        "MODO",
+        "FORMATO",
+        "MODO",
+        "DESTINO",
+        "MODO",
+        "FORMATO",
+        "VOZ",
+        "MÚSICA",
     ]
     # Going back shows only the menu before, as it was shown the first time.
     assert screen.menus[4] == screen.menus[2]
@@ -147,8 +178,12 @@ def test_volver_twice_goes_two_steps_back_and_keeps_the_choices_before():
 
 def test_every_menu_but_the_main_one_ends_with_volver():
     controller, screen = _controller(
-        "Guion", "Video", "Solo audio", "Vertical 9:16",
-        "Piper Davefx (rápida, CPU)", "Sin música",
+        "Guion",
+        "Video",
+        "Solo audio",
+        "Vertical 9:16",
+        "Piper Davefx (rápida, CPU)",
+        "Sin música",
     )
 
     controller.run()
@@ -161,14 +196,22 @@ def test_every_menu_but_the_main_one_ends_with_volver():
 
 def test_volver_in_the_first_step_shows_the_main_menu_again():
     controller, screen = _controller(
-        "Imagen", "Volver", "Guion", "Diseño", "Imagen", "Vertical 9:16",
+        "Imagen",
+        "Volver",
+        "Guion",
+        "Diseño",
+        "Imagen",
+        "Vertical 9:16",
         "Normal (mejor calidad)",
     )
 
     request = controller.run()
 
     assert screen.titles()[:4] == [
-        "AI VISUAL COMPOSER", "MODO", "AI VISUAL COMPOSER", "DESTINO",
+        "AI VISUAL COMPOSER",
+        "MODO",
+        "AI VISUAL COMPOSER",
+        "DESTINO",
     ]
     assert screen.menus[2] == screen.menus[0]
     assert request.route.mode == "design_image"
@@ -181,8 +224,16 @@ def test_volver_in_my_characters_and_in_a_yes_no_step():
     )
     first = catalog.character_options()[0]
     controller, screen = _controller(
-        "Video", "Proyecto completo", characters, "Volver", characters,
-        first.label, "No", "Volver", "No", "NINGUNO",
+        "Video",
+        "Proyecto completo",
+        characters,
+        "Volver",
+        characters,
+        first.label,
+        "No",
+        "Volver",
+        "No",
+        "NINGUNO",
     )
     controller.select_profile = Mock(
         return_value={"profile_key": _operational_key(), "subtitle_profile_key": None}
@@ -194,9 +245,16 @@ def test_volver_in_my_characters_and_in_a_yes_no_step():
     request = controller.run()
 
     assert screen.titles() == [
-        "AI VISUAL COMPOSER", "MODO", "PROTAGONISTA", catalog.characters_menu.title,
-        "PROTAGONISTA", catalog.characters_menu.title, "OVERLAYS", "INTRO / OUTRO",
-        "OVERLAYS", "INTRO / OUTRO",
+        "AI VISUAL COMPOSER",
+        "MODO",
+        "PROTAGONISTA",
+        catalog.characters_menu.title,
+        "PROTAGONISTA",
+        catalog.characters_menu.title,
+        "OVERLAYS",
+        "INTRO / OUTRO",
+        "OVERLAYS",
+        "INTRO / OUTRO",
     ]
     # «Mis personajes» has one «Volver» only, the one of every menu.
     assert screen.menus[3].count("Volver") == 1

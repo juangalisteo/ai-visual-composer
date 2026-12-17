@@ -48,6 +48,8 @@ A partir de un guion, un tema o una descripción visual, AI Visual Composer gene
 
 Dos formatos de salida: **vertical 9:16** (Reels, TikTok, YouTube Shorts) y **horizontal 16:9** (YouTube). Detalle completo en [ARCHITECTURE.md §4](docs/ARCHITECTURE.md#4-formatos).
 
+En horizontal, los subtítulos llevan siempre el estilo por defecto del sistema, **AIVC | Modo Estándar**; en vertical se elige familia y estilo. Ver [SUBTITLES.md](docs/SUBTITLES.md).
+
 ## Requisitos e instalación
 
 Windows 10 u 11, Python 3.13 y FFmpeg; además, según la ruta que uses, Ollama, ComfyUI (Flux y Wan), Piper (o Chatterbox y Kokoro, cada uno con su propio entorno) y Whisper en local. Guía completa, paso a paso: **[INSTALL.md](docs/INSTALL.md)**.

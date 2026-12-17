@@ -1,9 +1,9 @@
 {
     "component": "studio",
     "format": "horizontal",
-    "family": "design",
-    "profile_id": "modo_conciencia_linea_unica",
-    "display_name": "Modo Conciencia | Línea única",
+    "family": "aivc",
+    "profile_id": "aivc_modo_estandar",
+    "display_name": "AIVC | Modo Estándar",
     "cue_policy": {
         "mode": "single_line",
         "max_chars_per_line": 42,

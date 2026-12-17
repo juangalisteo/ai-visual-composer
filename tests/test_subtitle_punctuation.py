@@ -10,18 +10,21 @@ from app.modules.subtitles.policies.punctuation import (
     reconcile_timing_text,
     script_word_timings,
 )
-from app.modules.subtitles.policies.timing import SpeechSegment, SubtitleTiming, WordTiming
+from app.modules.subtitles.policies.timing import (
+    SpeechSegment,
+    SubtitleTiming,
+    WordTiming,
+)
 from app.shared.subtitle_profile_identity import SubtitleProfileKey
 from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 
 
 class SubtitlePunctuationTest(unittest.TestCase):
-
     SOURCE_TEXT = (
         "Durante siglos hemos buscado respuestas fuera de nosotros en libros, "
         "maestros, religiones, ideolog\u00edas y sistemas. Pero quiz\u00e1 hemos olvidado "
         "hacer la pregunta m\u00e1s importante: \u00bfqu\u00e9 ocurre cuando dejamos de buscar "
-        "fuera y empezamos a observar dentro? \u00a1Esto es importante! \"Texto citado\"; "
+        'fuera y empezamos a observar dentro? \u00a1Esto es importante! "Texto citado"; '
         "l'arte anti-ruido \u2014solo quiz\u00e1\u2014 funcione\u2026 (correctamente)."
     )
     PUNCTUATION = {
@@ -65,7 +68,19 @@ class SubtitlePunctuationTest(unittest.TestCase):
                 self.assertNotIn(",", text)
                 self.assertNotIn(".", text)
                 for sign in (
-                    ":", ";", "\u00bf", "?", "\u00a1", "!", "\u2026", "-", "\u2014", '"', "'", "(", ")"
+                    ":",
+                    ";",
+                    "\u00bf",
+                    "?",
+                    "\u00a1",
+                    "!",
+                    "\u2026",
+                    "-",
+                    "\u2014",
+                    '"',
+                    "'",
+                    "(",
+                    ")",
                 ):
                     self.assertIn(sign, text)
 
@@ -90,7 +105,12 @@ class SubtitlePunctuationTest(unittest.TestCase):
                     self.assertEqual(rendered_text, self._cue_text(rendered))
 
     def test_word_by_word_removes_only_exclamation_marks_when_enabled(self):
-        policy = {**self.PUNCTUATION, "remove_commas": True, "remove_periods": True, "remove_exclamation_marks": True}
+        policy = {
+            **self.PUNCTUATION,
+            "remove_commas": True,
+            "remove_periods": True,
+            "remove_exclamation_marks": True,
+        }
         expected = {
             "\u00a1Hola": "Hola",
             "Hola!": "Hola",
@@ -107,7 +127,10 @@ class SubtitlePunctuationTest(unittest.TestCase):
                         punctuation=policy,
                     )
                     self.assertEqual(rendered_text, self._cue_text(rendered))
-    def test_authoritative_script_replaces_whisper_lexical_text_and_restores_signs(self):
+
+    def test_authoritative_script_replaces_whisper_lexical_text_and_restores_signs(
+        self,
+    ):
         canonical = (
             "\u00a1Vamos a probarlo todo! \u00bfFunciona bien? texto: punto y coma; "
             "suspensivos\u2026 \u00abcomillas\u00bb \u201ccurvas\u201d \u2018simples\u2019 "
@@ -147,21 +170,34 @@ class SubtitlePunctuationTest(unittest.TestCase):
         self.assertIn("punto y coma;", text)
         self.assertIn("Entonces probemos esto: \u00a1Hola!", text)
         for sign in (
-            "\u00bf", "?", "\u00a1", "!", ":", ";", "\u2026", "\u00ab", "\u00bb",
-            "\u201c", "\u201d", "\u2018", "\u2019", "(", ")", "-", "\u2014",
+            "\u00bf",
+            "?",
+            "\u00a1",
+            "!",
+            ":",
+            ";",
+            "\u2026",
+            "\u00ab",
+            "\u00bb",
+            "\u201c",
+            "\u201d",
+            "\u2018",
+            "\u2019",
+            "(",
+            ")",
+            "-",
+            "\u2014",
         ):
             with self.subTest(authoritative_sign=sign):
                 self.assertIn(sign, text)
         self.assertNotIn("Glola", text)
 
-    def test_active_horizontal_word_by_word_profile_removes_only_comma_and_period(self):
+    def test_active_vertical_word_by_word_profile_removes_only_comma_and_period(self):
         profile_path = Path(
-            "config/profiles/guion/horizontal/estandar/subtitulos/"
-            "subtitulo_guion_horizontal_palabra_por_palabra.json"
+            "config/profiles/guion/vertical/estandar/subtitulos/"
+            "subtitulo_guion_vertical_palabra_por_palabra.json"
         )
-        cue_policy = json.loads(
-            profile_path.read_text(encoding="utf-8")
-        )["cue_policy"]
+        cue_policy = json.loads(profile_path.read_text(encoding="utf-8"))["cue_policy"]
         source = (
             "\u00bfHola? \u00a1Hola! texto: punto y coma; suspensivos\u2026 "
             "\u00abcomillas\u00bb \u201ccurvas\u201d \u2018simples\u2019 (tambien) "
@@ -178,8 +214,23 @@ class SubtitlePunctuationTest(unittest.TestCase):
         self.assertNotIn(",", text)
         self.assertNotIn(".", text)
         for sign in (
-            "\u00bf", "?", "\u00a1", "!", ":", ";", "\u2026", "\u00ab", "\u00bb",
-            "\u201c", "\u201d", "\u2018", "\u2019", "(", ")", "-", "\u2014",
+            "\u00bf",
+            "?",
+            "\u00a1",
+            "!",
+            ":",
+            ";",
+            "\u2026",
+            "\u00ab",
+            "\u00bb",
+            "\u201c",
+            "\u201d",
+            "\u2018",
+            "\u2019",
+            "(",
+            ")",
+            "-",
+            "\u2014",
         ):
             with self.subTest(sign=sign):
                 self.assertIn(sign, text)
@@ -205,6 +256,7 @@ class SubtitlePunctuationTest(unittest.TestCase):
                 ),
             ),
         )
+
     def test_ambiguous_word_sequence_keeps_original_timing_text(self):
         timing = SubtitleTiming(
             source="whisper",
@@ -237,7 +289,9 @@ class SubtitlePunctuationTest(unittest.TestCase):
         timing = self._timing_from_words(timed_words)
         resolver = SubtitleProfileResolver()
 
-        for path in sorted(Path("config/profiles").glob("*/*/estandar/subtitulos/*.json")):
+        for path in sorted(
+            Path("config/profiles").glob("*/*/estandar/subtitulos/*.json")
+        ):
             data = json.loads(path.read_text(encoding="utf-8"))
             subtitle_profile = resolver.load(
                 SubtitleProfileKey(
@@ -264,7 +318,9 @@ class SubtitlePunctuationTest(unittest.TestCase):
                                 self.assertIn(character, rendered_text)
 
     def test_all_profiles_declare_the_explicit_policy(self):
-        profiles = sorted(Path("config/profiles").glob("*/*/estandar/subtitulos/*.json"))
+        profiles = sorted(
+            Path("config/profiles").glob("*/*/estandar/subtitulos/*.json")
+        )
         self.assertGreaterEqual(len(profiles), 16)
         for path in profiles:
             with self.subTest(path=path):
@@ -277,7 +333,9 @@ class SubtitlePunctuationTest(unittest.TestCase):
 
     def _transform(self, style, timing=None, punctuation=None):
         return SubtitleCueTransformer(
-            subtitle_profile=SimpleNamespace(cue_policy=self._cue_policy(style, punctuation)),
+            subtitle_profile=SimpleNamespace(
+                cue_policy=self._cue_policy(style, punctuation)
+            ),
             render_fps=30,
         ).transform(self._source_srt(), timing=timing)
 
@@ -334,10 +392,9 @@ class SubtitlePunctuationTest(unittest.TestCase):
         )
         return SubtitleTiming(
             source="tts",
-            segments=(
-                SpeechSegment(start=0, end=words[-1].end, words=words),
-            ),
+            segments=(SpeechSegment(start=0, end=words[-1].end, words=words),),
         )
+
     def _timing(self, source):
         words = []
         pattern = r'^[,.:;\u00bf?\u00a1!\u2026\u2014"\'()]+|[,.:;\u00bf?\u00a1!\u2026\u2014"\'()]+$'
@@ -347,19 +404,19 @@ class SubtitlePunctuationTest(unittest.TestCase):
         return SubtitleTiming(
             source=source,
             segments=(
-                SpeechSegment(start=words[0].start, end=words[-1].end, words=tuple(words)),
+                SpeechSegment(
+                    start=words[0].start, end=words[-1].end, words=tuple(words)
+                ),
             ),
         )
 
     def _source_srt(self):
-        return "1\n00:00:00,000 --> 00:00:30,000\n" f"{self.SOURCE_TEXT}"
+        return f"1\n00:00:00,000 --> 00:00:30,000\n{self.SOURCE_TEXT}"
 
     @staticmethod
     def _cue_text(content):
         return " ".join(
-            line
-            for block in content.split("\n\n")
-            for line in block.splitlines()[2:]
+            line for block in content.split("\n\n") for line in block.splitlines()[2:]
         )
 
 
@@ -417,19 +474,34 @@ class ScriptAlignedTimingTest(unittest.TestCase):
 
     def test_changed_word_keeps_its_whisper_times(self):
         timing = self._timing(
-            [("Y", 0.0, 0.2), ("quizás", 0.3, 0.8), ("sea", 0.9, 1.1), ("así.", 1.2, 1.5)]
+            [
+                ("Y", 0.0, 0.2),
+                ("quizás", 0.3, 0.8),
+                ("sea", 0.9, 1.1),
+                ("así.", 1.2, 1.5),
+            ]
         )
 
         aligned = self._aligned("Y quizá sea así.", timing)
 
         self.assertEqual(
-            [("Y", 0.0, 0.2), ("quizá", 0.3, 0.8), ("sea", 0.9, 1.1), ("así.", 1.2, 1.5)],
+            [
+                ("Y", 0.0, 0.2),
+                ("quizá", 0.3, 0.8),
+                ("sea", 0.9, 1.1),
+                ("así.", 1.2, 1.5),
+            ],
             self._spans(aligned),
         )
 
     def test_extra_whisper_word_is_left_out(self):
         timing = self._timing(
-            [("de", 0.0, 0.2), ("verdad", 0.3, 0.7), ("que", 0.8, 0.9), ("aquella", 1.0, 1.5)]
+            [
+                ("de", 0.0, 0.2),
+                ("verdad", 0.3, 0.7),
+                ("que", 0.8, 0.9),
+                ("aquella", 1.0, 1.5),
+            ]
         )
 
         aligned = self._aligned("de verdad aquella", timing)
@@ -447,7 +519,12 @@ class ScriptAlignedTimingTest(unittest.TestCase):
         aligned = self._aligned("empezó a luchar con", timing)
 
         self.assertEqual(
-            [("empezó", 0.0, 0.428571), ("a", 0.428571, 0.5), ("luchar", 0.6, 1.0), ("con", 1.1, 1.3)],
+            [
+                ("empezó", 0.0, 0.428571),
+                ("a", 0.428571, 0.5),
+                ("luchar", 0.6, 1.0),
+                ("con", 1.1, 1.3),
+            ],
             self._spans(aligned),
         )
         self.assertEqual("approximate", aligned.words[1].source)
@@ -461,7 +538,12 @@ class ScriptAlignedTimingTest(unittest.TestCase):
         aligned = self._aligned("fin.\n\nY Jacob salió.", timing)
 
         self.assertEqual(
-            [("fin.", 0.0, 0.4), ("Y", 2.0, 2.083333), ("Jacob", 2.083333, 2.5), ("salió.", 2.6, 3.0)],
+            [
+                ("fin.", 0.0, 0.4),
+                ("Y", 2.0, 2.083333),
+                ("Jacob", 2.083333, 2.5),
+                ("salió.", 2.6, 3.0),
+            ],
             self._spans(aligned),
         )
         self.assertEqual([1, 3], [len(segment.words) for segment in aligned.segments])
@@ -474,7 +556,12 @@ class ScriptAlignedTimingTest(unittest.TestCase):
         aligned = self._aligned("un ser y misterioso", timing)
 
         self.assertEqual(
-            [("un", 0.0, 0.2), ("ser", 0.3, 0.675), ("y", 0.675, 0.8), ("misterioso", 0.9, 1.5)],
+            [
+                ("un", 0.0, 0.2),
+                ("ser", 0.3, 0.675),
+                ("y", 0.675, 0.8),
+                ("misterioso", 0.9, 1.5),
+            ],
             self._spans(aligned),
         )
 
@@ -482,8 +569,13 @@ class ScriptAlignedTimingTest(unittest.TestCase):
         # Whisper heard "adelante. Ischopenhauer," for "delante. Y
         # Schopenhauer,"; the voice paused after the sentence.
         timing = self._timing(
-            [("hacia", 9.8, 10.3), ("adelante.", 10.4, 10.99),
-             ("Ischopenhauer,", 11.5, 12.34), ("se", 12.4, 12.6), ("reía.", 12.7, 13.0)],
+            [
+                ("hacia", 9.8, 10.3),
+                ("adelante.", 10.4, 10.99),
+                ("Ischopenhauer,", 11.5, 12.34),
+                ("se", 12.4, 12.6),
+                ("reía.", 12.7, 13.0),
+            ],
             voice_pauses=((10.995, 11.495),),
         )
 
@@ -505,8 +597,12 @@ class ScriptAlignedTimingTest(unittest.TestCase):
         # Letters spread over the 1.0 s of voice: "dos" and "tres" fall in
         # the 0.45 s before the pause, "cuatro" after it.
         timing = self._timing(
-            [("uno", 0.0, 0.4), ("dostre", 0.5, 0.9), ("scuatro", 1.4, 1.9),
-             ("cinco", 2.0, 2.4)],
+            [
+                ("uno", 0.0, 0.4),
+                ("dostre", 0.5, 0.9),
+                ("scuatro", 1.4, 1.9),
+                ("cinco", 2.0, 2.4),
+            ],
             voice_pauses=((0.95, 1.35),),
         )
 
@@ -551,7 +647,12 @@ class ScriptAlignedTimingTest(unittest.TestCase):
         aligned = self._aligned("un ser y misterioso", timing)
 
         self.assertEqual(
-            [("un", 0.0, 0.2), ("ser", 0.3, 0.675), ("y", 0.675, 0.8), ("misterioso", 0.9, 1.5)],
+            [
+                ("un", 0.0, 0.2),
+                ("ser", 0.3, 0.675),
+                ("y", 0.675, 0.8),
+                ("misterioso", 0.9, 1.5),
+            ],
             self._spans(aligned),
         )
         self.assertEqual(pauses, aligned.voice_pauses)
@@ -560,7 +661,12 @@ class ScriptAlignedTimingTest(unittest.TestCase):
         script = "Un ser y misterioso.\n\nY quizá sea así."
         segments = (
             [("un", 0.0, 0.2), ("serie", 0.3, 0.8), ("misterioso.", 0.9, 1.5)],
-            [("Y", 2.0, 2.2), ("quizás", 2.3, 2.8), ("sea", 2.9, 3.1), ("así.", 3.2, 3.5)],
+            [
+                ("Y", 2.0, 2.2),
+                ("quizás", 2.3, 2.8),
+                ("sea", 2.9, 3.1),
+                ("así.", 3.2, 3.5),
+            ],
         )
 
         self.assertEqual(
@@ -575,8 +681,13 @@ class ScriptAlignedTimingTest(unittest.TestCase):
 
     def test_cue_transformer_shows_no_text_inside_the_pause_of_an_unequal_run(self):
         timing = self._timing(
-            [("hacia", 9.8, 10.3), ("adelante.", 10.4, 10.99),
-             ("Ischopenhauer,", 11.5, 12.34), ("se", 12.4, 12.6), ("reía.", 12.7, 13.0)],
+            [
+                ("hacia", 9.8, 10.3),
+                ("adelante.", 10.4, 10.99),
+                ("Ischopenhauer,", 11.5, 12.34),
+                ("se", 12.4, 12.6),
+                ("reía.", 12.7, 13.0),
+            ],
             voice_pauses=((10.995, 11.495),),
         )
         transformer = SubtitleCueTransformer(
@@ -621,7 +732,12 @@ class ScriptAlignedTimingTest(unittest.TestCase):
 
     def test_paragraph_of_three_lines_is_read_whole(self):
         timing = self._timing(
-            [("uno", 0.0, 0.2), ("dos", 0.3, 0.5), ("tres", 0.6, 0.8), ("cuatro", 0.9, 1.1)]
+            [
+                ("uno", 0.0, 0.2),
+                ("dos", 0.3, 0.5),
+                ("tres", 0.6, 0.8),
+                ("cuatro", 0.9, 1.1),
+            ]
         )
 
         aligned = self._aligned("Uno,\ndos,\ntres\ncuatro.", timing)
@@ -679,8 +795,14 @@ class ScriptAlignedTimingTest(unittest.TestCase):
     def test_cue_transformer_renders_exactly_the_script_words(self):
         script = "Pero quizá, ¿solo entonces? ¡Sí!"
         timing = self._timing(
-            [("Pero", 0.0, 0.3), ("quizás", 0.4, 0.8), ("sólo", 0.9, 1.2),
-             ("que", 1.25, 1.3), ("entonces", 1.3, 1.8), ("sí", 1.9, 2.2)]
+            [
+                ("Pero", 0.0, 0.3),
+                ("quizás", 0.4, 0.8),
+                ("sólo", 0.9, 1.2),
+                ("que", 1.25, 1.3),
+                ("entonces", 1.3, 1.8),
+                ("sí", 1.9, 2.2),
+            ]
         )
         transformer = SubtitleCueTransformer(
             subtitle_profile=SimpleNamespace(
@@ -703,7 +825,6 @@ class ScriptAlignedTimingTest(unittest.TestCase):
         )
 
         self.assertEqual(script, SubtitlePunctuationTest._cue_text(rendered))
-
 
 
 def _policy(**removed):

@@ -202,7 +202,10 @@ Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#
 
 - **SUBTÍTULOS → FAMILIA → PERFIL:** el estilo de los subtítulos. Las familias y
   los perfiles de cada componente y formato están en
-  [SUBTITLES.md](SUBTITLES.md#3-perfiles-por-componente-y-formato).
+  [SUBTITLES.md](SUBTITLES.md#3-perfiles-por-componente-y-formato). En
+  horizontal hay un solo estilo y no se pregunta: sale «Subtítulos: AIVC | Modo
+  Estándar» y se sigue con el menú siguiente (también en STUDIO y en el
+  TRADUCTOR).
 - **VOZ:** primero las voces clonadas de `assets/voces_clonadas/`
   («1. Juan (voz clonada)», la voz por defecto); después las de serie:
   «Chatterbox (natural, GPU)», «Piper Carlfm (rápida, CPU)», «Piper Davefx
@@ -454,10 +457,11 @@ con subtítulos en español si los pides, además del texto.
 5. **VIDEO**: si hay un solo vídeo, se coge sin preguntar; si hay varios, se
    elige por su nombre.
 6. **¿Quieres subtítulos?**: «1. Sí» o «2. No». Con «Sí», **FAMILIA** y
-   **PERFIL**: los mismos estilos que STUDIO tiene para ese formato (vertical u
-   horizontal), con «Volver» al final. El primero de los dos menús es el estilo
-   de siempre del TRADUCTOR (ESTILO ESTÁNDAR: en vertical, «Palabra única»; en
-   horizontal, «Línea única»): «1» y «1» lo dejan como antes.
+   **PERFIL**: los mismos estilos que STUDIO tiene para ese formato, con
+   «Volver» al final. En vertical, el primero de los dos menús es el estilo de
+   siempre del TRADUCTOR (ESTILO ESTÁNDAR, «Palabra única»): «1» y «1» lo dejan
+   como antes. En horizontal hay un solo estilo, «AIVC | Modo Estándar», y no se
+   pregunta.
 7. **VOZ**: el mismo menú que en GUION, con las mismas voces y en el mismo
    orden. Si la voz elegida falla, el programa para con un aviso: nunca cambia
    de voz por su cuenta. Con Chatterbox, el modelo se carga **una vez** para

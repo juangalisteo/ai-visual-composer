@@ -22,6 +22,7 @@ from app.shared.operational_error import create_operational_error
 
 MENU_NAVIGATION_SETTINGS_PATH = Path("config/menu_navigation.json")
 _OPERATION = "Leer los textos de los menús"
+STYLE_MARK = "{style}"
 
 
 class StepBack(Exception):
@@ -33,6 +34,12 @@ class MenuNavigationSettings:
     """Texts shared by every menu."""
 
     back_label: str
+    # What is shown instead of FAMILIA and PERFIL when a format has only one
+    # subtitle style; STYLE_MARK is where its name goes.
+    single_subtitle_style: str
+
+    def single_subtitle_style_line(self, display_name):
+        return self.single_subtitle_style.replace(STYLE_MARK, display_name)
 
 
 class AnswerReplay:
@@ -98,22 +105,40 @@ def load_menu_navigation(path=MENU_NAVIGATION_SETTINGS_PATH):
             "Escriba el contenido entre llaves { }.",
             path,
         )
-    if "back_label" not in document:
+    back_label = _text(document, "back_label", path, example="Volver")
+    example = f"Subtítulos: {STYLE_MARK}"
+    single_style = _text(document, "single_subtitle_style", path, example=example)
+    if STYLE_MARK not in single_style:
         raise _config_error(
-            f"«{_display(path)}» no declara «back_label».",
-            "Añada «back_label» al archivo, por ejemplo «Volver».",
+            f"En «{_display(path)}», «single_subtitle_style» debe llevar "
+            f"«{STYLE_MARK}», que es donde va el nombre del estilo.",
+            f"Escriba, por ejemplo, «{example}».",
             path,
-            key="back_label",
+            key="single_subtitle_style",
         )
-    back_label = document["back_label"]
-    if not isinstance(back_label, str) or not back_label.strip():
+    return MenuNavigationSettings(
+        back_label=back_label,
+        single_subtitle_style=single_style,
+    )
+
+
+def _text(document, key, path, *, example):
+    if key not in document:
         raise _config_error(
-            f"En «{_display(path)}», «back_label» debe ser un texto no vacío.",
-            "Escriba el texto de «back_label», por ejemplo «Volver».",
+            f"«{_display(path)}» no declara «{key}».",
+            f"Añada «{key}» al archivo, por ejemplo «{example}».",
             path,
-            key="back_label",
+            key=key,
         )
-    return MenuNavigationSettings(back_label=back_label.strip())
+    value = document[key]
+    if not isinstance(value, str) or not value.strip():
+        raise _config_error(
+            f"En «{_display(path)}», «{key}» debe ser un texto no vacío.",
+            f"Escriba el texto de «{key}», por ejemplo «{example}».",
+            path,
+            key=key,
+        )
+    return value.strip()
 
 
 def _display(path):

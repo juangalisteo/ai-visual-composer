@@ -16,8 +16,8 @@
             "display_name": "Horizontal",
             "studio_profile": "studio_horizontal",
             "subtitle_profile": {
-                "family": "estandar",
-                "profile_id": "subtitulo_studio_horizontal_linea_unica"
+                "family": "aivc",
+                "profile_id": "aivc_modo_estandar"
             }
         }
     },

@@ -37,9 +37,7 @@ from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 from tests.test_menu_helpers import MenuAnswers
 
 
-STUDIO_VERTICAL_THREE_TWO_PROFILE_ID = (
-    "subtitulo_studio_vertical_dos_tres"
-)
+STUDIO_VERTICAL_THREE_TWO_PROFILE_ID = "subtitulo_studio_vertical_dos_tres"
 STUDIO_VERTICAL_THREE_TWO_KEY = SubtitleProfileKey(
     "studio",
     "vertical",
@@ -55,7 +53,6 @@ STUDIO_PROFILE_IDS = {
 
 
 class StudioPhase1Test(unittest.TestCase):
-
     def setUp(self):
         self.profile_key = OperationalProfileKey(
             ProfileComponent.STUDIO,
@@ -79,20 +76,14 @@ class StudioPhase1Test(unittest.TestCase):
         resolver = ProfileResolver()
         self.assertEqual(ProfileComponent.STUDIO.value, "studio")
         self.assertEqual(
-            Path(
-                "config/profiles/studio/vertical/"
-                "perfil_studio_vertical.json"
-            ),
+            Path("config/profiles/studio/vertical/perfil_studio_vertical.json"),
             resolver.resolve_operational(self.operational_key),
         )
         horizontal_operational_key = OperationalProfileKey(
             "studio", "horizontal", "studio_horizontal"
         )
         self.assertEqual(
-            Path(
-                "config/profiles/studio/horizontal/"
-                "perfil_studio_horizontal.json"
-            ),
+            Path("config/profiles/studio/horizontal/perfil_studio_horizontal.json"),
             resolver.resolve_operational(horizontal_operational_key),
         )
 
@@ -113,12 +104,17 @@ class StudioPhase1Test(unittest.TestCase):
     def test_studio_subtitle_profiles_are_exact_and_independent(self):
         resolver = SubtitleProfileResolver()
         resolved = []
-        for profile_format in ("horizontal", "vertical"):
+        for profile_format, family in (
+            ("horizontal", "aivc"),
+            ("vertical", "estandar"),
+        ):
             profile_key = OperationalProfileKey(
                 "studio", profile_format, STUDIO_PROFILE_IDS[profile_format]
             )
             for descriptor in resolver.discover_profiles_for_family(
-                "studio", profile_format, "estandar",
+                "studio",
+                profile_format,
+                family,
             ):
                 profile = resolver.load(descriptor.key)
                 resolved.append(profile.path)
@@ -159,7 +155,9 @@ class StudioPhase1Test(unittest.TestCase):
             resolver = SubtitleProfileResolver(root)
             with self.assertRaises(OperationalError) as captured:
                 resolver.discover_profiles_for_family(
-                    "studio", "vertical", "estandar",
+                    "studio",
+                    "vertical",
+                    "estandar",
                 )
             self.assertEqual("VALIDATION", captured.exception.context.family)
             self.assertIsInstance(captured.exception.__cause__, ValueError)
@@ -172,9 +170,7 @@ class StudioPhase1Test(unittest.TestCase):
             video_path = input_dir / "source-export.MP4"
             subtitle_path = input_dir / "captions-final.SRT"
             video_bytes = b"external video bytes"
-            subtitle_bytes = (
-                b"1\r\n00:00:00,000 --> 00:00:01,000\r\nHola Studio\r\n"
-            )
+            subtitle_bytes = b"1\r\n00:00:00,000 --> 00:00:01,000\r\nHola Studio\r\n"
             video_path.write_bytes(video_bytes)
             subtitle_path.write_bytes(subtitle_bytes)
             (input_dir / "notes.txt").write_text("ignored", encoding="utf-8")
@@ -197,7 +193,10 @@ class StudioPhase1Test(unittest.TestCase):
             (("source.mp4",), ("one.srt", "two.srt"), "ambigua"),
         )
         for videos, subtitles, error in cases:
-            with self.subTest(videos=videos, subtitles=subtitles), tempfile.TemporaryDirectory() as directory:
+            with (
+                self.subTest(videos=videos, subtitles=subtitles),
+                tempfile.TemporaryDirectory() as directory,
+            ):
                 input_root = Path(directory)
                 input_dir = input_root / "srt_video"
                 input_dir.mkdir()
@@ -249,13 +248,12 @@ class StudioPhase1Test(unittest.TestCase):
             source = video_directory / "source.mp4"
             source.write_bytes(b"video")
             controller = RunController(
-                studio_input_preparation_service=(
-                    StudioInputPreparationService(root)
-                )
+                studio_input_preparation_service=(StudioInputPreparationService(root))
             )
-            with patch.object(controller, "_print") as printed, patch(
-                "builtins.input"
-            ) as user_input:
+            with (
+                patch.object(controller, "_print") as printed,
+                patch("builtins.input") as user_input,
+            ):
                 prepared = controller.select_studio_input_files(
                     self.profile,
                     StudioInputMode.VIDEO,
@@ -279,13 +277,12 @@ class StudioPhase1Test(unittest.TestCase):
                 encoding="utf-8",
             )
             controller = RunController(
-                studio_input_preparation_service=(
-                    StudioInputPreparationService(root)
-                )
+                studio_input_preparation_service=(StudioInputPreparationService(root))
             )
-            with patch.object(controller, "_print") as printed, patch(
-                "builtins.input"
-            ) as user_input:
+            with (
+                patch.object(controller, "_print") as printed,
+                patch("builtins.input") as user_input,
+            ):
                 prepared = controller.select_studio_input_files(
                     self.profile,
                     StudioInputMode.SRT_VIDEO,
@@ -306,23 +303,22 @@ class StudioPhase1Test(unittest.TestCase):
             first.write_bytes(b"first")
             second.write_bytes(b"second")
             controller = RunController(
-                studio_input_preparation_service=(
-                    StudioInputPreparationService(root)
-                )
+                studio_input_preparation_service=(StudioInputPreparationService(root))
             )
             answers = MenuAnswers("second.mp4")
-            with patch("builtins.input", side_effect=answers.input), patch.object(
-                controller, "_print", side_effect=answers.write
-            ) as printed:
+            with (
+                patch("builtins.input", side_effect=answers.input),
+                patch.object(
+                    controller, "_print", side_effect=answers.write
+                ) as printed,
+            ):
                 prepared = controller.select_studio_input_files(
                     self.profile,
                     StudioInputMode.VIDEO,
                 )
 
         output = "\n".join(
-            str(call.args[0])
-            for call in printed.call_args_list
-            if call.args
+            str(call.args[0]) for call in printed.call_args_list if call.args
         )
         self.assertEqual(second, prepared.video_path)
         self.assertIn("VIDEO", output)
@@ -344,23 +340,22 @@ class StudioPhase1Test(unittest.TestCase):
                 encoding="utf-8",
             )
             controller = RunController(
-                studio_input_preparation_service=(
-                    StudioInputPreparationService(root)
-                )
+                studio_input_preparation_service=(StudioInputPreparationService(root))
             )
             answers = MenuAnswers("second.mp4", "captions.srt")
-            with patch("builtins.input", side_effect=answers.input), patch.object(
-                controller, "_print", side_effect=answers.write
-            ) as printed:
+            with (
+                patch("builtins.input", side_effect=answers.input),
+                patch.object(
+                    controller, "_print", side_effect=answers.write
+                ) as printed,
+            ):
                 prepared = controller.select_studio_input_files(
                     self.profile,
                     StudioInputMode.SRT_VIDEO,
                 )
 
         output = "\n".join(
-            str(call.args[0])
-            for call in printed.call_args_list
-            if call.args
+            str(call.args[0]) for call in printed.call_args_list if call.args
         )
         self.assertEqual(second_video, prepared.video_path)
         self.assertEqual(subtitle, prepared.subtitle_path)
@@ -371,7 +366,10 @@ class StudioPhase1Test(unittest.TestCase):
 
     def test_input_rejects_empty_or_unusable_srt(self):
         for content in ("", "not a cue"):
-            with self.subTest(content=content), tempfile.TemporaryDirectory() as directory:
+            with (
+                self.subTest(content=content),
+                tempfile.TemporaryDirectory() as directory,
+            ):
                 input_root = Path(directory)
                 input_dir = input_root / "srt_video"
                 input_dir.mkdir()
@@ -394,11 +392,36 @@ class StudioPhase1Test(unittest.TestCase):
 
     def test_controller_reports_missing_studio_inputs_as_input_errors(self):
         cases = (
-            ("solo video sin carpeta", StudioInputMode.VIDEO, None, "No existe la carpeta de entrada STUDIO: {directory}"),
-            ("solo video sin mp4", StudioInputMode.VIDEO, (), "No se encontró ningún archivo MP4 en {directory}."),
-            ("srt + video sin carpeta", StudioInputMode.SRT_VIDEO, None, "No existe la carpeta de entrada STUDIO: {directory}"),
-            ("srt + video sin mp4", StudioInputMode.SRT_VIDEO, ("captions.srt",), "No se encontró ningún archivo MP4 en {directory}."),
-            ("srt + video sin srt", StudioInputMode.SRT_VIDEO, ("source.mp4",), "No se encontró ningún archivo SRT en {directory}."),
+            (
+                "solo video sin carpeta",
+                StudioInputMode.VIDEO,
+                None,
+                "No existe la carpeta de entrada STUDIO: {directory}",
+            ),
+            (
+                "solo video sin mp4",
+                StudioInputMode.VIDEO,
+                (),
+                "No se encontró ningún archivo MP4 en {directory}.",
+            ),
+            (
+                "srt + video sin carpeta",
+                StudioInputMode.SRT_VIDEO,
+                None,
+                "No existe la carpeta de entrada STUDIO: {directory}",
+            ),
+            (
+                "srt + video sin mp4",
+                StudioInputMode.SRT_VIDEO,
+                ("captions.srt",),
+                "No se encontró ningún archivo MP4 en {directory}.",
+            ),
+            (
+                "srt + video sin srt",
+                StudioInputMode.SRT_VIDEO,
+                ("source.mp4",),
+                "No se encontró ningún archivo SRT en {directory}.",
+            ),
         )
         for name, input_mode, files, message in cases:
             with self.subTest(name), tempfile.TemporaryDirectory() as directory:
@@ -415,7 +438,9 @@ class StudioPhase1Test(unittest.TestCase):
                 context = self._select_input_error(root, input_mode)
 
                 self.assertIs(ErrorSeverity.FATAL_OPERATIONAL, context.severity)
-                self.assertEqual(message.format(directory=input_dir), context.user_message)
+                self.assertEqual(
+                    message.format(directory=input_dir), context.user_message
+                )
                 self.assertEqual(f"STUDIO/{input_mode.value}", context.operation)
                 self.assertEqual(
                     f"Pon en esa carpeta los archivos que pide {input_mode.label} "
@@ -426,9 +451,21 @@ class StudioPhase1Test(unittest.TestCase):
     def test_controller_reports_invalid_srt_as_input_error(self):
         cases = (
             ("vacío", "".encode("utf-8"), "está vacío"),
-            ("no UTF-8", "1\n00:00:00,000 --> 00:00:01,000\ncanción\n".encode("latin-1"), "codificado en UTF-8"),
-            ("texto que no es SRT", b"esto no es un srt\n", "no contiene cues utilizables"),
-            ("tiempos al revés", b"1\n00:00:01,000 --> 00:00:00,500\nHola\n", "no contiene cues utilizables"),
+            (
+                "no UTF-8",
+                "1\n00:00:00,000 --> 00:00:01,000\ncanción\n".encode("latin-1"),
+                "codificado en UTF-8",
+            ),
+            (
+                "texto que no es SRT",
+                b"esto no es un srt\n",
+                "no contiene cues utilizables",
+            ),
+            (
+                "tiempos al revés",
+                b"1\n00:00:01,000 --> 00:00:00,500\nHola\n",
+                "no contiene cues utilizables",
+            ),
         )
         for name, content, message in cases:
             with self.subTest(name), tempfile.TemporaryDirectory() as directory:
@@ -548,54 +585,62 @@ class StudioPhase1Test(unittest.TestCase):
     def test_run_controller_transports_studio_without_future_options(self):
         controller = RunController()
         order = []
-        with patch.object(
-            controller,
-            "select_visual_pipeline",
-            return_value="studio",
-        ), patch.object(
-            controller,
-            "_select_studio_profile_selection",
-            side_effect=lambda *_: (
-                order.append("subtitle"),
-                StudioProfileSelection(
-                    operational=StudioOperationalSelection(
-                        self.profile_key,
-                        self.profile,
-                    ),
-                    subtitle=StudioSubtitleSelection(
-                        SubtitleProfileKey(
-                            "studio",
-                            "vertical",
-                            "subtitulo_studio_vertical_linea_unica",
-                            "estandar",
-                        ),
-                        False,
-                    ),
-                ),
-            )[-1],
-        ), patch.object(
-            controller,
-            "select_studio_input_mode",
-            side_effect=lambda: order.append("input") or "srt_video",
-        ), patch.object(
-            controller,
-            "select_studio_input_files",
-            return_value=SimpleNamespace(
-                video_path=Path("input/studio/srt_video/source.mp4"),
-                subtitle_path=Path("input/studio/srt_video/source.srt"),
+        with (
+            patch.object(
+                controller,
+                "select_visual_pipeline",
+                return_value="studio",
             ),
-        ), patch.object(
-            controller,
-            "select_studio_music",
-            return_value=None,
-        ), patch.object(
-            controller,
-            "select_studio_intro_outro",
-            return_value=None,
-        ), patch.object(
-            controller,
-            "ask_project",
-            return_value=("studio project", True),
+            patch.object(
+                controller,
+                "_select_studio_profile_selection",
+                side_effect=lambda *_: (
+                    order.append("subtitle"),
+                    StudioProfileSelection(
+                        operational=StudioOperationalSelection(
+                            self.profile_key,
+                            self.profile,
+                        ),
+                        subtitle=StudioSubtitleSelection(
+                            SubtitleProfileKey(
+                                "studio",
+                                "vertical",
+                                "subtitulo_studio_vertical_linea_unica",
+                                "estandar",
+                            ),
+                            False,
+                        ),
+                    ),
+                )[-1],
+            ),
+            patch.object(
+                controller,
+                "select_studio_input_mode",
+                side_effect=lambda: order.append("input") or "srt_video",
+            ),
+            patch.object(
+                controller,
+                "select_studio_input_files",
+                return_value=SimpleNamespace(
+                    video_path=Path("input/studio/srt_video/source.mp4"),
+                    subtitle_path=Path("input/studio/srt_video/source.srt"),
+                ),
+            ),
+            patch.object(
+                controller,
+                "select_studio_music",
+                return_value=None,
+            ),
+            patch.object(
+                controller,
+                "select_studio_intro_outro",
+                return_value=None,
+            ),
+            patch.object(
+                controller,
+                "ask_project",
+                return_value=("studio project", True),
+            ),
         ):
             request = controller.run()
 
@@ -630,15 +675,14 @@ class StudioPhase1Test(unittest.TestCase):
 
     def test_studio_profile_menu_lists_formats_without_video_profile_label(self):
         answers = MenuAnswers("Vertical 9:16", "ESTILO ESTÁNDAR", "Doble línea")
-        with patch("builtins.input", side_effect=answers.input), patch(
-            "builtins.print", side_effect=answers.print
-        ) as print_mock:
+        with (
+            patch("builtins.input", side_effect=answers.input),
+            patch("builtins.print", side_effect=answers.print) as print_mock,
+        ):
             selected = RunController().select_profile("studio")
 
         printed = "\n".join(
-            str(call.args[0])
-            for call in print_mock.call_args_list
-            if call.args
+            str(call.args[0]) for call in print_mock.call_args_list if call.args
         )
         self.assertEqual(ProfileComponent.STUDIO, selected["profile_key"].component)
         self.assertIn("1. Vertical 9:16", printed)
@@ -658,11 +702,12 @@ class StudioPhase1Test(unittest.TestCase):
                 music_path=None,
             ),
         )
-        with patch.dict(os.environ, {}, clear=True), patch(
-            "main.RunController"
-        ) as controller, patch("main.run_application") as start, patch(
-            "main.OutputManager"
-        ) as output_manager:
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("main.RunController") as controller,
+            patch("main.run_application") as start,
+            patch("main.OutputManager") as output_manager,
+        ):
             controller.return_value.run.return_value = controller_request
             self.assertEqual(0, main.main())
             self.assertNotIn("MC_PIPELINE_MODE", os.environ)
@@ -692,11 +737,12 @@ class StudioPhase1Test(unittest.TestCase):
                 music_path=None,
             ),
         )
-        with patch.dict(os.environ, {}, clear=True), patch(
-            "main.RunController"
-        ) as controller, patch("main.run_application"), patch(
-            "main.OutputManager"
-        ) as output_manager:
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("main.RunController") as controller,
+            patch("main.run_application"),
+            patch("main.OutputManager") as output_manager,
+        ):
             controller.return_value.run.return_value = controller_request
             self.assertEqual(0, main.main())
         output_manager.return_value.remove_project.assert_called_once_with(
@@ -734,11 +780,7 @@ class StudioPhase1Test(unittest.TestCase):
             video_path = input_dir / "silent.mp4"
             video_path.write_bytes(b"external")
             input_service = StudioInputPreparationService(input_root)
-            probe = Mock(
-                inspect=Mock(
-                    return_value=SimpleNamespace(has_audio=False)
-                )
-            )
+            probe = Mock(inspect=Mock(return_value=SimpleNamespace(has_audio=False)))
             subtitle_service = Mock()
             renderer = Mock()
             resolver = Mock()
@@ -751,11 +793,14 @@ class StudioPhase1Test(unittest.TestCase):
                     **options,
                 )
 
-            with patch(
-                "app.modules.studio.execution_coordinator.ProjectManager"
-            ) as projects, self.assertRaisesRegex(
-                ValueError,
-                "no contiene una pista de audio",
+            with (
+                patch(
+                    "app.modules.studio.execution_coordinator.ProjectManager"
+                ) as projects,
+                self.assertRaisesRegex(
+                    ValueError,
+                    "no contiene una pista de audio",
+                ),
             ):
                 StudioExecutionCoordinator().run_standard(
                     subtitle_profile_key=STUDIO_VERTICAL_THREE_TWO_KEY,
@@ -779,19 +824,13 @@ class StudioPhase1Test(unittest.TestCase):
             input_dir.mkdir()
             video_path = input_dir / "source.mp4"
             video_path.write_bytes(b"external")
-            probe = Mock(
-                inspect=Mock(
-                    return_value=SimpleNamespace(has_audio=True)
-                )
-            )
+            probe = Mock(inspect=Mock(return_value=SimpleNamespace(has_audio=True)))
 
             prepared = StudioExecutionCoordinator().prepare_standard(
                 subtitle_profile_key=STUDIO_VERTICAL_THREE_TWO_KEY,
                 input_mode="video",
                 config_manager=self._config_manager(),
-                input_preparation_service=StudioInputPreparationService(
-                    input_root
-                ),
+                input_preparation_service=StudioInputPreparationService(input_root),
                 media_probe=probe,
             )
 
@@ -815,9 +854,7 @@ class StudioPhase1Test(unittest.TestCase):
                 subtitle_profile_key=STUDIO_VERTICAL_THREE_TWO_KEY,
                 input_mode="srt_video",
                 config_manager=self._config_manager(),
-                input_preparation_service=StudioInputPreparationService(
-                    input_root
-                ),
+                input_preparation_service=StudioInputPreparationService(input_root),
                 media_probe=probe,
             )
 

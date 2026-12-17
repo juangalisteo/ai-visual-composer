@@ -38,7 +38,6 @@ OPERATIONAL_PROFILE_IDS = {
 
 
 class ProfileIdentityResolverTest(unittest.TestCase):
-
     EXPECTED_PATHS = {
         "guion_vertical": Path(
             "config/profiles/guion/vertical/perfil_guion_vertical.json"
@@ -79,12 +78,8 @@ class ProfileIdentityResolverTest(unittest.TestCase):
                 )
                 with self.subTest(profile_id=profile_key.profile_id):
                     self.assertEqual(
-                        self.EXPECTED_PATHS[
-                            profile_key.profile_id
-                        ],
-                        self.resolver.resolve_operational(
-                            profile_key
-                        )
+                        self.EXPECTED_PATHS[profile_key.profile_id],
+                        self.resolver.resolve_operational(profile_key),
                     )
 
     def test_accepts_opaque_profile_ids_across_contexts(self):
@@ -99,26 +94,20 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             with self.subTest(
                 component=component,
                 profile_format=profile_format,
-                profile_id=profile_id
+                profile_id=profile_id,
             ):
                 key = OperationalProfileKey(component, profile_format, profile_id)
                 self.assertEqual(profile_id, key.profile_id)
 
     def test_rejects_unknown_component_and_invalid_format(self):
-        with self.assertRaisesRegex(
-            ValueError,
-            "Componente de perfil no soportado"
-        ):
+        with self.assertRaisesRegex(ValueError, "Componente de perfil no soportado"):
             OperationalProfileKey(
                 "design",
                 "vertical",
                 "design_vertical",
             )
 
-        with self.assertRaisesRegex(
-            ValueError,
-            "Formato de perfil no soportado"
-        ):
+        with self.assertRaisesRegex(ValueError, "Formato de perfil no soportado"):
             OperationalProfileKey(
                 "video",
                 "formato invalido",
@@ -168,10 +157,23 @@ class ProfileIdentityResolverTest(unittest.TestCase):
                         "component": "guion",
                         "format": "test_format",
                         "family": "estandar",
-                    "profile_id": "test_profile",
-                    "display_name": "Perfil de prueba",
-                    "cue_policy": {"mode": "single_line"},
-                    "render_style": {"font": "unisans", "font_size": 14, "bold": False, "primary_colour": "&H00FFFFFF", "outline_colour": "&H80000000", "back_colour": "&H00000000", "border_style": 1, "outline": 0, "shadow": 1, "alignment": 2, "margin_v": 55, "offset": 0.0},
+                        "profile_id": "test_profile",
+                        "display_name": "Perfil de prueba",
+                        "cue_policy": {"mode": "single_line"},
+                        "render_style": {
+                            "font": "unisans",
+                            "font_size": 14,
+                            "bold": False,
+                            "primary_colour": "&H00FFFFFF",
+                            "outline_colour": "&H80000000",
+                            "back_colour": "&H00000000",
+                            "border_style": 1,
+                            "outline": 0,
+                            "shadow": 1,
+                            "alignment": 2,
+                            "margin_v": 55,
+                            "offset": 0.0,
+                        },
                     }
                 ),
                 encoding="utf-8",
@@ -191,9 +193,10 @@ class ProfileIdentityResolverTest(unittest.TestCase):
                 profile_resolver=ProfileResolver(root),
                 subtitle_profile_resolver=SubtitleProfileResolver(root),
             )
-            with patch("builtins.input", side_effect=("1", "1", "1")), patch(
-                "builtins.print"
-            ) as print_mock:
+            with (
+                patch("builtins.input", side_effect=("1", "1", "1")),
+                patch("builtins.print") as print_mock,
+            ):
                 selected = controller.select_profile("script")
 
         printed = "\n".join(
@@ -204,11 +207,7 @@ class ProfileIdentityResolverTest(unittest.TestCase):
 
     def test_missing_official_file_fails_without_legacy_fallback(self):
         with tempfile.TemporaryDirectory() as directory:
-            legacy_path = (
-                Path(directory)
-                / "vertical"
-                / "modo_conciencia.json"
-            )
+            legacy_path = Path(directory) / "vertical" / "modo_conciencia.json"
             legacy_path.parent.mkdir(parents=True)
             legacy_path.write_text("{}", encoding="utf-8")
             resolver = ProfileResolver(directory)
@@ -417,11 +416,7 @@ class ProfileIdentityResolverTest(unittest.TestCase):
 
     def test_missing_official_wan_file_fails_without_legacy_fallback(self):
         with tempfile.TemporaryDirectory() as directory:
-            legacy_path = (
-                Path(directory)
-                / "video"
-                / "vertical.json"
-            )
+            legacy_path = Path(directory) / "video" / "vertical.json"
             legacy_path.parent.mkdir(parents=True)
             legacy_path.write_text("{}", encoding="utf-8")
             resolver = ProfileResolver(directory)
@@ -449,23 +444,13 @@ class ProfileIdentityResolverTest(unittest.TestCase):
                 component, "horizontal", f"{component.value}_horizontal"
             )
 
-            vertical_path = self.resolver.resolve_operational(
-                vertical_key
-            )
-            horizontal_path = self.resolver.resolve_operational(
-                horizontal_key
-            )
+            vertical_path = self.resolver.resolve_operational(vertical_key)
+            horizontal_path = self.resolver.resolve_operational(horizontal_key)
 
-            self.assertNotIn(
-                "horizontal",
-                vertical_path.parts
-            )
-            self.assertNotIn(
-                "vertical",
-                horizontal_path.parts
-            )
+            self.assertNotIn("horizontal", vertical_path.parts)
+            self.assertNotIn("vertical", horizontal_path.parts)
 
-    def test_design_subtitle_discovery_is_component_scoped_for_both_formats(self):
+    def test_design_subtitle_discovery_is_component_scoped(self):
         for component in ProfileComponent:
             with self.subTest(component=component.value):
                 designs = SubtitleProfileResolver().discover_profiles_for_family(
@@ -489,36 +474,22 @@ class ProfileIdentityResolverTest(unittest.TestCase):
                 )
                 self.assertEqual("Modo Conciencia | Palabra única", display_name)
                 self.assertEqual(
-                    Path("config/profiles") / component.value / "vertical"
-                    / "design" / "subtitulos" / "modo_conciencia_palabra_unica.json",
+                    Path("config/profiles")
+                    / component.value
+                    / "vertical"
+                    / "design"
+                    / "subtitulos"
+                    / "modo_conciencia_palabra_unica.json",
                     SubtitleProfileResolver().resolve(key),
-                )
-                horizontal_designs = (
-                    SubtitleProfileResolver().discover_profiles_for_family(
-                        component,
-                        "horizontal",
-                        "design",
-                    )
-                )
-                self.assertEqual(1, len(horizontal_designs))
-                horizontal_key = horizontal_designs[0].key
-                self.assertEqual(component, horizontal_key.component)
-                self.assertEqual("horizontal", horizontal_key.format)
-                self.assertEqual("design", horizontal_key.family)
-                self.assertEqual(
-                    "modo_conciencia_linea_unica",
-                    horizontal_key.profile_id,
-                )
-                self.assertEqual(
-                    "Modo Conciencia | Línea única",
-                    horizontal_designs[0].display_name,
                 )
 
     def test_design_subtitle_family_needs_no_operational_profile(self):
         root = Path("config/profiles/video/vertical/design")
         self.assertFalse(any(root.glob("*.json")))
         descriptor = SubtitleProfileResolver().discover_profiles_for_family(
-            "video", "vertical", "design",
+            "video",
+            "vertical",
+            "design",
         )[0]
         self.assertEqual("modo_conciencia_palabra_unica", descriptor.profile_id)
 
@@ -536,17 +507,15 @@ class ProfileIdentityResolverTest(unittest.TestCase):
                 else "Modo Conciencia | Palabra única"
             )
             answers = MenuAnswers("Vertical 9:16", "MODO CONCIENCIA", design)
-            with self.subTest(scope=scope), patch(
-                "builtins.input", side_effect=answers.input
-            ), patch(
-                "builtins.print", side_effect=answers.print
-            ) as print_mock:
+            with (
+                self.subTest(scope=scope),
+                patch("builtins.input", side_effect=answers.input),
+                patch("builtins.print", side_effect=answers.print) as print_mock,
+            ):
                 selected = RunController().select_profile(scope)
 
             printed = "\n".join(
-                str(call.args[0])
-                for call in print_mock.call_args_list
-                if call.args
+                str(call.args[0]) for call in print_mock.call_args_list if call.args
             )
             self.assertIsInstance(selected["profile_key"], OperationalProfileKey)
             self.assertEqual(component, selected["profile_key"].component)
@@ -556,31 +525,6 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             self.assertIn("1. MODO CONCIENCIA", printed)
             self.assertIn("2. ESTILO ESTÁNDAR", printed)
             self.assertNotIn("SYSTEM", printed)
-
-    def test_horizontal_shows_the_discovered_design_and_standard_families(self):
-        for scope in ("script", "image", "video", "studio"):
-            answers = MenuAnswers(
-                "Horizontal 16:9",
-                "MODO CONCIENCIA",
-                "Modo Conciencia | Línea única",
-            )
-            with self.subTest(scope=scope), patch(
-                "builtins.input", side_effect=answers.input
-            ), patch(
-                "builtins.print", side_effect=answers.print
-            ) as print_mock:
-                selected = RunController().select_profile(scope)
-
-            printed = "\n".join(
-                str(call.args[0])
-                for call in print_mock.call_args_list
-                if call.args
-            )
-            self.assertIsInstance(selected["profile_key"], OperationalProfileKey)
-            self.assertEqual("design", selected["subtitle_profile_key"].family)
-            self.assertIn("SUBTÍTULOS", printed)
-            self.assertIn("1. MODO CONCIENCIA", printed)
-            self.assertIn("2. ESTILO ESTÁNDAR", printed)
 
     def test_image_and_video_keep_distinct_identity_and_physical_files(self):
         image_key = OperationalProfileKey(
@@ -594,17 +538,11 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             "video_vertical",
         )
 
-        self.assertNotEqual(
-            image_key,
-            video_key
-        )
-        self.assertNotEqual(
-            image_key.profile_id,
-            video_key.profile_id
-        )
+        self.assertNotEqual(image_key, video_key)
+        self.assertNotEqual(image_key.profile_id, video_key.profile_id)
         self.assertNotEqual(
             self.resolver.resolve_operational(image_key),
-            self.resolver.resolve_operational(video_key)
+            self.resolver.resolve_operational(video_key),
         )
 
     def test_wan_resolution_requires_video_identity(self):
@@ -613,22 +551,11 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             "vertical",
             "imagen_vertical",
         )
-        with self.assertRaisesRegex(
-            ValueError,
-            "solo pertenece al componente video"
-        ):
-            self.resolver.resolve_video_component(
-                image_key
-            )
+        with self.assertRaisesRegex(ValueError, "solo pertenece al componente video"):
+            self.resolver.resolve_video_component(image_key)
 
     def test_design_uses_target_component_identity_without_becoming_component(self):
-        self.assertNotIn(
-            "design",
-            tuple(
-                item.value
-                for item in ProfileComponent
-            )
-        )
+        self.assertNotIn("design", tuple(item.value for item in ProfileComponent))
         cases = (
             (
                 ProfileComponent.IMAGEN,
@@ -654,55 +581,46 @@ class ProfileIdentityResolverTest(unittest.TestCase):
         for component, profile_format, profile_id in cases:
             with self.subTest(profile_id=profile_id):
                 profile_key = OperationalProfileKey(
-                    component, profile_format, profile_id,
-                )
-                self.assertEqual(
+                    component,
+                    profile_format,
                     profile_id,
-                    profile_key.profile_id
                 )
+                self.assertEqual(profile_id, profile_key.profile_id)
                 self.assertNotIn(
-                    "diseno",
-                    self.resolver.resolve_operational(
-                        profile_key
-                    ).parts
+                    "diseno", self.resolver.resolve_operational(profile_key).parts
                 )
 
-        self.assertFalse(
-            hasattr(
-                self.resolver,
-                "resolve_design"
-            )
-        )
+        self.assertFalse(hasattr(self.resolver, "resolve_design"))
 
     def test_config_manager_identity_matches_component_profile_files(self):
         for component in ProfileComponent:
             for profile_format in ("horizontal", "vertical"):
                 with self.subTest(
-                    component=component.value,
-                    profile_format=profile_format
+                    component=component.value, profile_format=profile_format
                 ):
                     profile_key = OperationalProfileKey(
                         component,
                         profile_format,
                         OPERATIONAL_PROFILE_IDS[(component, profile_format)],
                     )
-                    expected_profile = self.resolver.load_operational(
-                        profile_key
-                    )
+                    expected_profile = self.resolver.load_operational(profile_key)
 
                     identity_profile = ConfigManager(
                         operational_profile_key=profile_key
                     ).get_profile_config()
 
-                    self.assertEqual(
-                        expected_profile,
-                        identity_profile
-                    )
+                    self.assertEqual(expected_profile, identity_profile)
 
     def test_config_manager_loads_design_subtitle_key_as_given(self):
-        design_key = SubtitleProfileResolver().discover_profiles_for_family(
-            "video", "vertical", "design",
-        )[0].key
+        design_key = (
+            SubtitleProfileResolver()
+            .discover_profiles_for_family(
+                "video",
+                "vertical",
+                "design",
+            )[0]
+            .key
+        )
         self.assertEqual(
             SubtitleProfileResolver().load(design_key),
             ConfigManager().get_subtitle_profile_by_key(design_key),
@@ -712,8 +630,7 @@ class ProfileIdentityResolverTest(unittest.TestCase):
         for component in ProfileComponent:
             for profile_format in ("horizontal", "vertical"):
                 with self.subTest(
-                    component=component.value,
-                    profile_format=profile_format
+                    component=component.value, profile_format=profile_format
                 ):
                     profile_key = OperationalProfileKey(
                         component,
@@ -725,10 +642,7 @@ class ProfileIdentityResolverTest(unittest.TestCase):
                     ).get_profile_config()
 
                     self.assertEqual(
-                        self.resolver.load_operational(
-                            profile_key
-                        ),
-                        profile
+                        self.resolver.load_operational(profile_key), profile
                     )
 
     def test_external_profile_path_cannot_override_identity(self):
@@ -740,11 +654,9 @@ class ProfileIdentityResolverTest(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "MC_PROFILE_PATH": (
-                    "ignored-profile.json"
-                ),
+                "MC_PROFILE_PATH": ("ignored-profile.json"),
             },
-            clear=True
+            clear=True,
         ):
             profile = ConfigManager(
                 operational_profile_key=profile_key
@@ -754,38 +666,32 @@ class ProfileIdentityResolverTest(unittest.TestCase):
         self.assertEqual(expected, profile)
 
     def test_missing_identity_fails_without_app_fallback(self):
-        with patch.dict(
-            os.environ,
-            {},
-            clear=True
-        ):
+        with patch.dict(os.environ, {}, clear=True):
             manager = ConfigManager()
-            with patch.object(
-                manager,
-                "load_json",
-                side_effect=AssertionError(
-                    "application config must not resolve profiles"
-                )
-            ), patch.object(
-                manager.profile_resolver,
-                "load_operational",
-                side_effect=AssertionError(
-                    "missing identity must not resolve a profile"
-                )
-            ), self.assertRaises(OperationalError) as caught:
+            with (
+                patch.object(
+                    manager,
+                    "load_json",
+                    side_effect=AssertionError(
+                        "application config must not resolve profiles"
+                    ),
+                ),
+                patch.object(
+                    manager.profile_resolver,
+                    "load_operational",
+                    side_effect=AssertionError(
+                        "missing identity must not resolve a profile"
+                    ),
+                ),
+                self.assertRaises(OperationalError) as caught,
+            ):
                 manager.get_profile_config()
 
         self.assertEqual("CONFIG", caught.exception.context.family)
 
     def test_external_profile_path_without_identity_does_not_resolve(self):
         with patch.dict(
-            os.environ,
-            {
-                "MC_PROFILE_PATH": (
-                    "ignored-profile.json"
-                )
-            },
-            clear=True
+            os.environ, {"MC_PROFILE_PATH": ("ignored-profile.json")}, clear=True
         ):
             with self.assertRaises(OperationalError) as caught:
                 ConfigManager().get_profile_config()
@@ -805,22 +711,15 @@ class ProfileIdentityResolverTest(unittest.TestCase):
                 "MODO CONCIENCIA",
                 "Modo Conciencia | Palabra única",
             )
-            with self.subTest(scope=scope), patch(
-                "builtins.input",
-                side_effect=answers.input
-            ), patch("builtins.print", side_effect=answers.print):
-                selected = RunController().select_profile(
-                    scope
-                )
+            with (
+                self.subTest(scope=scope),
+                patch("builtins.input", side_effect=answers.input),
+                patch("builtins.print", side_effect=answers.print),
+            ):
+                selected = RunController().select_profile(scope)
 
-            self.assertEqual(
-                expected_component,
-                selected["profile_key"].component
-            )
-            self.assertEqual(
-                "vertical",
-                selected["profile_key"].format
-            )
+            self.assertEqual(expected_component, selected["profile_key"].component)
+            self.assertEqual("vertical", selected["profile_key"].format)
 
     def test_run_controller_selects_design_only_after_family_and_design_choice(self):
         controller = RunController()
@@ -829,9 +728,10 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             "MODO CONCIENCIA",
             "Modo Conciencia | Palabra única",
         )
-        with patch("builtins.input", side_effect=answers.input), patch(
-            "builtins.print", side_effect=answers.print
-        ) as print_mock:
+        with (
+            patch("builtins.input", side_effect=answers.input),
+            patch("builtins.print", side_effect=answers.print) as print_mock,
+        ):
             selected = controller.select_profile("video")
 
         self.assertIsInstance(selected["profile_key"], OperationalProfileKey)
@@ -844,34 +744,9 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             selected["subtitle_profile_key"].profile_id,
         )
         printed = "\n".join(
-            str(call.args[0])
-            for call in print_mock.call_args_list
-            if call.args
+            str(call.args[0]) for call in print_mock.call_args_list if call.args
         )
         self.assertIn("SUBTÍTULOS", printed)
-        self.assertIn("1. MODO CONCIENCIA", printed)
-        self.assertIn("2. ESTILO ESTÁNDAR", printed)
-
-    def test_run_controller_selects_horizontal_design_when_discovered(self):
-        controller = RunController()
-        answers = MenuAnswers(
-            "Horizontal 16:9",
-            "MODO CONCIENCIA",
-            "Modo Conciencia | Línea única",
-        )
-        with patch("builtins.input", side_effect=answers.input), patch(
-            "builtins.print", side_effect=answers.print
-        ) as print_mock:
-            selected = controller.select_profile("studio")
-
-        self.assertIsInstance(selected["profile_key"], OperationalProfileKey)
-        printed = "\n".join(
-            str(call.args[0])
-            for call in print_mock.call_args_list
-            if call.args
-        )
-        self.assertIn("SUBTÍTULOS", printed)
-        self.assertEqual("design", selected["subtitle_profile_key"].family)
         self.assertIn("1. MODO CONCIENCIA", printed)
         self.assertIn("2. ESTILO ESTÁNDAR", printed)
 
@@ -883,44 +758,30 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             "video_vertical",
         )
 
-        with patch.object(
-            controller,
-            "select_visual_pipeline",
-            return_value="video"
-        ), patch.object(
-            controller,
-            "select_pipeline_mode",
-            return_value="audio"
-        ), patch.object(
-            controller,
-            "select_profile",
-            return_value={
-                "path": self.resolver.resolve_operational(profile_key),
-                "profile_key": profile_key,
-            }
-        ), patch.object(
-            controller,
-            "select_voice_config",
-            return_value="femenina"
-        ), patch.object(
-            controller,
-            "select_music_category",
-            return_value=None
-        ), patch.object(controller, "ask_project", return_value=("profile identity", False)):
+        with (
+            patch.object(controller, "select_visual_pipeline", return_value="video"),
+            patch.object(controller, "select_pipeline_mode", return_value="audio"),
+            patch.object(
+                controller,
+                "select_profile",
+                return_value={
+                    "path": self.resolver.resolve_operational(profile_key),
+                    "profile_key": profile_key,
+                },
+            ),
+            patch.object(controller, "select_voice_config", return_value="femenina"),
+            patch.object(controller, "select_music_category", return_value=None),
+            patch.object(
+                controller, "ask_project", return_value=("profile identity", False)
+            ),
+        ):
             request = controller.run()
 
         self.assertEqual(
-            ProfileComponent.VIDEO,
-            request.operational_profile_key.component
+            ProfileComponent.VIDEO, request.operational_profile_key.component
         )
-        self.assertEqual(
-            "vertical",
-            request.operational_profile_key.format
-        )
-        self.assertEqual(
-            "video_vertical",
-            request.operational_profile_key.profile_id
-        )
+        self.assertEqual("vertical", request.operational_profile_key.format)
+        self.assertEqual("video_vertical", request.operational_profile_key.profile_id)
         self.assertNotIn("profile_path", vars(request))
         self.assertNotIn("profile_path", vars(request.route))
 
@@ -944,15 +805,11 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             ),
         )
 
-        with patch.dict(
-            os.environ,
-            {},
-            clear=True
-        ), patch(
-            "main.RunController"
-        ) as controller_mock, patch(
-            "main.run_application"
-        ) as run_application_mock:
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("main.RunController") as controller_mock,
+            patch("main.run_application") as run_application_mock,
+        ):
             controller_mock.return_value.run.return_value = controller_request
 
             self.assertEqual(0, main.main())
@@ -967,19 +824,20 @@ class ProfileIdentityResolverTest(unittest.TestCase):
                 self.resolver.load_operational(profile_key),
                 ConfigManager(
                     operational_profile_key=profile_key,
-                ).get_profile_config()
+                ).get_profile_config(),
             )
-            self.assertNotIn(
-                "MC_SUBTITLE_CONFIG",
-                os.environ
-            )
+            self.assertNotIn("MC_SUBTITLE_CONFIG", os.environ)
             run_application_mock.assert_called_once()
             request = run_application_mock.call_args.kwargs["request"]
             self.assertEqual(profile_key, request.operational_profile_key)
             self.assertEqual({"request"}, set(run_application_mock.call_args.kwargs))
 
     def test_main_transports_design_subtitle_identity_without_a_profile_path(self):
-        subtitle_profile_key = SubtitleProfileKey("imagen", "vertical", "modo_conciencia_palabra_unica", "design",
+        subtitle_profile_key = SubtitleProfileKey(
+            "imagen",
+            "vertical",
+            "modo_conciencia_palabra_unica",
+            "design",
         )
         controller_request = ApplicationExecutionRequest(
             project_name="design identity",
@@ -999,9 +857,11 @@ class ProfileIdentityResolverTest(unittest.TestCase):
                 overlays_mode="off",
             ),
         )
-        with patch.dict(os.environ, {}, clear=True), patch(
-            "main.RunController"
-        ) as controller_mock, patch("main.run_application") as run_application_mock:
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("main.RunController") as controller_mock,
+            patch("main.run_application") as run_application_mock,
+        ):
             controller_mock.return_value.run.return_value = controller_request
 
             self.assertEqual(0, main.main())
@@ -1020,10 +880,7 @@ class ProfileIdentityResolverTest(unittest.TestCase):
 
         for path in paths:
             with self.subTest(path=path):
-                self.assertNotIn(
-                    "MC_PROFILE_PATH",
-                    path.read_text(encoding="utf-8")
-                )
+                self.assertNotIn("MC_PROFILE_PATH", path.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
 {
-    "back_label": "Volver"
+    "back_label": "Volver",
+    "single_subtitle_style": "Subtítulos: {style}"
 }

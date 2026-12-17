@@ -15,7 +15,6 @@ from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 
 
 class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
-
     def test_vertical_standard_catalog_uses_the_final_visible_names(self):
         resolver = SubtitleProfileResolver()
         expected_names = [
@@ -34,8 +33,7 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
                     "estandar",
                 )
                 by_id = {
-                    descriptor.profile_id: descriptor
-                    for descriptor in descriptors
+                    descriptor.profile_id: descriptor for descriptor in descriptors
                 }
 
                 self.assertEqual(
@@ -45,15 +43,12 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
                 self.assertEqual(
                     "word_by_word",
                     by_id[
-                        f"subtitulo_{component.value}_vertical_"
-                        "palabra_por_palabra"
+                        f"subtitulo_{component.value}_vertical_palabra_por_palabra"
                     ].mode,
                 )
                 self.assertEqual(
                     "three_two_words",
-                    by_id[
-                        f"subtitulo_{component.value}_vertical_dos_tres"
-                    ].mode,
+                    by_id[f"subtitulo_{component.value}_vertical_dos_tres"].mode,
                 )
 
     def test_vertical_standard_two_line_profiles_are_discovered_and_resolved(self):
@@ -61,9 +56,7 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
 
         for component in ProfileComponent:
             with self.subTest(component=component.value):
-                profile_id = (
-                    f"subtitulo_{component.value}_vertical_doble_linea"
-                )
+                profile_id = f"subtitulo_{component.value}_vertical_doble_linea"
                 key = SubtitleProfileKey(
                     component=component,
                     format="vertical",
@@ -75,9 +68,7 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
                     "vertical",
                     "estandar",
                 )
-                descriptor = next(
-                    item for item in descriptors if item.key == key
-                )
+                descriptor = next(item for item in descriptors if item.key == key)
                 resolved = resolver.load(key)
 
                 self.assertEqual("Doble línea", descriptor.display_name)
@@ -94,9 +85,7 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
 
         for component in ProfileComponent:
             with self.subTest(component=component.value):
-                profile_id = (
-                    f"subtitulo_{component.value}_vertical_dos_palabras"
-                )
+                profile_id = f"subtitulo_{component.value}_vertical_dos_palabras"
                 key = SubtitleProfileKey(
                     component=component,
                     format="vertical",
@@ -108,9 +97,7 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
                     "vertical",
                     "estandar",
                 )
-                descriptor = next(
-                    item for item in descriptors if item.key == key
-                )
+                descriptor = next(item for item in descriptors if item.key == key)
                 resolved = resolver.load(key)
 
                 self.assertEqual("Dos palabras", descriptor.display_name)
@@ -123,9 +110,7 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
 
         for component in ProfileComponent:
             with self.subTest(component=component.value):
-                profile_id = (
-                    f"subtitulo_{component.value}_vertical_dos_tres"
-                )
+                profile_id = f"subtitulo_{component.value}_vertical_dos_tres"
                 key = SubtitleProfileKey(
                     component=component,
                     format="vertical",
@@ -137,9 +122,7 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
                     "vertical",
                     "estandar",
                 )
-                descriptor = next(
-                    item for item in descriptors if item.key == key
-                )
+                descriptor = next(item for item in descriptors if item.key == key)
                 resolved = resolver.load(key)
 
                 self.assertEqual("Tres palabras", descriptor.display_name)
@@ -151,22 +134,22 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
         resolver = SubtitleProfileResolver()
 
         for component in ProfileComponent:
-            for profile_format in ("horizontal", "vertical"):
+            for profile_format, family, names in (
+                ("horizontal", "aivc", {"AIVC | Modo Estándar"}),
+                ("vertical", "estandar", {"Línea única", "Palabra única"}),
+            ):
                 with self.subTest(
                     component=component.value,
                     profile_format=profile_format,
                 ):
                     descriptors = resolver.discover_profiles_for_family(
-                        component, profile_format, "estandar",
+                        component,
+                        profile_format,
+                        family,
                     )
 
-                    word_by_word_name = (
-                        "Palabra única"
-                        if profile_format == "vertical"
-                        else "Palabra por palabra"
-                    )
                     self.assertTrue(
-                        {"Línea única", word_by_word_name}.issubset(
+                        names.issubset(
                             {descriptor.display_name for descriptor in descriptors}
                         )
                     )
@@ -180,7 +163,9 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
                         self.assertEqual(descriptor.profile_id, resolved.key.profile_id)
                         self.assertEqual(descriptor.display_name, resolved.display_name)
 
-    def test_copy_paste_profile_with_same_style_is_discovered_selected_and_resolved(self):
+    def test_copy_paste_profile_with_same_style_is_discovered_selected_and_resolved(
+        self,
+    ):
         source = Path(
             "config/profiles/studio/vertical/estandar/subtitulos/"
             "subtitulo_studio_vertical_linea_unica.json"
@@ -206,7 +191,9 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
 
             resolver = SubtitleProfileResolver(profiles_root)
             descriptors = resolver.discover_profiles_for_family(
-                "studio", "vertical", "estandar",
+                "studio",
+                "vertical",
+                "estandar",
             )
             by_id = {descriptor.profile_id: descriptor for descriptor in descriptors}
 
@@ -267,7 +254,9 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
 
             with self.assertRaises(OperationalError) as captured:
                 SubtitleProfileResolver(root).discover_profiles_for_family(
-                    "studio", "vertical", "estandar",
+                    "studio",
+                    "vertical",
+                    "estandar",
                 )
             self.assertEqual("VALIDATION", captured.exception.context.family)
             self.assertIsInstance(captured.exception.__cause__, ValueError)
@@ -275,23 +264,26 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
     def test_original_remains_outside_the_declarative_catalog(self):
         resolver = SubtitleProfileResolver()
         descriptors = resolver.discover_profiles_for_family(
-            "studio", "horizontal", "design",
+            "studio",
+            "horizontal",
+            "aivc",
         )
         profile_ids = {descriptor.profile_id for descriptor in descriptors}
 
         self.assertNotIn("original", profile_ids)
         descriptor = next(
-            item for item in descriptors
-            if item.profile_id == "modo_conciencia_linea_unica"
+            item for item in descriptors if item.profile_id == "aivc_modo_estandar"
         )
 
         controller = RunController(subtitle_profile_resolver=resolver)
         controller._print = Mock()
-        controller._select_from_list = Mock(side_effect=("design", descriptor))
+        controller._select_from_list = Mock()
         selected, original = controller._select_studio_subtitle_profile(
             StudioInputMode.SRT_VIDEO.value,
             profile_format="horizontal",
         )
+
+        controller._select_from_list.assert_not_called()
 
         self.assertEqual(descriptor.key, selected)
         self.assertTrue(original)
@@ -299,8 +291,11 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
     def test_design_remains_automatic_and_self_contained(self):
         resolver = SubtitleProfileResolver()
         descriptor = next(
-            item for item in resolver.discover_profiles_for_family(
-                "studio", "vertical", "design",
+            item
+            for item in resolver.discover_profiles_for_family(
+                "studio",
+                "vertical",
+                "design",
             )
             if item.profile_id == "modo_conciencia_palabra_unica"
         )
@@ -311,7 +306,10 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
             "word_by_word",
             resolver.load(
                 SubtitleProfileKey(
-                    "studio", "vertical", "modo_conciencia_palabra_unica", "design",
+                    "studio",
+                    "vertical",
+                    "modo_conciencia_palabra_unica",
+                    "design",
                 )
             ).cue_policy["mode"],
         )

@@ -18,7 +18,6 @@ from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 
 
 class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
-
     def _assert_operational_error(
         self,
         callback,
@@ -36,7 +35,7 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
         self.assertNotIn("ProfileFamily.DESIGN", source)
         self.assertNotIn("_design_path", source)
         self.assertNotIn("_validate_design_identity", source)
-        self.assertNotIn("startswith(\"subtitulo_\")", source)
+        self.assertNotIn('startswith("subtitulo_")', source)
 
     def test_operational_profiles_do_not_embed_subtitle_contracts(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -135,12 +134,7 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
         if changes:
             payload.update(changes)
         path = (
-            root
-            / component
-            / profile_format
-            / "test_family"
-            / "subtitulos"
-            / filename
+            root / component / profile_format / "test_family" / "subtitulos" / filename
         )
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(payload), encoding="utf-8")
@@ -160,12 +154,12 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
                 "guion", "vertical", "test_family"
             )
             resolved = resolver.load(
-                SubtitleProfileKey(
-                    "guion", "vertical", "perfil_prueba", "test_family"
-                )
+                SubtitleProfileKey("guion", "vertical", "perfil_prueba", "test_family")
             )
 
-        self.assertEqual(("perfil_prueba",), tuple(item.profile_id for item in descriptors))
+        self.assertEqual(
+            ("perfil_prueba",), tuple(item.profile_id for item in descriptors)
+        )
         self.assertEqual(path, resolved.path)
 
     def test_subtitle_directory_rejects_invalid_json_by_contract_not_heuristic(self):
@@ -178,7 +172,9 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
             )
             self._assert_operational_error(
                 lambda: SubtitleProfileResolver(root).discover_profiles_for_family(
-                    "guion", "vertical", "test_family",
+                    "guion",
+                    "vertical",
+                    "test_family",
                 ),
                 "VALIDATION",
                 TypeError,
@@ -186,7 +182,10 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
 
     def test_subtitle_directory_requires_cue_policy_and_render_style(self):
         for missing in ("cue_policy", "render_style"):
-            with self.subTest(missing=missing), tempfile.TemporaryDirectory() as directory:
+            with (
+                self.subTest(missing=missing),
+                tempfile.TemporaryDirectory() as directory,
+            ):
                 root = Path(directory)
                 self._write_subtitle_profile(
                     root,
@@ -195,7 +194,9 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
                 )
                 self._assert_operational_error(
                     lambda: SubtitleProfileResolver(root).discover_profiles_for_family(
-                        "guion", "vertical", "test_family",
+                        "guion",
+                        "vertical",
+                        "test_family",
                     ),
                     "VALIDATION",
                     TypeError,
@@ -208,10 +209,18 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
         )
         base = json.loads(source.read_text(encoding="utf-8"))
         cases = (
-            ("render_style", "effects", {"fade": {"enabled": False}},
-             "claves antiguas effects/word_effects"),
-            ("render_style", "word_effects", {"karaoke": {"enabled": True}},
-             "claves antiguas effects/word_effects"),
+            (
+                "render_style",
+                "effects",
+                {"fade": {"enabled": False}},
+                "claves antiguas effects/word_effects",
+            ),
+            (
+                "render_style",
+                "word_effects",
+                {"karaoke": {"enabled": True}},
+                "claves antiguas effects/word_effects",
+            ),
             ("cue_policy", "uppercase", False, "clave antigua uppercase"),
         )
         for section, key, value, message in cases:
@@ -224,7 +233,9 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
                 )
                 with self.assertRaises(OperationalError) as captured:
                     SubtitleProfileResolver(root).discover_profiles_for_family(
-                        "guion", "vertical", "test_family",
+                        "guion",
+                        "vertical",
+                        "test_family",
                     )
                 self.assertEqual("VALIDATION", captured.exception.context.family)
                 self.assertIsInstance(captured.exception.__cause__, ValueError)
@@ -248,7 +259,7 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
         subtitle_source = inspect.getsource(SubtitleProfileResolver)
         profile_source = inspect.getsource(ProfileResolver)
 
-        self.assertNotIn("startswith(\"subtitulo_\")", subtitle_source)
+        self.assertNotIn('startswith("subtitulo_")', subtitle_source)
         self.assertNotIn("startswith('subtitulo_')", subtitle_source)
         self.assertNotIn("document_type", subtitle_source)
         self.assertNotIn("document_type", profile_source)
@@ -304,8 +315,12 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
                 }
             )
             profile_path = (
-                root / "guion" / "test_format" / "minimalista"
-                / "subtitulos" / "archivo_copiado.json"
+                root
+                / "guion"
+                / "test_format"
+                / "minimalista"
+                / "subtitulos"
+                / "archivo_copiado.json"
             )
             profile_path.parent.mkdir(parents=True)
             profile_path.write_text(json.dumps(payload), encoding="utf-8")
@@ -317,7 +332,9 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
                 resolver.discover_families("guion", "test_format"),
             )
             descriptors = resolver.discover_profiles_for_family(
-                "guion", "test_format", "minimalista",
+                "guion",
+                "test_format",
+                "minimalista",
             )
 
             self.assertEqual(1, len(descriptors))
@@ -333,8 +350,22 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
                 profile_id="perfil_prueba",
                 changes={"family": "other_test_family"},
             )
-            original = root / "guion" / "vertical" / "test_family" / "subtitulos" / "subtitulo.json"
-            moved = root / "guion" / "vertical" / "other_test_family" / "subtitulos" / "subtitulo.json"
+            original = (
+                root
+                / "guion"
+                / "vertical"
+                / "test_family"
+                / "subtitulos"
+                / "subtitulo.json"
+            )
+            moved = (
+                root
+                / "guion"
+                / "vertical"
+                / "other_test_family"
+                / "subtitulos"
+                / "subtitulo.json"
+            )
             moved.parent.mkdir(parents=True)
             original.replace(moved)
 
@@ -348,7 +379,9 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
     def test_catalog_discovers_physical_estandar_and_design_families(self):
         families = tuple(
             family
-            for family in SubtitleProfileResolver().discover_families("studio", "vertical")
+            for family in SubtitleProfileResolver().discover_families(
+                "studio", "vertical"
+            )
         )
 
         self.assertIn("estandar", families)
@@ -362,8 +395,22 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
                 profile_id="perfil_estandar",
                 changes={"family": "estandar"},
             )
-            original = root / "guion" / "vertical" / "test_family" / "subtitulos" / "subtitulo.json"
-            moved = root / "guion" / "vertical" / "estandar" / "subtitulos" / "subtitulo.json"
+            original = (
+                root
+                / "guion"
+                / "vertical"
+                / "test_family"
+                / "subtitulos"
+                / "subtitulo.json"
+            )
+            moved = (
+                root
+                / "guion"
+                / "vertical"
+                / "estandar"
+                / "subtitulos"
+                / "subtitulo.json"
+            )
             moved.parent.mkdir(parents=True)
             original.replace(moved)
             self._write_subtitle_profile(root)
@@ -459,7 +506,9 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
     def test_design_subtitle_domain_json_is_not_scanned_as_a_subtitle_tree(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            path = root / "guion" / "vertical" / "design" / "subtitulos" / "subtitulo.json"
+            path = (
+                root / "guion" / "vertical" / "design" / "subtitulos" / "subtitulo.json"
+            )
             path.parent.mkdir(parents=True)
             path.write_text(
                 json.dumps(
@@ -515,7 +564,9 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
 
             self.assertEqual(
                 ("test_family",),
-                tuple(family for family in resolver.discover_families("guion", "vertical")),
+                tuple(
+                    family for family in resolver.discover_families("guion", "vertical")
+                ),
             )
 
             path.unlink()
@@ -537,14 +588,21 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
                 profile_id="guion_vertical",
             )
             self._write_subtitle_profile(root, profile_id="perfil_prueba")
+            # With a single style there is no menu.
+            self._write_subtitle_profile(
+                root,
+                profile_id="perfil_prueba_b",
+                filename="subtitulo_b.json",
+            )
             controller = RunController(
                 profile_resolver=ProfileResolver(root),
                 subtitle_profile_resolver=SubtitleProfileResolver(root),
             )
 
-            with patch("builtins.input", side_effect=("1", "1", "1", "1")), patch(
-                "builtins.print"
-            ) as print_mock:
+            with (
+                patch("builtins.input", side_effect=("1", "1", "1", "1")),
+                patch("builtins.print") as print_mock,
+            ):
                 selected = controller.select_profile("script")
             resolved_subtitle = controller.subtitle_profile_resolver.load(
                 selected["subtitle_profile_key"]
@@ -677,7 +735,9 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self._write_subtitle_profile(root, profile_id="perfil_prueba")
-            corrupt = root / "guion" / "vertical" / "test_family" / "subtitulos" / "roto.json"
+            corrupt = (
+                root / "guion" / "vertical" / "test_family" / "subtitulos" / "roto.json"
+            )
             corrupt.write_text("{", encoding="utf-8")
             key = SubtitleProfileKey(
                 "guion",
@@ -713,7 +773,9 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
     def test_autonomous_design_selection_is_capability_driven(self):
         subtitle_resolver = SubtitleProfileResolver()
         design_selection = subtitle_resolver.discover_profiles_for_family(
-            "guion", "vertical", "design",
+            "guion",
+            "vertical",
+            "design",
         )[0].key
 
         self.assertEqual(
@@ -728,13 +790,17 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
     def test_generic_resolution_checks_the_profiles_root_boundary_for_design(self):
         resolver = SubtitleProfileResolver()
         design_key = resolver.discover_profiles_for_family(
-            "guion", "vertical", "design",
+            "guion",
+            "vertical",
+            "design",
         )[0].key
 
         with patch.object(
             resolver,
             "_ensure_within_profiles_root",
-            side_effect=ValueError("La ruta de subtítulos queda fuera de config/profiles."),
+            side_effect=ValueError(
+                "La ruta de subtítulos queda fuera de config/profiles."
+            ),
         ):
             with self.assertRaisesRegex(ValueError, "fuera de config/profiles"):
                 resolver.resolve(design_key)
