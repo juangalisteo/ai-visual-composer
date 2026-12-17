@@ -1,0 +1,8 @@
+{
+    "opening_words": [
+        "porque", "pero", "entonces", "aunque", "cuando", "si", "como",
+        "sino", "mientras", "donde", "pues", "para"
+    ],
+    "sentence_end_signs": [".", "?", "!", "…"],
+    "pause_signs": [",", ";", ":"]
+}

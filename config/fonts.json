@@ -63,6 +63,15 @@
         "playfairdisplay-semibolditalic",
         "playfairdisplay-semibolditalic.ttf"
       ]
+    },
+    "Poppins SemiBold": {
+      "file": "Poppins-SemiBold.ttf",
+      "aliases": [
+        "poppins",
+        "poppins semibold",
+        "poppins-semibold",
+        "poppins-semibold.ttf"
+      ]
     }
   }
 }

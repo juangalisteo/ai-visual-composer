@@ -64,6 +64,23 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Cambiado
 
+- **«Modo Conciencia | Línea única»: letra más grande y cortes por frases.** La
+  mayúscula pasa de 28 a 42 px (`font_size` 28, `margin_v` 19, misma altura en
+  pantalla) y cada línea lleva como máximo 42 letras. Las líneas acaban donde
+  acaba la frase si cabe, no juntan el final de una con un trozo de la siguiente y
+  no terminan en palabras cortitas ni en las que abren idea («porque», «pero»…;
+  lista nueva en `config/single_line.json`). Una línea de menos de 1 s
+  (`min_duration`) se alarga en el silencio que la sigue; si no hay bastante y es
+  una frase entera («¿Por qué?»), va con el principio de la siguiente o, si no
+  cabe, con el trozo final de la anterior. Lo activa `sentence_breaks` en su
+  `cue_policy`; los demás estilos salen igual.
+- **«Modo Conciencia | Podcast» y «Modo Conciencia | Línea única», en Poppins
+  SemiBold** en vez de Oswald («Palabra única» sigue en Oswald). Es más ancha, así
+  que cambian el tamaño y el margen para que las mayúsculas midan casi lo mismo
+  (Podcast, de 64 a 58 px) y la línea base quede donde estaba: `font_size` 22 y
+  `margin_v` 52 (los de Línea única, en el punto anterior). La fuente
+  (`Poppins-SemiBold.ttf`, SIL OFL 1.1, de Google Fonts) viene con el proyecto y su
+  licencia está en `assets/licenses/OFL_Poppins.txt`.
 - **PRIMADO NEGATIVO: «Marco» pasa a ser «Primado Negativo | Con interfaz».**
   Es el estilo de los vídeos con el marco de tira de película: el subtítulo va
   en la franja negra de debajo del clip. Gotham Narrow Bold blanca, sin
