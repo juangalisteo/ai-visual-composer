@@ -166,7 +166,10 @@ class SingleLineModel(BaseSubtitleModel):
                 else self._approximate_words(blocks)
             )
 
-            return self._timed_blocks(self._split_by_sentences(words))
+            return self._timed_blocks(
+                self._split_by_sentences(words),
+                min_duration=self.min_duration,
+            )
 
         if timing is not None and timing.is_usable():
             optimized_blocks = self._optimize_with_timing(timing)
@@ -216,17 +219,21 @@ class SingleLineModel(BaseSubtitleModel):
             for chunk_words in self._split_timed_words_by_sense(word_group)
         )
 
-    def _timed_blocks(self, lines):
-        """The SRT blocks of ``lines``: each one lasts what its words last."""
+    def _timed_blocks(self, lines, min_duration=0):
+        """The SRT blocks of ``lines``: each one lasts what its words last,
+        or up to ``min_duration`` if there is silence after it."""
+        lines = list(lines)
         timed_cues = []
 
-        for line_words in lines:
+        for position, line_words in enumerate(lines):
             text = self._format_timed_words(line_words)
 
             if text:
-                timed_cues.append(
-                    (line_words[0].start, line_words[-1].end, line_words, text)
+                next_start = (
+                    lines[position + 1][0].start if position + 1 < len(lines) else None
                 )
+                end = self._screen_end(line_words, next_start, min_duration)
+                timed_cues.append((line_words[0].start, end, line_words, text))
 
         return [
             f"{new_index}\n"
@@ -242,6 +249,19 @@ class SingleLineModel(BaseSubtitleModel):
                 start=1,
             )
         ]
+
+    @staticmethod
+    def _screen_end(line, next_start, min_duration):
+        """When ``line`` leaves the screen: with its last word or, if it has
+        lasted less than ``min_duration``, later, but never after
+        ``next_start``, the start of the next line (``None`` if it is the
+        last one)."""
+        wanted = line[0].start + min_duration
+
+        if next_start is not None:
+            wanted = min(wanted, next_start)
+
+        return max(line[-1].end, wanted)
 
     def _approximate_words(self, blocks):
         """The words of an SRT without word times, each with its share of
@@ -269,10 +289,15 @@ class SingleLineModel(BaseSubtitleModel):
         2. The end of a sentence is not joined to a part of the next one.
         3. No line ends in a word left hanging (a short one or one that
            opens an idea): it goes to the next line.
-        4. A line that can reach the end of its sentence does reach it.
-        5. No line of one word, nor one shorter than ``min_duration``.
-        6. After a comma, a line reaches another sign (``pause_signs``).
-        7. The balance and the natural cuts of ``_score_chunk``.
+        4. No whole sentence is alone on screen less than ``min_duration``,
+           counting the silence after it (``_screen_end``): it goes with the
+           last part of the sentence before it.
+        5. A line that can reach the end of its sentence does reach it.
+        6. No line of one word, nor any other on screen less than
+           ``min_duration``.
+        7. After a comma, a line reaches another sign (``pause_signs``).
+        8. The balance and the natural cuts of ``_score_chunk``, and the time
+           that a line of rule 6 lacks: one point each hundredth of a second.
 
         ``max_chars_per_line`` is never exceeded, except by a longer word. A
         pause still opens a line, except after words left hanging: they go
@@ -280,7 +305,7 @@ class SingleLineModel(BaseSubtitleModel):
         """
         count = len(words)
         # best[i]: cost of the lines from word i on, and where the first ends.
-        best = [None] * count + [((0,) * 8, count)]
+        best = [None] * count + [((0,) * 9, count)]
 
         for start in range(count - 1, -1, -1):
             ends = self._line_ends(words, start)
@@ -293,6 +318,7 @@ class SingleLineModel(BaseSubtitleModel):
                 ),
                 None,
             )
+            sentence_start = self._sentence_start(words, start)
             target_length = self._target_length(words, start)
             best[start] = min(
                 (
@@ -300,7 +326,12 @@ class SingleLineModel(BaseSubtitleModel):
                         own + following
                         for own, following in zip(
                             self._line_cost(
-                                words, start, end, sentence_end, target_length
+                                words,
+                                start,
+                                end,
+                                sentence_start,
+                                sentence_end,
+                                target_length,
                             ),
                             best[end][0],
                         )
@@ -339,18 +370,24 @@ class SingleLineModel(BaseSubtitleModel):
 
         return ends
 
-    def _line_cost(self, words, start, end, sentence_end, target_length):
+    def _line_cost(
+        self, words, start, end, sentence_start, sentence_end, target_length
+    ):
         line = words[start:end]
         closes = self._closes_sentence(line[-1])
         is_last = end == len(words)
+        next_start = None if is_last else words[end].start
+        missing_ms = self._missing_ms(line, next_start)
 
         return (
             self._is_too_long(line),
             not closes and any(map(self._closes_sentence, line[:-1])),
             not is_last and self._is_left_hanging(line[-1]),
+            # From the start of the sentence: cutting it does not help.
+            closes and self._missing_ms(words[sentence_start:end], next_start) > 0,
             sentence_end is not None and end < sentence_end,
             len(line) == 1,
-            line[-1].end - line[0].start < self.min_duration,
+            missing_ms > 0,
             not closes
             and not self._marks_pause(line[-1])
             and any(map(self._marks_pause, line[:-1])),
@@ -359,8 +396,16 @@ class SingleLineModel(BaseSubtitleModel):
                 next_chunk=None if is_last else words[end].text,
                 target_length=target_length,
                 is_last=is_last,
-            ),
+            )
+            + missing_ms / 10,
         )
+
+    def _sentence_start(self, words, index):
+        """Where the sentence of the word ``index`` starts."""
+        while index > 0 and not self._closes_sentence(words[index - 1]):
+            index -= 1
+
+        return index
 
     def _target_length(self, words, start):
         """The length of each line if what is left of the sentence is cut in
@@ -377,6 +422,12 @@ class SingleLineModel(BaseSubtitleModel):
 
     def _is_too_long(self, line):
         return line[-1].end - line[0].start > self.max_duration
+
+    def _missing_ms(self, line, next_start):
+        """What ``line`` lacks on screen to last ``min_duration``. In whole
+        milliseconds, as in the SRT: 3.4 - 2.4 is less than 1.0."""
+        end = self._screen_end(line, next_start, self.min_duration)
+        return max(0, round((self.min_duration - (end - line[0].start)) * 1000))
 
     def _closes_sentence(self, word):
         return self.sentence_breaks.closes_sentence(word.text)

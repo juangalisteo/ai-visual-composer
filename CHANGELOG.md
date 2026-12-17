@@ -69,7 +69,9 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   pantalla) y cada línea lleva como máximo 42 letras. Las líneas acaban donde
   acaba la frase si cabe, no juntan el final de una con un trozo de la siguiente y
   no terminan en palabras cortitas ni en las que abren idea («porque», «pero»…;
-  lista nueva en `config/single_line.json`). Lo activa `sentence_breaks` en su
+  lista nueva en `config/single_line.json`). Una línea de menos de 1 s
+  (`min_duration`) se alarga en el silencio que la sigue; si no hay bastante y es
+  una frase entera («¿Por qué?»), va con el trozo final de la anterior. Lo activa `sentence_breaks` en su
   `cue_policy`; los demás estilos salen igual.
 - **«Modo Conciencia | Podcast» y «Modo Conciencia | Línea única», en Poppins
   SemiBold** en vez de Oswald («Palabra única» sigue en Oswald). Es más ancha, así

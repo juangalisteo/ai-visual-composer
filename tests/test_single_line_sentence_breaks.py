@@ -81,13 +81,12 @@ def test_a_sentence_is_not_joined_to_a_part_of_the_next_one():
     lines = _lines(_timing(_words(SPEECH)))
 
     assert " ".join(lines) == SPEECH
-    assert lines[:3] == [
-        "Hasta entonces no hay nada más que hablar.",
-        "¿Por qué?",
-        "Porque no estás iniciado",
-    ]
+    assert lines[2] == "Porque no estás iniciado"
+    # «¿Por qué?», too brief to be alone, is a whole sentence.
     for line in lines:
-        assert not any(sign in line[:-1] for sign in ".?!")
+        assert not any(
+            sign in line[:-1].replace("hablar. ¿Por qué", "") for sign in ".?!"
+        )
 
 
 def test_a_whole_short_sentence_may_share_the_line():
@@ -144,6 +143,84 @@ def test_a_word_that_closes_its_sentence_is_not_hanging():
 
 def test_no_word_is_left_alone_when_there_is_another_cut():
     assert all(len(line.split()) > 1 for line in _lines(_timing(_words(SPEECH))))
+
+
+# --- A sentence too brief to be alone -------------------------------------------
+
+
+# The times of the owner's sample, where «¿Por qué?» lasts 0.34 s.
+BRIEF = [
+    ("Hasta", 38.26, 38.48),
+    ("entonces", 38.48, 39.02),
+    ("no", 39.02, 39.10),
+    ("hay", 39.10, 39.22),
+    ("nada", 39.22, 39.40),
+    ("más", 39.40, 39.52),
+    ("que", 39.52, 39.60),
+    ("hablar.", 39.60, 39.92),
+    ("¿Por", 39.92, 40.06),
+    ("qué?", 40.06, 40.26),
+]
+
+
+def _brief_timing(silence):
+    words = tuple(WordTiming(*word) for word in BRIEF)
+    after = _words("Porque no estás iniciado en nada de esto.", 40.26 + silence)
+    return _timing(words, after)
+
+
+@pytest.mark.parametrize(
+    "silence, end", [(0.66, "40,920"), (0.8, "40,920"), (3.0, "40,920")]
+)
+def test_a_brief_sentence_stays_on_screen_in_the_silence_after_it(silence, end):
+    assert _cues(_brief_timing(silence))[:2] == [
+        (
+            "00:00:38,260 --> 00:00:39,920",
+            "Hasta entonces no hay nada más que hablar.",
+        ),
+        (f"00:00:39,920 --> 00:00:{end}", "¿Por qué?"),
+    ]
+
+
+def test_without_silence_it_goes_with_the_end_of_the_one_before():
+    assert _cues(_brief_timing(0.0))[:2] == [
+        ("00:00:38,260 --> 00:00:39,220", "Hasta entonces no hay"),
+        ("00:00:39,220 --> 00:00:40,260", "nada más que hablar. ¿Por qué?"),
+    ]
+
+
+@pytest.mark.parametrize("silence", [0.2, 0.5, 0.65])
+def test_with_too_little_silence_it_is_not_alone_either(silence):
+    lines = _lines(_brief_timing(silence))
+
+    assert lines[1].endswith("que hablar. ¿Por qué?")
+    assert lines[2].startswith("Porque")
+
+
+def test_two_brief_sentences_in_a_row_are_not_alone():
+    words = _words(
+        "Hasta entonces no hay nada más que hablar. ¿No? No. Porque nadie "
+        "abre la puerta de esta casa."
+    )
+
+    assert _lines(_timing(words))[1].endswith("hablar. ¿No? No.")
+
+
+def test_the_last_brief_sentence_stays_on_screen():
+    words = _words("Nadie abre nunca la puerta de esta casa.", 0.0, 0.05)
+    last = _words("¿Por qué?", start=words[-1].end + 0.1)
+
+    start, end = _cues(_timing(words, last))[-1][0].split(" --> ")
+    assert (start, end) == ("00:00:01,750", "00:00:02,750")
+
+
+def test_a_brief_sentence_with_nothing_before_never_covers_the_next_line():
+    first = _words("¿Por qué?")
+    after = _words("Porque nadie abre la puerta de esta casa.", start=0.6)
+
+    cues = _cues(_timing(first, after))
+    assert cues[0] == ("00:00:00,000 --> 00:00:00,600", "¿Por qué?")
+    assert cues[1][0].startswith("00:00:00,600")
 
 
 # --- Limits and times -----------------------------------------------------------
