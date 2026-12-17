@@ -7,6 +7,7 @@ from app.modules.subtitles.policies.timing import (
     text_joiner,
 )
 from app.shared.config_contract import require_float, require_int
+from app.shared.number_words import number_groups
 
 
 class AcousticBurstModel(BaseSubtitleModel):
@@ -28,9 +29,7 @@ class AcousticBurstModel(BaseSubtitleModel):
                 "cue_policy.significant_gap_threshold debe ser superior a cero."
             )
         if self.hard_max_chars <= 0:
-            raise ValueError(
-                "cue_policy.hard_max_chars debe ser superior a cero."
-            )
+            raise ValueError("cue_policy.hard_max_chars debe ser superior a cero.")
 
     def optimize(self, blocks, timing=None):
         if timing is not None and timing.is_usable():
@@ -75,9 +74,7 @@ class AcousticBurstModel(BaseSubtitleModel):
                 continue
             start_ms, end_ms, words = parsed
             chunks = self._partition_words(words)
-            time_ranges = self._distribute_time_by_text_length(
-                start_ms, end_ms, chunks
-            )
+            time_ranges = self._distribute_time_by_text_length(start_ms, end_ms, chunks)
             for chunk, (chunk_start, chunk_end) in zip(chunks, time_ranges):
                 optimized.append(
                     self._format_block(
@@ -94,14 +91,15 @@ class AcousticBurstModel(BaseSubtitleModel):
         chunks = []
         current = []
 
-        for word in words:
+        # A number in words that fits goes whole in its burst (NUM1).
+        for group in number_groups(words, self.hard_max_chars):
             if current and (
-                word.start - current[-1].end >= self.significant_gap_threshold
-                or not self._fits((*current, word))
+                group[0].start - current[-1].end >= self.significant_gap_threshold
+                or not self._fits((*current, *group))
             ):
                 chunks.append(tuple(current))
                 current = []
-            current.append(word)
+            current.extend(group)
 
         if current:
             chunks.append(tuple(current))
@@ -111,11 +109,11 @@ class AcousticBurstModel(BaseSubtitleModel):
         chunks = []
         current = []
 
-        for word in words:
-            if current and not self._fits((*current, word)):
+        for group in number_groups(words, self.hard_max_chars):
+            if current and not self._fits((*current, *group)):
                 chunks.append(tuple(current))
                 current = []
-            current.append(word)
+            current.extend(group)
 
         if current:
             chunks.append(tuple(current))

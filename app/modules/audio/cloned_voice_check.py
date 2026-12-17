@@ -18,7 +18,9 @@ After the voice is read, this check listens to every segment with Whisper:
   are compared with the written ones in order (without case, marks or
   accents; ``word_similarity`` forgives small Whisper errors); when more than
   ``max_missing_words`` are not heard, the segment is read again like above,
-  and the error names the sentences that are missing.
+  and the error names the sentences that are missing. The text has its
+  numbers in words and so do the heard words (``convert_heard_words``, NUM1):
+  Whisper writes «2027» where the voice says «dos mil veintisiete».
 
 The TRADUCTOR (CV1d) reads its phrases in one batch: ``apply_many`` checks the
 segments of every phrase with one Whisper process per round and reads the
@@ -64,6 +66,8 @@ from app.modules.subtitles.io.whisper_settings import (
     whisper_transcription_config,
     whisper_triton_cache_dir,
 )
+from app.modules.subtitles.policies.heard_numbers import convert_heard_words
+from app.shared.number_word_settings import number_word_settings
 from app.shared.operational_error import (
     create_operational_error,
     summarize_technical_text,
@@ -83,16 +87,36 @@ _ACTION = (
 _FIELDS = {
     "max_rereads": ("las veces que se vuelve a leer un trozo", 0, 10, True),
     "threshold_db": ("el nivel en dB a partir del que hay sonido", -120, -1, False),
-    "window_seconds": ("la ventana en segundos con que se mide el sonido", 0.005, 1, False),
-    "word_gap_seconds": ("el silencio más largo dentro de la última palabra", 0, 1, False),
-    "min_noise_seconds": ("el sonido más corto que cuenta tras la última palabra", 0, 1, False),
+    "window_seconds": (
+        "la ventana en segundos con que se mide el sonido",
+        0.005,
+        1,
+        False,
+    ),
+    "word_gap_seconds": (
+        "el silencio más largo dentro de la última palabra",
+        0,
+        1,
+        False,
+    ),
+    "min_noise_seconds": (
+        "el sonido más corto que cuenta tras la última palabra",
+        0,
+        1,
+        False,
+    ),
     "max_word_overhang_seconds": (
         "lo que la última palabra puede sonar tras el final que oye Whisper",
         0,
         2,
         False,
     ),
-    "word_similarity": ("el parecido mínimo entre la palabra oída y la escrita", 0.1, 1, False),
+    "word_similarity": (
+        "el parecido mínimo entre la palabra oída y la escrita",
+        0.1,
+        1,
+        False,
+    ),
     "max_missing_words": (
         "las palabras del texto de un trozo que pueden no oírse sin volver a leerlo",
         0,
@@ -206,9 +230,7 @@ def parse_segment_check(value):
         str(key) for key in value if key not in _FIELDS and key != _TEXTS_KEY
     )
     if unknown:
-        raise ValueError(
-            "no admite " + ", ".join(f"«{key}»" for key in unknown) + "."
-        )
+        raise ValueError("no admite " + ", ".join(f"«{key}»" for key in unknown) + ".")
     parsed = {}
     for key, (description, lowest, highest, integer) in _FIELDS.items():
         if key not in value:
@@ -325,7 +347,9 @@ class ClonedSegmentCheck:
             batch=True,
         )
 
-    def _check(self, results, texts, voice, workspace_path, backend, voice_label, batch):
+    def _check(
+        self, results, texts, voice, workspace_path, backend, voice_label, batch
+    ):
         start = time.perf_counter()
         max_characters = parse_segmentation(voice.backend_options)
         keep_seconds = parse_segment_trim(
@@ -348,7 +372,9 @@ class ClonedSegmentCheck:
             if sample_rate is None:
                 sample_rate = rate
             elif rate != sample_rate:
-                raise ValueError("Los audios de la voz tienen frecuencias de muestreo distintas.")
+                raise ValueError(
+                    "Los audios de la voz tienen frecuencias de muestreo distintas."
+                )
             text_pieces, text_pauses = _split_at_pauses(
                 frames, rate, result.pauses, len(text_segments), voice_label
             )
@@ -456,7 +482,9 @@ class ClonedSegmentCheck:
                 which = "; ".join(label(position) for position, _ in again)
             else:
                 which = (
-                    ", ".join(str(segments[position].index + 1) for position, _ in again)
+                    ", ".join(
+                        str(segments[position].index + 1) for position, _ in again
+                    )
                     + f" de {total}"
                 )
             ProgressLogger.detail(
@@ -488,7 +516,7 @@ class ClonedSegmentCheck:
             pauses = _join(
                 checked_path,
                 sample_rate,
-                pieces[first:first + count],
+                pieces[first : first + count],
                 pause_frames[text_index],
             )
             first += count
@@ -539,12 +567,16 @@ class ClonedSegmentCheck:
                 for text in texts
             )
         if len(results) != len(texts):
-            raise ValueError("La voz devolvió un número de audios distinto del de textos.")
+            raise ValueError(
+                "La voz devolvió un número de audios distinto del de textos."
+            )
         pieces = []
         for result in results:
             rate, frames = _read_wav(result.staged_audio.path)
             if rate != sample_rate:
-                raise ValueError("El trozo leído de nuevo tiene otra frecuencia de muestreo.")
+                raise ValueError(
+                    "El trozo leído de nuevo tiene otra frecuencia de muestreo."
+                )
             pieces.append(frames)
         return pieces
 
@@ -573,7 +605,7 @@ def analyze_segment(frames, sample_rate, words, text, settings, keep_seconds):
             ),
             missing_words=len(missing),
         )
-    extra = heard[last + 1:]
+    extra = heard[last + 1 :]
     if extra:
         shown = " ".join(word.text for word in extra[:8])
         if len(extra) > 8:
@@ -604,7 +636,9 @@ def analyze_segment(frames, sample_rate, words, text, settings, keep_seconds):
             speech_end=speech_end / sample_rate,
         )
     min_noise = settings.min_noise_seconds * sample_rate
-    noise = [run for run in runs if run[0] >= speech_end and run[1] - run[0] >= min_noise]
+    noise = [
+        run for run in runs if run[0] >= speech_end and run[1] - run[0] >= min_noise
+    ]
     if not noise:
         return SegmentVerdict(OK, speech_end=speech_end / sample_rate)
     target = speech_end + round(keep_seconds * sample_rate)
@@ -618,9 +652,7 @@ def analyze_segment(frames, sample_rate, words, text, settings, keep_seconds):
     kept.extend([0] * max(0, target - cut))
     if sys.byteorder != "little":
         kept.byteswap()
-    loudest = max(
-        _rms_db(samples[begin:end]) for begin, end in noise
-    )
+    loudest = max(_rms_db(samples[begin:end]) for begin, end in noise)
     return SegmentVerdict(
         TRIM,
         f"sonido sin palabras tras «{heard[last].text}» (hasta "
@@ -635,11 +667,13 @@ def analyze_segment(frames, sample_rate, words, text, settings, keep_seconds):
 def transcribe_words(paths, output_dir):
     """Whisper (``config/whisper.json``) over every file, in one process.
 
-    Returns the words of each file, in order. Same model and options as the
-    subtitles; no time limit.
+    Returns the words of each file, in order, with their numbers in words
+    (NUM1). Same model and options as the subtitles; no time limit.
     """
     paths = [Path(path) for path in paths]
-    arguments = list(whisper_transcription_config().cli_arguments())
+    config = whisper_transcription_config()
+    in_words = number_word_settings().converts(config.language)
+    arguments = list(config.cli_arguments())
     if "--output_format" in arguments:
         arguments[arguments.index("--output_format") + 1] = "json"
     else:
@@ -706,6 +740,13 @@ def transcribe_words(paths, output_dir):
                 operation=_OPERATION,
                 resource=str(document_path),
             ) from error
+        words = [
+            word
+            for segment in document.get("segments", ())
+            for word in segment.get("words", ())
+        ]
+        if in_words:
+            words = [word for word, _ in convert_heard_words(words)[0]]
         heard.append(
             tuple(
                 HeardWord(
@@ -713,8 +754,7 @@ def transcribe_words(paths, output_dir):
                     start=float(word.get("start", 0.0)),
                     end=float(word.get("end", 0.0)),
                 )
-                for segment in document.get("segments", ())
-                for word in segment.get("words", ())
+                for word in words
             )
         )
     return heard
@@ -847,7 +887,9 @@ def _ratio(written, spoken):
 
 
 def _tokens(text):
-    return [token for token in (_normalize(word) for word in str(text).split()) if token]
+    return [
+        token for token in (_normalize(word) for word in str(text).split()) if token
+    ]
 
 
 def _normalize(word):
@@ -879,10 +921,10 @@ def _split_at_pauses(frames, sample_rate, pauses, count, voice_label):
     for pause in pauses:
         start = round(pause.start_seconds * sample_rate)
         end = round(pause.end_seconds * sample_rate)
-        pieces.append(frames[begin * 2:start * 2])
+        pieces.append(frames[begin * 2 : start * 2])
         pause_frames.append(end - start)
         begin = end
-    pieces.append(frames[begin * 2:total * 2])
+    pieces.append(frames[begin * 2 : total * 2])
     return pieces, pause_frames
 
 
@@ -937,7 +979,7 @@ def _sound_runs(samples, window, threshold):
     runs = []
     total = len(samples)
     for start in range(0, total, window):
-        piece = samples[start:start + window]
+        piece = samples[start : start + window]
         rms = math.sqrt(sum(value * value for value in piece) / len(piece))
         if rms < threshold:
             continue

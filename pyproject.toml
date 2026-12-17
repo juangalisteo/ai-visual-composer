@@ -2,6 +2,10 @@
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Los temporales de los tests, dentro del proyecto (Git ignora tmp/); ver
+# _temporary_files_inside_the_project en tests/conftest.py.
+# --capture=sys: pytest guarda la salida en memoria, no en archivos de TEMP.
+addopts = "--basetemp=tmp/pytest --capture=sys"
 markers = [
     "real_run_log: el test usa el registro real de la ejecución (output/<proyecto>/registro.txt)",
     "real_whisper_cuda_cache: el test usa la carpeta de la caché de CUDA de Whisper que declara config/whisper.json",

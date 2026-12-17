@@ -64,6 +64,16 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Cambiado
 
+- **Los números se leen y se subtitulan en palabras, en todo el programa.**
+  «2027» se lee y se pinta «dos mil veintisiete»; «25 %», «veinticinco por
+  ciento»; «10:30», «diez y media»; «1.º», «primero»; «21 veces», «veintiuna
+  veces». La voz clonada leía mal algunos años escritos con cifras. Vale para
+  las 6 voces, los subtítulos de GUION, IMAGEN, VIDEO y TRADUCTOR, y lo que
+  escribe Whisper en STUDIO SOLO VIDEO y EXPORTAR SRT → TRANSCRIBIR. No cambian
+  `guion.txt`, el `_en.srt` del TRADUCTOR ni un SRT tuyo (SRT + VIDEO, VIDEO +
+  AUDIO | SRT y CONVERTIR). «mp3», «H2O» o «COVID-19» se quedan como están. Un
+  número no se parte entre dos líneas o grupos si cabe entero. Palabras y listas,
+  en `config/numbers_to_words.json`; casos, en `docs/SUBTITLES.md`, apartado 10.
 - **«AIVC | Modo Estándar», el estilo de subtítulos por defecto del sistema en
   horizontal.** Es el único horizontal en GUION, IMAGEN, VIDEO, STUDIO y
   TRADUCTOR: el que se llamaba «Modo Conciencia | Línea única», con la misma

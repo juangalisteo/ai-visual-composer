@@ -17,6 +17,8 @@ from app.shared.config_contract import (
     require_float,
     require_int,
 )
+from app.shared.number_word_settings import number_word_settings
+from app.shared.number_words import number_cuts
 
 
 class SingleLineModel(BaseSubtitleModel):
@@ -24,6 +26,9 @@ class SingleLineModel(BaseSubtitleModel):
 
     With ``cue_policy.sentence_breaks`` (MC-L2) the lines follow the
     sentences, across the Whisper segments: see ``_split_by_sentences``.
+
+    A number in words («dos mil veintisiete») that fits in a line is not cut
+    in two if there is another way (NUM1).
     """
 
     WEAK_STARTS = {
@@ -290,7 +295,8 @@ class SingleLineModel(BaseSubtitleModel):
            unless the line starts with whole sentences too brief to be alone
            (rule 4) and takes two words or more of the next one.
         3. No line ends in a word left hanging (a short one or one that
-           opens an idea): it goes to the next line.
+           opens an idea) nor inside a number that fits in a line: it goes to
+           the next line.
         4. No whole sentence is alone on screen less than ``min_duration``,
            counting the silence after it (``_screen_end``): it goes with the
            start of the next sentence or, if that does not fit, with the last
@@ -307,6 +313,7 @@ class SingleLineModel(BaseSubtitleModel):
         with what is said after the pause.
         """
         count = len(words)
+        number_cut = number_cuts(words, self.max_chars_per_line)
         # best[i]: cost of the lines from word i on, and where the first ends.
         best = [None] * count + [((0,) * 9, count)]
 
@@ -335,6 +342,7 @@ class SingleLineModel(BaseSubtitleModel):
                                 sentence_start,
                                 sentence_end,
                                 target_length,
+                                end in number_cut,
                             ),
                             best[end][0],
                         )
@@ -374,7 +382,14 @@ class SingleLineModel(BaseSubtitleModel):
         return ends
 
     def _line_cost(
-        self, words, start, end, sentence_start, sentence_end, target_length
+        self,
+        words,
+        start,
+        end,
+        sentence_start,
+        sentence_end,
+        target_length,
+        cuts_number,
     ):
         line = words[start:end]
         closes = self._closes_sentence(line[-1])
@@ -387,7 +402,7 @@ class SingleLineModel(BaseSubtitleModel):
             not closes
             and any(map(self._closes_sentence, line[:-1]))
             and not self._joins_brief_opening(words, start, end),
-            not is_last and self._is_left_hanging(line[-1]),
+            not is_last and (cuts_number or self._is_left_hanging(line[-1])),
             # From the start of the sentence: cutting it does not help.
             closes and self._missing_ms(words[sentence_start:end], next_start) > 0,
             sentence_end is not None and end < sentence_end,
@@ -574,6 +589,7 @@ class SingleLineModel(BaseSubtitleModel):
         total_characters = len(" ".join(words))
 
         target_length = total_characters / chunk_count
+        number_cut = number_cuts(words, self.max_chars_per_line)
 
         @lru_cache(maxsize=None)
         def solve(start_index, remaining_chunks):
@@ -625,6 +641,9 @@ class SingleLineModel(BaseSubtitleModel):
                     target_length=target_length,
                     is_last=False,
                 )
+
+                if end_index in number_cut:
+                    local_score += number_word_settings().subtitle_split_penalty
 
                 total_score = local_score + following_score
 
