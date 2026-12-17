@@ -4,79 +4,142 @@ from functools import lru_cache
 
 from app.modules.subtitles.modes.base import BaseSubtitleModel
 from app.modules.subtitles.policies.punctuation import PunctuationPolicy
+from app.modules.subtitles.policies.sentence_breaks import (
+    sentence_break_settings,
+)
 from app.modules.subtitles.policies.timing import (
+    approximate_word_timings,
     stretch_zero_duration_cues,
     text_joiner,
 )
-from app.shared.config_contract import require_float, require_int
+from app.shared.config_contract import (
+    require_bool,
+    require_float,
+    require_int,
+)
 
 
 class SingleLineModel(BaseSubtitleModel):
+    """One line at a time, cut by sense.
+
+    With ``cue_policy.sentence_breaks`` (MC-L2) the lines follow the
+    sentences, across the Whisper segments: see ``_split_by_sentences``.
+    """
 
     WEAK_STARTS = {
-        "a", "al", "ante", "bajo", "con", "contra",
-        "de", "del", "desde", "durante", "en", "entre",
-        "hacia", "hasta", "mediante", "para", "por",
-        "según", "sin", "sobre", "tras",
-        "y", "e", "o", "u",
-        "el", "la", "los", "las",
-        "un", "una", "unos", "unas",
-        "que"
+        "a",
+        "al",
+        "ante",
+        "bajo",
+        "con",
+        "contra",
+        "de",
+        "del",
+        "desde",
+        "durante",
+        "en",
+        "entre",
+        "hacia",
+        "hasta",
+        "mediante",
+        "para",
+        "por",
+        "según",
+        "sin",
+        "sobre",
+        "tras",
+        "y",
+        "e",
+        "o",
+        "u",
+        "el",
+        "la",
+        "los",
+        "las",
+        "un",
+        "una",
+        "unos",
+        "unas",
+        "que",
     }
 
     WEAK_ENDS = {
-        "a", "ante", "bajo", "con", "contra",
-        "de", "desde", "durante", "en", "entre",
-        "hacia", "hasta", "mediante", "para", "por",
-        "según", "sin", "sobre", "tras",
-        "y", "e", "o", "u",
-        "que"
+        "a",
+        "ante",
+        "bajo",
+        "con",
+        "contra",
+        "de",
+        "desde",
+        "durante",
+        "en",
+        "entre",
+        "hacia",
+        "hasta",
+        "mediante",
+        "para",
+        "por",
+        "según",
+        "sin",
+        "sobre",
+        "tras",
+        "y",
+        "e",
+        "o",
+        "u",
+        "que",
     }
 
     NATURAL_ENDINGS = {
-        "a la", "a las", "a los", "al",
-        "de la", "de las", "de los", "del",
-        "en la", "en las", "en los", "en el",
-        "para la", "para las", "para los", "para el",
-        "por la", "por las", "por los", "por el",
-        "con la", "con las", "con los", "con el"
+        "a la",
+        "a las",
+        "a los",
+        "al",
+        "de la",
+        "de las",
+        "de los",
+        "del",
+        "en la",
+        "en las",
+        "en los",
+        "en el",
+        "para la",
+        "para las",
+        "para los",
+        "para el",
+        "por la",
+        "por las",
+        "por los",
+        "por el",
+        "con la",
+        "con las",
+        "con los",
+        "con el",
     }
 
     def __init__(self, config):
         self.punctuation = PunctuationPolicy(config)
         self.max_chars_per_line = require_int(
-            config,
-            "max_chars_per_line",
-            "cue_policy.max_chars_per_line"
+            config, "max_chars_per_line", "cue_policy.max_chars_per_line"
         )
 
         self.min_duration = require_float(
-            config,
-            "min_duration",
-            "cue_policy.min_duration"
+            config, "min_duration", "cue_policy.min_duration"
         )
 
         self.max_duration = require_float(
-            config,
-            "max_duration",
-            "cue_policy.max_duration"
+            config, "max_duration", "cue_policy.max_duration"
         )
 
         self.significant_gap_threshold = require_float(
-            config,
-            "significant_gap_threshold",
-            "cue_policy.significant_gap_threshold"
+            config, "significant_gap_threshold", "cue_policy.significant_gap_threshold"
         )
 
         if self.max_chars_per_line <= 0:
-            raise ValueError(
-                "cue_policy.max_chars_per_line debe ser "
-                "superior a cero."
-            )
+            raise ValueError("cue_policy.max_chars_per_line debe ser superior a cero.")
         if self.min_duration <= 0 or self.max_duration <= 0:
             raise ValueError(
-                "Las duraciones de cue_policy deben ser "
-                "superiores a cero."
+                "Las duraciones de cue_policy deben ser superiores a cero."
             )
         if self.max_duration < self.min_duration:
             raise ValueError(
@@ -85,15 +148,28 @@ class SingleLineModel(BaseSubtitleModel):
             )
         if self.significant_gap_threshold <= 0:
             raise ValueError(
-                "cue_policy.significant_gap_threshold debe ser "
-                "superior a cero."
+                "cue_policy.significant_gap_threshold debe ser superior a cero."
             )
 
+        self.sentence_breaks = (
+            sentence_break_settings()
+            if "sentence_breaks" in config
+            and require_bool(config, "sentence_breaks", "cue_policy.sentence_breaks")
+            else None
+        )
+
     def optimize(self, blocks, timing=None):
-        if timing is not None and timing.is_usable():
-            optimized_blocks = self._optimize_with_timing(
-                timing
+        if self.sentence_breaks is not None:
+            words = (
+                timing.words
+                if timing is not None and timing.is_usable()
+                else self._approximate_words(blocks)
             )
+
+            return self._timed_blocks(self._split_by_sentences(words))
+
+        if timing is not None and timing.is_usable():
+            optimized_blocks = self._optimize_with_timing(timing)
 
             if optimized_blocks:
                 return optimized_blocks
@@ -117,15 +193,10 @@ class SingleLineModel(BaseSubtitleModel):
             chunks = self._avoid_orphan_words(chunks)
 
             time_ranges = self._distribute_time_by_text_length(
-                start_ms=start_ms,
-                end_ms=end_ms,
-                chunks=chunks
+                start_ms=start_ms, end_ms=end_ms, chunks=chunks
             )
 
-            for chunk, (chunk_start, chunk_end) in zip(
-                chunks,
-                time_ranges
-            ):
+            for chunk, (chunk_start, chunk_end) in zip(chunks, time_ranges):
                 optimized_blocks.append(
                     f"{new_index}\n"
                     f"{self._ms_to_time(chunk_start)} --> "
@@ -138,37 +209,24 @@ class SingleLineModel(BaseSubtitleModel):
         return optimized_blocks
 
     def _optimize_with_timing(self, timing):
+        return self._timed_blocks(
+            chunk_words
+            for segment in timing.segments
+            for word_group in self._split_words_by_gap(segment.words)
+            for chunk_words in self._split_timed_words_by_sense(word_group)
+        )
+
+    def _timed_blocks(self, lines):
+        """The SRT blocks of ``lines``: each one lasts what its words last."""
         timed_cues = []
 
-        for segment in timing.segments:
-            for word_group in self._split_words_by_gap(
-                segment.words
-            ):
-                chunks = self._split_timed_words_by_sense(
-                    word_group
+        for line_words in lines:
+            text = self._format_timed_words(line_words)
+
+            if text:
+                timed_cues.append(
+                    (line_words[0].start, line_words[-1].end, line_words, text)
                 )
-
-                for chunk_words in chunks:
-                    text = self.punctuation.apply(
-                        self._clean_text(
-                            " ".join(
-                                word.text
-                                for word in chunk_words
-                            )
-                        )
-                    )
-
-                    if not text:
-                        continue
-
-                    timed_cues.append(
-                        (
-                            chunk_words[0].start,
-                            chunk_words[-1].end,
-                            chunk_words,
-                            text
-                        )
-                    )
 
         return [
             f"{new_index}\n"
@@ -179,22 +237,159 @@ class SingleLineModel(BaseSubtitleModel):
                 stretch_zero_duration_cues(
                     timed_cues,
                     self.significant_gap_threshold,
-                    text_joiner(
-                        self._format_timed_words
-                    )
+                    text_joiner(self._format_timed_words),
                 ),
-                start=1
+                start=1,
             )
         ]
 
+    def _approximate_words(self, blocks):
+        """The words of an SRT without word times, each with its share of
+        the time of its block."""
+        words = []
+
+        for block in blocks:
+            parsed = self._parse_block(block)
+
+            if not parsed or parsed[1] <= parsed[0]:
+                continue
+
+            start_ms, end_ms, text = parsed
+            words.extend(
+                approximate_word_timings(start_ms / 1000, end_ms / 1000, text.split())
+            )
+
+        return tuple(words)
+
+    def _split_by_sentences(self, words):
+        """The lines of ``words`` that best keep these rules, the first ones
+        first:
+
+        1. No line lasts more than ``max_duration``.
+        2. The end of a sentence is not joined to a part of the next one.
+        3. No line ends in a word left hanging (a short one or one that
+           opens an idea): it goes to the next line.
+        4. A line that can reach the end of its sentence does reach it.
+        5. No line of one word, nor one shorter than ``min_duration``.
+        6. After a comma, a line reaches another sign (``pause_signs``).
+        7. The balance and the natural cuts of ``_score_chunk``.
+
+        ``max_chars_per_line`` is never exceeded, except by a longer word. A
+        pause still opens a line, except after words left hanging: they go
+        with what is said after the pause.
+        """
+        count = len(words)
+        # best[i]: cost of the lines from word i on, and where the first ends.
+        best = [None] * count + [((0,) * 8, count)]
+
+        for start in range(count - 1, -1, -1):
+            ends = self._line_ends(words, start)
+            sentence_end = next(
+                (
+                    end
+                    for end in ends
+                    if self._closes_sentence(words[end - 1])
+                    and not self._is_too_long(words[start:end])
+                ),
+                None,
+            )
+            target_length = self._target_length(words, start)
+            best[start] = min(
+                (
+                    tuple(
+                        own + following
+                        for own, following in zip(
+                            self._line_cost(
+                                words, start, end, sentence_end, target_length
+                            ),
+                            best[end][0],
+                        )
+                    ),
+                    end,
+                )
+                for end in ends
+            )
+
+        lines = []
+        start = 0
+
+        while start < count:
+            end = best[start][1]
+            lines.append(tuple(words[start:end]))
+            start = end
+
+        return lines
+
+    def _line_ends(self, words, start):
+        """Where a line that starts at ``start`` may end (exclusive)."""
+        ends = [start + 1]
+        length = len(words[start].text)
+        only_hanging = self._is_left_hanging(words[start])
+
+        for index in range(start + 1, len(words)):
+            word = words[index]
+            length += 1 + len(word.text)
+            pause = word.start - words[index - 1].end >= self.significant_gap_threshold
+
+            if length > self.max_chars_per_line or (pause and not only_hanging):
+                break
+
+            only_hanging = only_hanging and self._is_left_hanging(word)
+            ends.append(index + 1)
+
+        return ends
+
+    def _line_cost(self, words, start, end, sentence_end, target_length):
+        line = words[start:end]
+        closes = self._closes_sentence(line[-1])
+        is_last = end == len(words)
+
+        return (
+            self._is_too_long(line),
+            not closes and any(map(self._closes_sentence, line[:-1])),
+            not is_last and self._is_left_hanging(line[-1]),
+            sentence_end is not None and end < sentence_end,
+            len(line) == 1,
+            line[-1].end - line[0].start < self.min_duration,
+            not closes
+            and not self._marks_pause(line[-1])
+            and any(map(self._marks_pause, line[:-1])),
+            self._score_chunk(
+                chunk=" ".join(word.text for word in line),
+                next_chunk=None if is_last else words[end].text,
+                target_length=target_length,
+                is_last=is_last,
+            ),
+        )
+
+    def _target_length(self, words, start):
+        """The length of each line if what is left of the sentence is cut in
+        equal lines."""
+        length = -1
+
+        for word in words[start:]:
+            length += 1 + len(word.text)
+
+            if self._closes_sentence(word):
+                break
+
+        return length / math.ceil(length / self.max_chars_per_line)
+
+    def _is_too_long(self, line):
+        return line[-1].end - line[0].start > self.max_duration
+
+    def _closes_sentence(self, word):
+        return self.sentence_breaks.closes_sentence(word.text)
+
+    def _marks_pause(self, word):
+        return self.sentence_breaks.marks_pause(word.text)
+
+    def _is_left_hanging(self, word):
+        return self.sentence_breaks.is_left_hanging(word.text)
+
     def _format_timed_words(self, words):
         return self.punctuation.apply(
-            self._clean_text(
-                " ".join(
-                    word.text
-                    for word in words
-                )
-            )
+            self._clean_text(" ".join(word.text for word in words))
         )
 
     def _split_words_by_gap(self, words):
@@ -204,78 +399,48 @@ class SingleLineModel(BaseSubtitleModel):
         for word in words:
             if (
                 current_group
-                and word.start - current_group[-1].end
-                >= self.significant_gap_threshold
+                and word.start - current_group[-1].end >= self.significant_gap_threshold
             ):
-                groups.append(
-                    tuple(
-                        current_group
-                    )
-                )
+                groups.append(tuple(current_group))
                 current_group = []
 
-            current_group.append(
-                word
-            )
+            current_group.append(word)
 
         if current_group:
-            groups.append(
-                tuple(
-                    current_group
-                )
-            )
+            groups.append(tuple(current_group))
 
         return groups
 
     def _split_timed_words_by_sense(self, words):
-        text = self._clean_text(
-            " ".join(
-                word.text
-                for word in words
-            )
-        )
+        text = self._clean_text(" ".join(word.text for word in words))
 
         if not text:
             return []
 
-        chunks = self._split_text_by_sense(
-            text
-        )
-        chunks = self._avoid_orphan_words(
-            chunks
-        )
+        chunks = self._split_text_by_sense(text)
+        chunks = self._avoid_orphan_words(chunks)
 
         timed_chunks = []
         cursor = 0
 
         for chunk in chunks:
-            word_count = len(
-                chunk.split()
-            )
+            word_count = len(chunk.split())
 
             if word_count <= 0:
                 continue
 
-            chunk_words = tuple(
-                words[cursor:cursor + word_count]
-            )
+            chunk_words = tuple(words[cursor : cursor + word_count])
 
             if chunk_words:
-                timed_chunks.append(
-                    chunk_words
-                )
+                timed_chunks.append(chunk_words)
 
             cursor += word_count
 
         if cursor < len(words):
-            remaining = tuple(
-                words[cursor:]
-            )
+            remaining = tuple(words[cursor:])
 
             if remaining:
-                timed_chunks.append(
-                    remaining
-                )
+                timed_chunks.append(remaining)
 
         return timed_chunks
 
@@ -296,28 +461,16 @@ class SingleLineModel(BaseSubtitleModel):
         if not words:
             return []
 
-        minimum_chunks = max(
-            1,
-            math.ceil(
-                len(text) / self.max_chars_per_line
-            )
-        )
+        minimum_chunks = max(1, math.ceil(len(text) / self.max_chars_per_line))
 
-        maximum_chunks = min(
-            len(words),
-            minimum_chunks + 2
-        )
+        maximum_chunks = min(len(words), minimum_chunks + 2)
 
         best_chunks = None
         best_score = float("inf")
 
-        for chunk_count in range(
-            minimum_chunks,
-            maximum_chunks + 1
-        ):
+        for chunk_count in range(minimum_chunks, maximum_chunks + 1):
             result = self._optimize_for_chunk_count(
-                words=words,
-                chunk_count=chunk_count
+                words=words, chunk_count=chunk_count
             )
 
             if result is None:
@@ -339,18 +492,10 @@ class SingleLineModel(BaseSubtitleModel):
 
         return self._fallback_split(words)
 
-    def _optimize_for_chunk_count(
-        self,
-        words,
-        chunk_count
-    ):
-        total_characters = len(
-            " ".join(words)
-        )
+    def _optimize_for_chunk_count(self, words, chunk_count):
+        total_characters = len(" ".join(words))
 
-        target_length = (
-            total_characters / chunk_count
-        )
+        target_length = total_characters / chunk_count
 
         @lru_cache(maxsize=None)
         def solve(start_index, remaining_chunks):
@@ -360,22 +505,16 @@ class SingleLineModel(BaseSubtitleModel):
                 return None
 
             if remaining_chunks == 1:
-                final_chunk = " ".join(
-                    words[start_index:]
-                )
+                final_chunk = " ".join(words[start_index:])
 
-                if (
-                    not final_chunk
-                    or len(final_chunk)
-                    > self.max_chars_per_line
-                ):
+                if not final_chunk or len(final_chunk) > self.max_chars_per_line:
                     return None
 
                 score = self._score_chunk(
                     chunk=final_chunk,
                     next_chunk=None,
                     target_length=target_length,
-                    is_last=True
+                    is_last=True,
                 )
 
                 return score, [final_chunk]
@@ -383,36 +522,22 @@ class SingleLineModel(BaseSubtitleModel):
             best_result = None
             best_score = float("inf")
 
-            maximum_end = (
-                len(words)
-                - remaining_chunks
-                + 1
-            )
+            maximum_end = len(words) - remaining_chunks + 1
 
-            for end_index in range(
-                start_index + 1,
-                maximum_end + 1
-            ):
-                chunk = " ".join(
-                    words[start_index:end_index]
-                )
+            for end_index in range(start_index + 1, maximum_end + 1):
+                chunk = " ".join(words[start_index:end_index])
 
                 if len(chunk) > self.max_chars_per_line:
                     break
 
                 next_word = words[end_index]
 
-                following_result = solve(
-                    end_index,
-                    remaining_chunks - 1
-                )
+                following_result = solve(end_index, remaining_chunks - 1)
 
                 if following_result is None:
                     continue
 
-                following_score, following_chunks = (
-                    following_result
-                )
+                following_score, following_chunks = following_result
 
                 next_chunk_preview = next_word
 
@@ -420,32 +545,20 @@ class SingleLineModel(BaseSubtitleModel):
                     chunk=chunk,
                     next_chunk=next_chunk_preview,
                     target_length=target_length,
-                    is_last=False
+                    is_last=False,
                 )
 
-                total_score = (
-                    local_score
-                    + following_score
-                )
+                total_score = local_score + following_score
 
                 if total_score < best_score:
                     best_score = total_score
-                    best_result = (
-                        total_score,
-                        [chunk] + following_chunks
-                    )
+                    best_result = (total_score, [chunk] + following_chunks)
 
             return best_result
 
         return solve(0, chunk_count)
 
-    def _score_chunk(
-        self,
-        chunk,
-        next_chunk,
-        target_length,
-        is_last
-    ):
+    def _score_chunk(self, chunk, next_chunk, target_length, is_last):
         words = chunk.split()
 
         if not words:
@@ -454,28 +567,17 @@ class SingleLineModel(BaseSubtitleModel):
         chunk_length = len(chunk)
 
         # Equilibrio general respecto a la longitud ideal.
-        difference = abs(
-            chunk_length - target_length
-        )
+        difference = abs(chunk_length - target_length)
 
         score = difference * 1.15
 
-        score += (
-            difference * difference
-            / max(1, target_length)
-        ) * 0.65
+        score += (difference * difference / max(1, target_length)) * 0.65
 
-        minimum_desirable_length = max(
-            12,
-            int(self.max_chars_per_line * 0.38)
-        )
+        minimum_desirable_length = max(12, int(self.max_chars_per_line * 0.38))
 
         # Penalización fuerte para líneas excesivamente cortas.
         if chunk_length < minimum_desirable_length:
-            score += (
-                minimum_desirable_length
-                - chunk_length
-            ) * 2.2
+            score += (minimum_desirable_length - chunk_length) * 2.2
 
         if len(words) == 1:
             score += 45
@@ -484,42 +586,23 @@ class SingleLineModel(BaseSubtitleModel):
             score += 10
 
         if not is_last:
-            score += self._score_boundary(
-                chunk=chunk,
-                next_chunk=next_chunk
-            )
+            score += self._score_boundary(chunk=chunk, next_chunk=next_chunk)
 
         return score
 
-    def _score_boundary(
-        self,
-        chunk,
-        next_chunk
-    ):
+    def _score_boundary(self, chunk, next_chunk):
         score = 0
 
         stripped_chunk = chunk.strip()
 
-        normalized_chunk = stripped_chunk.lower().rstrip(
-            "¿¡.,;:!?"
-        )
+        normalized_chunk = stripped_chunk.lower().rstrip("¿¡.,;:!?")
 
-        last_word = (
-            stripped_chunk
-            .split()[-1]
-            .lower()
-            .strip("¿¡.,;:!?")
-        )
+        last_word = stripped_chunk.split()[-1].lower().strip("¿¡.,;:!?")
 
         next_word = ""
 
         if next_chunk:
-            next_word = (
-                next_chunk
-                .split()[0]
-                .lower()
-                .strip("¿¡.,;:!?")
-            )
+            next_word = next_chunk.split()[0].lower().strip("¿¡.,;:!?")
 
         # Prioridad de los cortes naturales.
         if re.search(r"[.!?]$", stripped_chunk):
@@ -533,10 +616,7 @@ class SingleLineModel(BaseSubtitleModel):
 
         # No se castigan expresiones naturales como:
         # "a la", "de la", "en el", "para los"...
-        if any(
-            normalized_chunk.endswith(ending)
-            for ending in self.NATURAL_ENDINGS
-        ):
+        if any(normalized_chunk.endswith(ending) for ending in self.NATURAL_ENDINGS):
             score -= 3
 
         elif last_word in self.WEAK_ENDS:
@@ -548,21 +628,28 @@ class SingleLineModel(BaseSubtitleModel):
             score += 4
 
         # Se penalizan cortes que separen negaciones.
-        if last_word in {
-            "no",
-            "ni",
-            "nunca",
-            "jamás"
-        }:
+        if last_word in {"no", "ni", "nunca", "jamás"}:
             score += 18
 
         # Se penalizan cortes justo después de auxiliares
         # o verbos copulativos frecuentes.
         if last_word in {
-            "es", "son", "era", "eran",
-            "está", "están", "fue", "fueron",
-            "ha", "han", "he", "hemos",
-            "puede", "pueden", "debe", "deben"
+            "es",
+            "son",
+            "era",
+            "eran",
+            "está",
+            "están",
+            "fue",
+            "fueron",
+            "ha",
+            "han",
+            "he",
+            "hemos",
+            "puede",
+            "pueden",
+            "debe",
+            "deben",
         }:
             score += 12
 
@@ -608,92 +695,42 @@ class SingleLineModel(BaseSubtitleModel):
 
         return fixed
 
-    def _distribute_time_by_text_length(
-        self,
-        start_ms,
-        end_ms,
-        chunks
-    ):
+    def _distribute_time_by_text_length(self, start_ms, end_ms, chunks):
         duration_ms = end_ms - start_ms
 
         if not chunks:
             return []
 
         if len(chunks) == 1:
-            return [
-                (
-                    start_ms,
-                    end_ms
-                )
-            ]
+            return [(start_ms, end_ms)]
 
-        weights = [
-            max(
-                1,
-                len(chunk)
-            )
-            for chunk in chunks
-        ]
+        weights = [max(1, len(chunk)) for chunk in chunks]
 
-        total_weight = sum(
-            weights
-        )
+        total_weight = sum(weights)
 
-        min_ms = int(
-            self.min_duration * 1000
-        )
+        min_ms = int(self.min_duration * 1000)
 
-        max_ms = int(
-            self.max_duration * 1000
-        )
+        max_ms = int(self.max_duration * 1000)
 
         durations = []
 
         for weight in weights:
-            chunk_duration = int(
-                duration_ms
-                * (
-                    weight
-                    / total_weight
-                )
-            )
+            chunk_duration = int(duration_ms * (weight / total_weight))
 
-            chunk_duration = max(
-                min_ms,
-                chunk_duration
-            )
+            chunk_duration = max(min_ms, chunk_duration)
 
-            chunk_duration = min(
-                max_ms,
-                chunk_duration
-            )
+            chunk_duration = min(max_ms, chunk_duration)
 
-            durations.append(
-                chunk_duration
-            )
+            durations.append(chunk_duration)
 
-        total_duration = sum(
-            durations
-        )
+        total_duration = sum(durations)
 
         if total_duration != duration_ms:
-            factor = (
-                duration_ms
-                / total_duration
-            )
+            factor = duration_ms / total_duration
 
-            durations = [
-                int(
-                    duration
-                    * factor
-                )
-                for duration in durations
-            ]
+            durations = [int(duration * factor) for duration in durations]
 
-        diff = (
-            duration_ms
-            - sum(durations)
-        )
+        diff = duration_ms - sum(durations)
 
         if durations:
             durations[-1] += diff
@@ -702,28 +739,17 @@ class SingleLineModel(BaseSubtitleModel):
         current_start = start_ms
 
         for duration in durations:
-            current_end = (
-                current_start
-                + duration
-            )
+            current_end = current_start + duration
 
             if current_end > end_ms:
                 current_end = end_ms
 
-            ranges.append(
-                (
-                    current_start,
-                    current_end
-                )
-            )
+            ranges.append((current_start, current_end))
 
             current_start = current_end
 
         if ranges:
-            ranges[-1] = (
-                ranges[-1][0],
-                end_ms
-            )
+            ranges[-1] = (ranges[-1][0], end_ms)
 
         return ranges
 
@@ -735,49 +761,31 @@ class SingleLineModel(BaseSubtitleModel):
 
         timestamp = lines[1].strip()
 
-        text = self._clean_text(
-            " ".join(
-                lines[2:]
-            )
-        )
+        text = self._clean_text(" ".join(lines[2:]))
 
         match = re.match(
             r"(\d{2}:\d{2}:\d{2},\d{3})"
             r"\s*-->\s*"
             r"(\d{2}:\d{2}:\d{2},\d{3})",
-            timestamp
+            timestamp,
         )
 
         if not match:
             return None
 
-        start_ms = self._time_to_ms(
-            match.group(1)
-        )
+        start_ms = self._time_to_ms(match.group(1))
 
-        end_ms = self._time_to_ms(
-            match.group(2)
-        )
+        end_ms = self._time_to_ms(match.group(2))
 
-        return (
-            start_ms,
-            end_ms,
-            text
-        )
+        return (start_ms, end_ms, text)
 
     def _clean_text(self, text):
-        return " ".join(
-            text.split()
-        ).strip()
+        return " ".join(text.split()).strip()
 
     def _time_to_ms(self, time_text):
-        hours, minutes, rest = (
-            time_text.split(":")
-        )
+        hours, minutes, rest = time_text.split(":")
 
-        seconds, milliseconds = (
-            rest.split(",")
-        )
+        seconds, milliseconds = rest.split(",")
 
         return (
             int(hours) * 3600000
@@ -787,10 +795,7 @@ class SingleLineModel(BaseSubtitleModel):
         )
 
     def _ms_to_time(self, total_ms):
-        total_ms = max(
-            0,
-            int(total_ms)
-        )
+        total_ms = max(0, int(total_ms))
 
         hours = total_ms // 3600000
         total_ms %= 3600000
@@ -801,17 +806,7 @@ class SingleLineModel(BaseSubtitleModel):
         seconds = total_ms // 1000
         milliseconds = total_ms % 1000
 
-        return (
-            f"{hours:02}:"
-            f"{minutes:02}:"
-            f"{seconds:02},"
-            f"{milliseconds:03}"
-        )
+        return f"{hours:02}:{minutes:02}:{seconds:02},{milliseconds:03}"
 
     def _seconds_to_time(self, seconds):
-        return self._ms_to_time(
-            round(
-                float(seconds)
-                * 1000
-            )
-        )
+        return self._ms_to_time(round(float(seconds) * 1000))

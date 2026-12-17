@@ -48,16 +48,17 @@ def short_word_settings(path=SHORT_WORDS_SETTINGS_PATH) -> ShortWordSettings:
     path = Path(path)
     document = load_settings_document(path, _SUBJECT)
     return ShortWordSettings(
-        words=_word_set(document, "short_words", path),
-        can_close_group=_word_set(document, "can_close_group", path),
+        words=word_set(document, "short_words", path, _SUBJECT),
+        can_close_group=word_set(document, "can_close_group", path, _SUBJECT),
         extra_chars=positive_int(document, "extra_chars", path, _SUBJECT),
         max_group_words=positive_int(document, "max_group_words", path, _SUBJECT),
         min_group_seconds=seconds(document, "min_group_seconds", path, _SUBJECT),
     )
 
 
-def _word_set(document, key, path):
-    words = require_key(document, key, path, _SUBJECT)
+def word_set(document, key, path, subject):
+    """The words of the list ``key``, or a CONFIG error naming ``subject``."""
+    words = require_key(document, key, path, subject)
     if not isinstance(words, list) or not all(
         isinstance(word, str) and normalized_word(word) for word in words
     ):
@@ -66,7 +67,7 @@ def _word_set(document, key, path):
             f"Escriba en «{key}» las palabras entre comillas, separadas "
             "por comas, dentro de [ ].",
             path,
-            _SUBJECT,
+            subject,
             key=key,
         )
     return frozenset(normalized_word(word) for word in words)
