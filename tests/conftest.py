@@ -1,7 +1,26 @@
+from pathlib import Path
+import tempfile
+
 import pytest
 
 from app.managers.font_manager import RUN_FALLBACK_NOTICES
 from app.shared.run_log import RUN_LOG
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _temporary_files_inside_the_project(request, tmp_path_factory):
+    """``--basetemp`` (pyproject.toml) keeps ``tmp_path`` inside the project,
+    but not ``tempfile``, which would use the user's TEMP, nor does pytest make
+    its parent folder (tmp/ is not in Git, so a new clone does not have it)."""
+    base = request.config.getoption("basetemp")
+    if base:
+        Path(base).parent.mkdir(parents=True, exist_ok=True)
+    folder = str(tmp_path_factory.mktemp("tempfile"))
+    with pytest.MonkeyPatch.context() as patch:
+        for name in ("TEMP", "TMP", "TMPDIR"):
+            patch.setenv(name, folder)
+        patch.setattr(tempfile, "tempdir", folder)
+        yield
 
 
 @pytest.fixture(autouse=True)
