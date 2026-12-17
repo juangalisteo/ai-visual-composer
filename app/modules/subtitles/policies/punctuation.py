@@ -11,6 +11,7 @@ from app.modules.subtitles.policies.timing import (
     approximate_voiced_word_timings,
 )
 from app.shared.config_contract import require_bool, require_mapping
+from app.shared.number_words import number_words
 
 
 class PunctuationPolicy:
@@ -271,11 +272,15 @@ def _attach_unheard_words(runs, tokens):
 
 def script_tokens(script):
     """Return the script's words, each with whether it closes a sentence
-    or a paragraph (one or more blank lines)."""
+    or a paragraph (one or more blank lines).
+
+    The numbers are in words, as the voice reads them (NUM1): everything that
+    puts the script on the audio (the subtitles, the word effects, the scenes)
+    starts here."""
 
     tokens = []
 
-    for paragraph in re.split(r"\n\s*\n", str(script).strip()):
+    for paragraph in re.split(r"\n\s*\n", number_words(script).strip()):
         words = _word_tokens(paragraph.split())
         tokens.extend(
             (

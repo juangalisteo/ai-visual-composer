@@ -74,11 +74,12 @@ class WhisperVoiceCorrection:
         data["text"] = "".join(segment.get("text", "") for segment in segments)
         data["voice_regions"] = [{"start": start, "end": end} for start, end in regions]
         timing_path.write_text(json.dumps(data), encoding="utf-8")
-        _write_srt(Path(subtitle_path), segments)
+        write_srt(Path(subtitle_path), segments)
         return removed
 
 
-def _write_srt(path, segments):
+def write_srt(path, segments):
+    """Whisper's SRT again: one cue per segment, with its own line breaks."""
     with path.open(encoding="utf-8", newline="") as file:
         content = file.read()
     newline = "\r\n" if "\r\n" in content else "\n"

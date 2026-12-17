@@ -18,7 +18,9 @@ After the voice is read, this check listens to every segment with Whisper:
   are compared with the written ones in order (without case, marks or
   accents; ``word_similarity`` forgives small Whisper errors); when more than
   ``max_missing_words`` are not heard, the segment is read again like above,
-  and the error names the sentences that are missing.
+  and the error names the sentences that are missing. The text has its
+  numbers in words and so do the heard words (``convert_heard_words``, NUM1):
+  Whisper writes «2027» where the voice says «dos mil veintisiete».
 
 The TRADUCTOR (CV1d) reads its phrases in one batch: ``apply_many`` checks the
 segments of every phrase with one Whisper process per round and reads the
@@ -64,6 +66,8 @@ from app.modules.subtitles.io.whisper_settings import (
     whisper_transcription_config,
     whisper_triton_cache_dir,
 )
+from app.modules.subtitles.policies.heard_numbers import convert_heard_words
+from app.shared.number_word_settings import number_word_settings
 from app.shared.operational_error import (
     create_operational_error,
     summarize_technical_text,
@@ -663,11 +667,13 @@ def analyze_segment(frames, sample_rate, words, text, settings, keep_seconds):
 def transcribe_words(paths, output_dir):
     """Whisper (``config/whisper.json``) over every file, in one process.
 
-    Returns the words of each file, in order. Same model and options as the
-    subtitles; no time limit.
+    Returns the words of each file, in order, with their numbers in words
+    (NUM1). Same model and options as the subtitles; no time limit.
     """
     paths = [Path(path) for path in paths]
-    arguments = list(whisper_transcription_config().cli_arguments())
+    config = whisper_transcription_config()
+    in_words = number_word_settings().converts(config.language)
+    arguments = list(config.cli_arguments())
     if "--output_format" in arguments:
         arguments[arguments.index("--output_format") + 1] = "json"
     else:
@@ -734,6 +740,13 @@ def transcribe_words(paths, output_dir):
                 operation=_OPERATION,
                 resource=str(document_path),
             ) from error
+        words = [
+            word
+            for segment in document.get("segments", ())
+            for word in segment.get("words", ())
+        ]
+        if in_words:
+            words = [word for word, _ in convert_heard_words(words)[0]]
         heard.append(
             tuple(
                 HeardWord(
@@ -741,8 +754,7 @@ def transcribe_words(paths, output_dir):
                     start=float(word.get("start", 0.0)),
                     end=float(word.get("end", 0.0)),
                 )
-                for segment in document.get("segments", ())
-                for word in segment.get("words", ())
+                for word in words
             )
         )
     return heard

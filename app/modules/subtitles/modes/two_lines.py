@@ -3,10 +3,15 @@
 from app.modules.subtitles.modes.single_line import SingleLineModel
 from app.modules.subtitles.modes.three_two_words import ThreeTwoWordsModel
 from app.shared.config_contract import require_float, require_int
+from app.shared.number_words import number_cuts
 
 
 class TwoLineModel(ThreeTwoWordsModel):
-    """Build static one- or two-line cues with balanced visual line lengths."""
+    """Build static one- or two-line cues with balanced visual line lengths.
+
+    A number in words that fits in a line is not cut between two cues, nor
+    between the two lines of one when they can be balanced without it (NUM1).
+    """
 
     _DEFAULT_BALANCE_RATIO = 0.75
 
@@ -71,13 +76,17 @@ class TwoLineModel(ThreeTwoWordsModel):
         words = tuple(words)
         chunks = []
         cursor = 0
+        number_cut = number_cuts(words, self.max_chars_per_line)
 
         while cursor < len(words):
-            selected_end = None
-            for end in range(len(words), cursor, -1):
-                if self._balanced_lines(words[cursor:end]) is not None:
-                    selected_end = end
-                    break
+            fitting = [
+                end
+                for end in range(len(words), cursor, -1)
+                if self._balanced_lines(words[cursor:end]) is not None
+            ]
+            selected_end = next(
+                (end for end in fitting if end not in number_cut), fitting[0]
+            )
 
             chunks.append(words[cursor:selected_end])
             cursor = selected_end
@@ -101,6 +110,7 @@ class TwoLineModel(ThreeTwoWordsModel):
             return (text,)
 
         candidates = []
+        number_cut = number_cuts(words, self.max_chars_per_line)
         for split_at in range(1, len(words)):
             first_line = self._join_words(words[:split_at])
             second_line = self._join_words(words[split_at:])
@@ -118,6 +128,7 @@ class TwoLineModel(ThreeTwoWordsModel):
 
             candidates.append(
                 (
+                    split_at in number_cut,
                     self._break_penalty(words[:split_at], words[split_at:]),
                     -ratio,
                     split_at,
@@ -129,7 +140,7 @@ class TwoLineModel(ThreeTwoWordsModel):
         if not candidates:
             return None
 
-        _, _, _, first_line, second_line = min(candidates)
+        *_, first_line, second_line = min(candidates)
         return (first_line, second_line)
 
     @staticmethod

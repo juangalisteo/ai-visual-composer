@@ -249,9 +249,9 @@ def test_the_coordinator_writes_the_two_srt_and_the_bilingual_text(tmp_path):
         "1\n00:00:00,000 --> 00:00:01,500\nHello there.\n\n2\n00:00:02,000 --> 00:00:02,400\nBye.\n"
     )
     assert (folder / "p_test_es.srt").read_text(encoding="utf-8") == (
-        "1\n00:00:00,000 --> 00:00:01,500\nES 1\n\n2\n00:00:02,000 --> 00:00:02,400\nES 2\n"
+        "1\n00:00:00,000 --> 00:00:01,500\nES uno\n\n2\n00:00:02,000 --> 00:00:02,400\nES dos\n"
     )
-    assert "Español: ES 2" in (folder / "p_test_both.txt").read_text(encoding="utf-8")
+    assert "Español: ES dos" in (folder / "p_test_both.txt").read_text(encoding="utf-8")
     assert result.phrases == (
         Phrase(1, 0.0, 1.5, "Hello there."),
         Phrase(2, 2.0, 2.4, "Bye."),

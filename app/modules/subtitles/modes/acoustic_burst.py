@@ -7,6 +7,7 @@ from app.modules.subtitles.policies.timing import (
     text_joiner,
 )
 from app.shared.config_contract import require_float, require_int
+from app.shared.number_words import number_groups
 
 
 class AcousticBurstModel(BaseSubtitleModel):
@@ -90,14 +91,15 @@ class AcousticBurstModel(BaseSubtitleModel):
         chunks = []
         current = []
 
-        for word in words:
+        # A number in words that fits goes whole in its burst (NUM1).
+        for group in number_groups(words, self.hard_max_chars):
             if current and (
-                word.start - current[-1].end >= self.significant_gap_threshold
-                or not self._fits((*current, word))
+                group[0].start - current[-1].end >= self.significant_gap_threshold
+                or not self._fits((*current, *group))
             ):
                 chunks.append(tuple(current))
                 current = []
-            current.append(word)
+            current.extend(group)
 
         if current:
             chunks.append(tuple(current))
@@ -107,11 +109,11 @@ class AcousticBurstModel(BaseSubtitleModel):
         chunks = []
         current = []
 
-        for word in words:
-            if current and not self._fits((*current, word)):
+        for group in number_groups(words, self.hard_max_chars):
+            if current and not self._fits((*current, *group)):
                 chunks.append(tuple(current))
                 current = []
-            current.append(word)
+            current.extend(group)
 
         if current:
             chunks.append(tuple(current))

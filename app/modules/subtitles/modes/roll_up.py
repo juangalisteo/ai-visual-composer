@@ -7,6 +7,7 @@ from app.modules.subtitles.policies.timing import (
     text_joiner,
 )
 from app.shared.config_contract import require_float, require_int
+from app.shared.number_words import number_groups
 
 
 class RollUpModel(BaseSubtitleModel):
@@ -109,14 +110,15 @@ class RollUpModel(BaseSubtitleModel):
     def _fixed_width_lines(self, words):
         lines = []
         current = []
-        for word in words:
+        # A number in words that fits in a line goes whole in it (NUM1).
+        for group in number_groups(words, self.max_chars_per_line):
             # A word longer than the limit goes alone on its line.
-            candidate = (*current, word)
+            candidate = (*current, *group)
             if current and len(self._join_words(candidate)) > self.max_chars_per_line:
                 lines.append(tuple(current))
-                current = [word]
+                current = [*group]
             else:
-                current.append(word)
+                current.extend(group)
         if current:
             lines.append(tuple(current))
         return tuple(lines)

@@ -364,6 +364,24 @@ de A1 se repartía a partes iguales (en PRUEBA-GS, hasta 1,1 s de desfase con la
 voz). Una palabra de duración 0 se alarga hasta que empieza la línea siguiente, como
 mucho `significant_gap_threshold` segundos; las líneas nunca se solapan.
 
+**Un número no se parte si cabe.** Con los números en palabras
+([apartado 10](#10-los-números-en-palabras)), «dos mil veintisiete» o
+«veinticinco por ciento» van enteros en una línea o grupo cuando caben:
+
+- `three_two_words`: el número cuenta como una sola palabra si cabe en
+  `max_chars_per_line` más `extra_chars`, también con `fixed_chunk_size`. Sus
+  palabras no pasan por la lista de palabras cortitas, así que la «y» de «diez y
+  media» no abre ni cierra un grupo.
+- `two_lines`, `roll_up` y `acoustic_burst`: el corte cae antes o después del
+  número si cabe en la línea (o en `hard_max_chars`).
+- `single_line` y `cumulative_line`: cortar dentro de un número suma
+  `subtitle_split_penalty` (`config/numbers_to_words.json`) al coste del corte,
+  y con `sentence_breaks` no se corta ahí si hay otro corte que cumpla las
+  reglas.
+
+Un número que no cabe se corta entre sus palabras como cualquier texto.
+`word_by_word` y `rolling_window` van palabra a palabra: no cambian.
+
 ---
 
 ## 5. `render_style`: cómo se ve
@@ -548,3 +566,47 @@ corrige ese archivo y se pinta con SRT + VIDEO, junto con su
 `<proyecto>_<modo>_palabras.json` para que la palabra que suena siga a su
 tiempo en las demás líneas ([apartado 8](#8-tiempos-por-palabra-de-los-efectos)). Qué archivo queda en cada caso:
 [ARCHITECTURE.md, apartado 8](ARCHITECTURE.md#cómo-se-tratan-los-subtítulos-en-studio).
+
+---
+
+## 10. Los números en palabras
+
+En español, los números escritos con cifras se leen y se pintan en palabras
+(NUM1): «2027» es «dos mil veintisiete» en la voz y en los subtítulos. Lo hace
+un solo convertidor, `number_words` (`app/shared/number_words.py`), con las
+palabras de `config/numbers_to_words.json`; si el archivo falta o no vale, error
+CONFIG en español.
+
+| Se escribe | Se lee y se pinta |
+|---|---|
+| 2027; 1.000, 1 000 o 1,000; 1.250.000 | dos mil veintisiete; mil; un millón doscientos cincuenta mil |
+| 2027-2030 o 2027–2030 | dos mil veintisiete a dos mil treinta |
+| 3,5 o 3.5; -3; 1/2 | tres coma cinco; menos tres; medio |
+| 25 % o 25%; 5 € o 5 euros; 5 $; $5 millones | veinticinco por ciento; cinco euros; cinco dólares; cinco millones de dólares |
+| 1.º o 1º; 2.ª; 3er | primero; segunda; tercer |
+| 10:30; 10:15; 10:45; 22:00; a las 10.30 | diez y media; diez y cuarto; diez y cuarenta y cinco; veintidós horas; a las diez y media |
+| 12/05/2027 | doce de mayo de dos mil veintisiete |
+| 1 libro; 21 años; 21 veces; 200 personas | un libro; veintiún años; veintiuna veces; doscientas personas |
+| Mateo 13; Mateo 13:4 | Mateo trece; Mateo trece, cuatro |
+
+Se quedan como están las cifras pegadas a letras, o unidas a ellas con un guion,
+porque son nombres y no cantidades: «mp3», «H2O», «3D», «4K», «COVID-19»,
+«v2.0». Un número de más de 12 cifras, o unos decimales de más de 3, se leen
+cifra a cifra.
+
+**Dónde se aplica:**
+
+| Sitio | Qué se convierte |
+|---|---|
+| GUION, IMAGEN y VIDEO | El texto que lee la voz (las 6 voces), los subtítulos y lo que se dice en cada escena. `guion.txt` se queda como se escribió, con sus cifras |
+| Voz clonada | Además, lo que oye Whisper al comprobar cada trozo, para comparar palabras con palabras |
+| STUDIO SOLO VIDEO y EXPORTAR SRT → TRANSCRIBIR | Lo que escribe Whisper, antes de colocar cada palabra por su sonido; el registro dice «Números que escribe Whisper, en palabras: …» |
+| TRADUCTOR | La traducción: `_es.srt`, la parte española de `_bilingue.txt`, la voz y los subtítulos pintados. `_en.srt` se queda como lo escribe Whisper |
+
+**Dónde no:** un SRT tuyo se respeta tal cual. SRT + VIDEO y VIDEO + AUDIO | SRT
+lo pintan como está y EXPORTAR SRT → CONVERTIR no cambia sus cifras. Un SRT que
+salió de SOLO VIDEO o de TRANSCRIBIR ya lleva los números en palabras.
+
+Whisper escribe «el 1 de enero» tanto si se dice «uno» como si se dice
+«primero»: en SOLO VIDEO y TRANSCRIBIR sale «uno de enero». Si dijiste
+«primero», corrige el SRT y píntalo con SRT + VIDEO.

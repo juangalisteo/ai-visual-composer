@@ -23,6 +23,7 @@ from app.modules.audio.tts_backend_runtime import build_default_tts_backend_regi
 from app.modules.audio.voice_settings import voice_workspace_dir
 from app.modules.audio.voice_timing_adapter import VoiceTimingAdapter
 from app.shared.config_manager import ConfigManager
+from app.shared.number_words import number_words
 from app.shared.operational_error import OperationalError, create_operational_error
 from app.shared.progress_logger import ProgressLogger
 
@@ -68,6 +69,9 @@ class VoiceBuilder:
 
         ``announce`` false leaves the start and end lines to the caller (the
         TRADUCTOR reads one phrase at a time and says it once for all).
+
+        Every voice reads the numbers in words (NUM1), and the check of a
+        cloned voice compares with that text.
         """
         if announce:
             ProgressLogger.start("GENERANDO VOCES")
@@ -76,6 +80,7 @@ class VoiceBuilder:
 
         if not str(text).strip():
             raise ValueError("No se puede generar voz a partir de un texto vacío.")
+        text = number_words(text)
 
         if output_path is None:
             output_path = ProjectManager().audio_path()
@@ -159,6 +164,7 @@ class VoiceBuilder:
             raise ValueError("Cada texto necesita su archivo de voz.")
         if not texts or any(not str(text).strip() for text in texts):
             raise ValueError("No se puede generar voz a partir de un texto vacío.")
+        texts = tuple(map(number_words, texts))
         self.last_pauses = ()
 
         workspace_path = None

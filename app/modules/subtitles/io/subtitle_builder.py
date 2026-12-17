@@ -24,7 +24,9 @@ from app.modules.subtitles.io.whisper_transcription_config import (
 )
 from app.modules.subtitles.io.whisper_voice_correction import (
     WhisperVoiceCorrection,
+    write_srt,
 )
+from app.modules.subtitles.policies.heard_numbers import convert_whisper_numbers
 from app.modules.subtitles.policies.timing import whisper_timing_path
 from app.shared.progress_logger import ProgressLogger
 from app.shared.operational_error import (
@@ -183,6 +185,14 @@ class SubtitleBuilder:
 
             if discarded:
                 ProgressLogger.detail(self._discarded_message(discarded))
+
+            # NUM1: «2027» in words, so each one can be placed by its sound.
+            segments = convert_whisper_numbers(
+                generated_json,
+                transcription_config.language,
+            )
+            if segments is not None:
+                write_srt(generated_srt, segments)
 
             for text in self.voice_correction.apply(
                 generated_srt,

@@ -2,7 +2,8 @@
 
 Order: settings, prompts, the voice document and the STUDIO profiles
 (before anything slow) → Whisper → phrases (the long ones split) → English
-SRT → Ollama, phrase by phrase → Spanish SRT and bilingual text → the
+SRT → Ollama, phrase by phrase → the Spanish numbers in words (NUM1; the
+English stays as Whisper writes it) → Spanish SRT and bilingual text → the
 Spanish voice, phrase by phrase, in its place, mixed over the original audio
 (``dubbing.py``) → with a subtitle style that lights up the word that
 sounds, Whisper listens to the Spanish voice to time each word of the
@@ -11,7 +12,7 @@ the Spanish subtitles in the chosen style if they were asked for
 (``final_video.py``).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 import tempfile
 
@@ -38,6 +39,7 @@ from app.modules.translator.video_input import TranslatorVideo
 from app.modules.translator.word_times import DubbedVoiceListener, phrase_word_times
 from app.shared.config_manager import ConfigManager
 from app.shared.media_probe import MediaProbe
+from app.shared.number_words import number_words
 from app.shared.operational_error import create_operational_error
 from app.shared.progress_logger import ProgressLogger
 
@@ -132,6 +134,9 @@ class TranslatorExecutionCoordinator:
         phrases = build.phrases
         write_source_subtitles(paths.source_subtitles, phrases)
         translated, translation_seconds = translator.translate(phrases)
+        translated = tuple(
+            replace(item, spanish=number_words(item.spanish)) for item in translated
+        )
         write_translation(paths, translated, names)
         work_dir.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(

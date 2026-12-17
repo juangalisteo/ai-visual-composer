@@ -155,7 +155,10 @@ voz no se genera y el error CONFIG nombra `config/voice.json`
   real después, con una sola corrección de Ollama en total:
   [ARCHITECTURE.md, apartado 12](ARCHITECTURE.md#12-guion).
 - **Guion escrito a mano (GUION, `input/guion.txt`).** No hay rango: la voz lee
-  el texto tal cual y la duración del vídeo la marca la voz.
+  el texto tal cual, salvo los números, y la duración del vídeo la marca la voz.
+- **Números.** Todas las voces leen los números en palabras («2027» → «dos mil
+  veintisiete»): `VoiceBuilder` convierte el texto antes de dárselo a la voz.
+  Qué se convierte y qué no: [SUBTITLES.md, apartado 10](SUBTITLES.md#10-los-números-en-palabras).
 
 ---
 

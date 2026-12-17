@@ -1,0 +1,136 @@
+{
+    "languages": ["Spanish", "es"],
+    "cardinals": {
+        "units": [
+            "cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve",
+            "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete",
+            "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós", "veintitrés",
+            "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve"
+        ],
+        "tens": ["treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"],
+        "tens_link": "y",
+        "one_masculine": "un",
+        "one_feminine": "una",
+        "twenty_one_masculine": "veintiún",
+        "twenty_one_feminine": "veintiuna",
+        "hundred": "cien",
+        "hundreds": [
+            "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos",
+            "seiscientos", "setecientos", "ochocientos", "novecientos"
+        ],
+        "hundreds_feminine": [
+            "ciento", "doscientas", "trescientas", "cuatrocientas", "quinientas",
+            "seiscientas", "setecientas", "ochocientas", "novecientas"
+        ],
+        "thousand": "mil",
+        "million": "millón",
+        "millions": "millones",
+        "million_link": "de"
+    },
+    "signs": {
+        "decimal": "coma",
+        "point": "punto",
+        "range": "a",
+        "negative": "menos",
+        "verse": ","
+    },
+    "ordinals": {
+        "units": [
+            "primero", "segundo", "tercero", "cuarto", "quinto", "sexto", "séptimo", "octavo", "noveno"
+        ],
+        "units_feminine": [
+            "primera", "segunda", "tercera", "cuarta", "quinta", "sexta", "séptima", "octava", "novena"
+        ],
+        "units_short": [
+            "primer", "segundo", "tercer", "cuarto", "quinto", "sexto", "séptimo", "octavo", "noveno"
+        ],
+        "tens": [
+            "décimo", "vigésimo", "trigésimo", "cuadragésimo", "quincuagésimo",
+            "sexagésimo", "septuagésimo", "octogésimo", "nonagésimo"
+        ],
+        "tens_feminine": [
+            "décima", "vigésima", "trigésima", "cuadragésima", "quincuagésima",
+            "sexagésima", "septuagésima", "octogésima", "nonagésima"
+        ],
+        "suffixes": ["º", "ro", "do", "to", "mo", "vo", "no"],
+        "suffixes_feminine": ["ª", "ra", "da", "ta", "ma", "va", "na"],
+        "suffixes_short": ["er"]
+    },
+    "time": {
+        "link": "y",
+        "quarter": "cuarto",
+        "half": "media",
+        "on_the_hour": "horas",
+        "unit_words": ["horas", "hs", "h"]
+    },
+    "dates": {
+        "link": "de",
+        "months": [
+            "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+            "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+        ]
+    },
+    "fractions": {
+        "1/2": "medio",
+        "1/3": "un tercio",
+        "2/3": "dos tercios",
+        "1/4": "un cuarto",
+        "3/4": "tres cuartos"
+    },
+    "symbols": {
+        "%": {"one": "por ciento", "many": "por ciento", "gender": "none"},
+        "€": {"one": "euro", "many": "euros", "gender": "masculine"},
+        "$": {"one": "dólar", "many": "dólares", "gender": "masculine"},
+        "£": {"one": "libra", "many": "libras", "gender": "feminine"},
+        "°C": {"one": "grado", "many": "grados", "gender": "masculine"},
+        "ºC": {"one": "grado", "many": "grados", "gender": "masculine"},
+        "°": {"one": "grado", "many": "grados", "gender": "masculine"},
+        "h": {"one": "hora", "many": "horas", "gender": "feminine"}
+    },
+    "agreement": {
+        "label_words": [
+            "capítulo", "capítulos", "versículo", "versículos", "página", "páginas", "número", "números",
+            "nº", "º", "parte", "paso", "punto", "nivel", "fase", "día", "tema", "artículo", "siglo",
+            "año", "canal", "tipo", "grupo", "planta", "puerta", "habitación", "sala", "episodio",
+            "temporada", "vídeo", "video", "lección", "ejercicio", "regla", "ley", "opción", "versión",
+            "edición", "tomo", "semana", "salmo", "salmos", "génesis", "éxodo", "isaías", "mateo",
+            "marcos", "lucas", "juan", "hechos", "romanos", "corintios", "efesios", "apocalipsis"
+        ],
+        "not_nouns": [
+            "a", "al", "ante", "antes", "bajo", "con", "contra", "de", "del", "desde", "después",
+            "durante", "en", "entre", "hacia", "hasta", "para", "por", "según", "sin", "sobre", "tras",
+            "y", "e", "o", "u", "ni", "el", "la", "los", "las", "lo", "un", "una", "unos", "unas",
+            "que", "como", "cuando", "donde", "si", "sí", "no", "pero", "porque", "pues", "aunque",
+            "mientras", "entonces", "ahora", "ya", "también", "tampoco", "más", "menos", "muy",
+            "nunca", "siempre", "cada", "todo", "toda", "mismo", "misma", "es", "son", "era", "eran",
+            "fue", "fueron", "será", "serán", "ser", "está", "están", "ha", "han", "había", "hay",
+            "se", "me", "te", "le", "les", "nos", "mi", "mis", "tu", "tus", "su", "sus", "este",
+            "esta", "esto", "ese", "esa", "eso", "aquí", "ahí", "allí"
+        ],
+        "feminine_before": ["la", "las"],
+        "feminine_endings": [
+            "a", "as", "ción", "ciones", "sión", "siones", "dad", "dades", "tud", "tudes"
+        ],
+        "feminine_words": [
+            "vez", "veces", "noche", "noches", "tarde", "tardes", "parte", "partes", "mujer", "mujeres",
+            "imagen", "imágenes", "frase", "frases", "clase", "clases", "calle", "calles", "ley",
+            "leyes", "llave", "llaves", "clave", "claves", "luz", "luces", "voz", "voces", "red",
+            "redes", "flor", "flores", "mano", "manos", "foto", "fotos", "moto", "motos", "nube",
+            "nubes", "fase", "fases", "base", "bases", "serie", "series", "especie", "especies",
+            "fuente", "fuentes", "muerte", "muertes", "mente", "mentes", "razón", "razones", "cruz",
+            "cruces", "torre", "torres", "nave", "naves", "madre", "madres", "señal", "señales",
+            "raíz", "raíces", "crisis", "dosis"
+        ],
+        "masculine_words": [
+            "día", "días", "problema", "problemas", "sistema", "sistemas", "programa", "programas",
+            "tema", "temas", "mapa", "mapas", "planeta", "planetas", "idioma", "idiomas", "clima",
+            "climas", "poema", "poemas", "drama", "dramas", "dilema", "dilemas", "esquema", "esquemas",
+            "enigma", "enigmas", "cometa", "cometas", "síntoma", "síntomas", "fantasma", "fantasmas",
+            "profeta", "profetas", "poeta", "poetas", "astronauta", "astronautas", "atleta", "atletas",
+            "artista", "artistas", "chakra", "chakras", "mantra", "mantras", "trauma", "traumas",
+            "aroma", "aromas", "emblema", "emblemas", "dogma", "dogmas", "tranvía", "tranvías",
+            "alma", "agua", "águila", "arma", "aula", "área", "ala", "hada", "hacha"
+        ]
+    },
+    "subtitle_split_penalty": 60
+}

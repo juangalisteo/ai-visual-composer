@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 import re
 
 from app.modules.subtitles.modes.base import BaseSubtitleModel
@@ -8,6 +9,18 @@ from app.modules.subtitles.policies.timing import (
     text_joiner,
 )
 from app.shared.config_contract import require_float, require_int
+from app.shared.number_words import number_groups
+
+
+@dataclass(frozen=True)
+class _WholeNumber:
+    """A number of several words, which the groups take as one (NUM1)."""
+
+    words: tuple
+
+    @property
+    def text(self):
+        return " ".join(ThreeTwoWordsModel._word_text(word) for word in self.words)
 
 
 class ThreeTwoWordsModel(BaseSubtitleModel):
@@ -29,6 +42,10 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
     SUB-T2b: without such a cut, four words go in 3 + 1 if the last one is
     not short («y sin una / iniciación»); only then may any short word close
     the piece of three. If that one is short too, the group stays as it is.
+
+    NUM1: a number in words («dos mil veintisiete») counts as one word, here
+    and in the fixed chunks, if it fits in ``max_chars_per_line`` plus
+    ``extra_chars``: it is never cut between two groups.
     """
 
     _PATTERN = (3, 2)
@@ -183,7 +200,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         These rules are evaluated on the original word text, before
         PunctuationPolicy changes the visible punctuation.
         """
-        words = tuple(words)
+        words = self._with_whole_numbers(words)
         if not words:
             return []
 
@@ -212,7 +229,22 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         if regular_group:
             chunks.extend(self._partition_regular_group(tuple(regular_group)))
 
-        return chunks
+        return [self._without_whole_numbers(chunk) for chunk in chunks]
+
+    def _with_whole_numbers(self, words):
+        limit = self.max_chars_per_line + self.short_words.extra_chars
+        return tuple(
+            group[0] if len(group) == 1 else _WholeNumber(group)
+            for group in number_groups(words, limit)
+        )
+
+    @staticmethod
+    def _without_whole_numbers(chunk):
+        return tuple(
+            word
+            for item in chunk
+            for word in (item.words if isinstance(item, _WholeNumber) else (item,))
+        )
 
     def _partition_regular_group(self, words):
         """
