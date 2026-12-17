@@ -14,7 +14,6 @@ from app.shared.config_contract import require_bool, require_mapping
 
 
 class PunctuationPolicy:
-
     _RULES = (
         ("remove_commas", ","),
         ("remove_periods", "."),
@@ -25,7 +24,7 @@ class PunctuationPolicy:
         ("remove_ellipsis", "\u2026"),
         ("remove_hyphens", "-"),
         ("remove_em_dashes", "\u2014"),
-        ("remove_double_quotes", "\"\u00ab\u00bb\u201c\u201d"),
+        ("remove_double_quotes", '"\u00ab\u00bb\u201c\u201d'),
         ("remove_single_quotes", "'\u2018\u2019"),
         ("remove_parentheses", "()"),
     )
@@ -44,11 +43,7 @@ class PunctuationPolicy:
         removed = {
             field
             for field, _ in self._RULES
-            if require_bool(
-                policy,
-                field,
-                f"cue_policy.punctuation.{field}"
-            )
+            if require_bool(policy, field, f"cue_policy.punctuation.{field}")
         }
         self._removals = tuple(
             characters for field, characters in self._RULES if field in removed
@@ -71,9 +66,7 @@ class PunctuationPolicy:
     def _without_removed(self, text):
 
         for characters in self._removals:
-            text = text.translate(
-                str.maketrans("", "", characters)
-            )
+            text = text.translate(str.maketrans("", "", characters))
 
         return text
 
@@ -107,65 +100,40 @@ def reconcile_timing_text(content, timing, authoritative=False):
     reconciled_text = []
 
     for canonical, timed in zip(canonical_tokens, timed_words):
-
         if _word_core(canonical) != _word_core(timed.text):
             return timing
 
         reconciled_text.append(
-            _with_canonical_punctuation(
-                canonical=canonical,
-                timed=timed.text
-            )
+            _with_canonical_punctuation(canonical=canonical, timed=timed.text)
         )
 
     cursor = 0
     segments = []
 
     for segment in timing.segments:
-
         count = len(segment.words)
 
         words = tuple(
-            replace(
-                word,
-                text=reconciled_text[index]
-            )
-            for index, word in enumerate(
-                segment.words,
-                start=cursor
-            )
+            replace(word, text=reconciled_text[index])
+            for index, word in enumerate(segment.words, start=cursor)
         )
 
-        segments.append(
-            replace(
-                segment,
-                words=words
-            )
-        )
+        segments.append(replace(segment, words=words))
 
         cursor += count
 
-    return replace(
-        timing,
-        segments=tuple(segments)
-    )
+    return replace(timing, segments=tuple(segments))
 
 
 def _canonical_tokens(content):
 
     raw_tokens = []
 
-    for block in re.split(
-        r"\n\s*\n",
-        str(content).strip()
-    ):
-
+    for block in re.split(r"\n\s*\n", str(content).strip()):
         lines = block.strip().splitlines()
 
         if len(lines) >= 3:
-            raw_tokens.extend(
-                " ".join(lines[2:]).split()
-            )
+            raw_tokens.extend(" ".join(lines[2:]).split())
 
     if not raw_tokens:
         raw_tokens = str(content).split()
@@ -212,9 +180,7 @@ def _script_aligned_timing(script, timing):
 
     timed_words = timing.words
     segment_of = tuple(
-        index
-        for index, segment in enumerate(timing.segments)
-        for _ in segment.words
+        index for index, segment in enumerate(timing.segments) for _ in segment.words
     )
     matcher = SequenceMatcher(
         None,
@@ -227,13 +193,10 @@ def _script_aligned_timing(script, timing):
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == "equal" or i2 - i1 == j2 - j1:
             runs.extend(
-                ([token], [word])
-                for token, word in zip(range(i1, i2), range(j1, j2))
+                ([token], [word]) for token, word in zip(range(i1, i2), range(j1, j2))
             )
         elif i1 < i2:
-            runs.append(
-                (list(range(i1, i2)), list(range(j1, j2)))
-            )
+            runs.append((list(range(i1, i2)), list(range(j1, j2))))
 
     segment_words = [[] for _ in timing.segments]
 
@@ -242,17 +205,14 @@ def _script_aligned_timing(script, timing):
         words = [timed_words[index] for index in word_indexes]
 
         if len(texts) == len(words):
-            aligned = [
-                replace(word, text=text)
-                for word, text in zip(words, texts)
-            ]
+            aligned = [replace(word, text=text) for word, text in zip(words, texts)]
         else:
             aligned = approximate_voiced_word_timings(
                 words[0].start,
                 words[-1].end,
                 texts,
                 timing.voice_pauses,
-                [tokens[index][1] for index in token_indexes]
+                [tokens[index][1] for index in token_indexes],
             )
 
         segment_words[segment_of[word_indexes[0]]].extend(aligned)
@@ -263,7 +223,7 @@ def _script_aligned_timing(script, timing):
             replace(segment, words=tuple(words))
             for segment, words in zip(timing.segments, segment_words)
             if words
-        )
+        ),
     )
 
 
@@ -278,24 +238,15 @@ def script_word_timings(script, timing):
 
     tokens = script_tokens(script)
 
-    if (
-        not tokens
-        or not isinstance(timing, SubtitleTiming)
-        or not timing.is_usable()
-    ):
+    if not tokens or not isinstance(timing, SubtitleTiming) or not timing.is_usable():
         return ()
 
     words = _script_aligned_timing(script, timing).words
 
     if len(words) != len(tokens):
-        raise ValueError(
-            "La alineación del guion con Whisper perdió palabras."
-        )
+        raise ValueError("La alineación del guion con Whisper perdió palabras.")
 
-    return tuple(
-        (word, closes)
-        for word, (_, closes) in zip(words, tokens)
-    )
+    return tuple((word, closes) for word, (_, closes) in zip(words, tokens))
 
 
 def _attach_unheard_words(runs, tokens):
@@ -330,7 +281,7 @@ def script_tokens(script):
             (
                 word,
                 index == len(words) - 1
-                or word.rstrip(_CLOSING_MARKS).endswith(_SENTENCE_ENDS)
+                or word.rstrip(_CLOSING_MARKS).endswith(_SENTENCE_ENDS),
             )
             for index, word in enumerate(words)
         )
@@ -363,10 +314,7 @@ def _word_core(text):
 
     _, core, _ = _punctuation_parts(text)
 
-    return unicodedata.normalize(
-        "NFC",
-        core
-    ).casefold()
+    return unicodedata.normalize("NFC", core).casefold()
 
 
 def _punctuation_parts(text):
@@ -376,20 +324,10 @@ def _punctuation_parts(text):
     start = 0
     end = len(text)
 
-    while (
-        start < end
-        and text[start] in _RECONCILABLE_PUNCTUATION
-    ):
+    while start < end and text[start] in _RECONCILABLE_PUNCTUATION:
         start += 1
 
-    while (
-        end > start
-        and text[end - 1] in _RECONCILABLE_PUNCTUATION
-    ):
+    while end > start and text[end - 1] in _RECONCILABLE_PUNCTUATION:
         end -= 1
 
-    return (
-        text[:start],
-        text[start:end],
-        text[end:]
-    )
+    return (text[:start], text[start:end], text[end:])

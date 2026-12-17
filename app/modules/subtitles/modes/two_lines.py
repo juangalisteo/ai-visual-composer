@@ -36,9 +36,7 @@ class TwoLineModel(ThreeTwoWordsModel):
                 "cue_policy.balance_ratio_threshold debe estar entre 0.5 y 1.0."
             )
         if self.fixed_chunk_size is not None:
-            raise ValueError(
-                "cue_policy.fixed_chunk_size no aplica al modo two_lines."
-            )
+            raise ValueError("cue_policy.fixed_chunk_size no aplica al modo two_lines.")
 
     def _is_short(self, word):
         # The short-word rules of SUB-T are only for three_two_words.
@@ -89,9 +87,7 @@ class TwoLineModel(ThreeTwoWordsModel):
     def _format_words(self, words):
         lines = self._balanced_lines(tuple(words))
         if lines is None:
-            raise ValueError(
-                "No se puede equilibrar el cue dentro de dos líneas."
-            )
+            raise ValueError("No se puede equilibrar el cue dentro de dos líneas.")
         return self.punctuation.apply("\n".join(lines))
 
     def _balanced_lines(self, words):
@@ -120,13 +116,15 @@ class TwoLineModel(ThreeTwoWordsModel):
             if ratio < self.balance_ratio_threshold:
                 continue
 
-            candidates.append((
-                self._break_penalty(words[:split_at], words[split_at:]),
-                -ratio,
-                split_at,
-                first_line,
-                second_line,
-            ))
+            candidates.append(
+                (
+                    self._break_penalty(words[:split_at], words[split_at:]),
+                    -ratio,
+                    split_at,
+                    first_line,
+                    second_line,
+                )
+            )
 
         if not candidates:
             return None
@@ -136,10 +134,7 @@ class TwoLineModel(ThreeTwoWordsModel):
 
     @staticmethod
     def _join_words(words):
-        return " ".join(
-            TwoLineModel._word_text(word)
-            for word in words
-        )
+        return " ".join(TwoLineModel._word_text(word) for word in words)
 
     @staticmethod
     def _break_penalty(first_words, second_words):
@@ -152,8 +147,7 @@ class TwoLineModel(ThreeTwoWordsModel):
             penalty += 2
         if len(first_words) >= 2:
             ending = " ".join(
-                TwoLineModel._normalized_word(word)
-                for word in first_words[-2:]
+                TwoLineModel._normalized_word(word) for word in first_words[-2:]
             )
             if ending in SingleLineModel.NATURAL_ENDINGS:
                 penalty -= 1
@@ -161,6 +155,9 @@ class TwoLineModel(ThreeTwoWordsModel):
 
     @staticmethod
     def _normalized_word(word):
-        return TwoLineModel._word_text(word).strip().lower().rstrip(
-            ".,;:!?…¿¡-—\"'“”‘’«»()[]{}"
+        return (
+            TwoLineModel._word_text(word)
+            .strip()
+            .lower()
+            .rstrip(".,;:!?…¿¡-—\"'“”‘’«»()[]{}")
         )

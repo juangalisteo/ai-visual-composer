@@ -80,9 +80,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         )
 
         if self.max_chars_per_line <= 0:
-            raise ValueError(
-                "cue_policy.max_chars_per_line debe ser superior a cero."
-            )
+            raise ValueError("cue_policy.max_chars_per_line debe ser superior a cero.")
         if self.min_duration <= 0 or self.max_duration <= 0:
             raise ValueError(
                 "Las duraciones de cue_policy deben ser superiores a cero."
@@ -97,9 +95,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
                 "cue_policy.significant_gap_threshold debe ser superior a cero."
             )
         if self.fixed_chunk_size is not None and self.fixed_chunk_size <= 0:
-            raise ValueError(
-                "cue_policy.fixed_chunk_size debe ser superior a cero."
-            )
+            raise ValueError("cue_policy.fixed_chunk_size debe ser superior a cero.")
 
     @property
     def short_words(self):
@@ -201,9 +197,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
                 while regular_group and self._is_short(regular_group[-1]):
                     leading.insert(0, regular_group.pop())
                 if regular_group:
-                    chunks.extend(
-                        self._partition_regular_group(tuple(regular_group))
-                    )
+                    chunks.extend(self._partition_regular_group(tuple(regular_group)))
                     regular_group = []
 
                 chunks.extend(self._cut_long_group((*leading, word)))
@@ -212,15 +206,11 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
             regular_group.append(word)
 
             if self._ends_with_boundary_punctuation(word):
-                chunks.extend(
-                    self._partition_regular_group(tuple(regular_group))
-                )
+                chunks.extend(self._partition_regular_group(tuple(regular_group)))
                 regular_group = []
 
         if regular_group:
-            chunks.extend(
-                self._partition_regular_group(tuple(regular_group))
-            )
+            chunks.extend(self._partition_regular_group(tuple(regular_group)))
 
         return chunks
 
@@ -249,10 +239,8 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
             )
             chunk = []
 
-            for word in words[cursor:cursor + target_size]:
-                candidate = " ".join(
-                    [self._word_text(item) for item in (*chunk, word)]
-                )
+            for word in words[cursor : cursor + target_size]:
+                candidate = " ".join([self._word_text(item) for item in (*chunk, word)])
                 if len(candidate) > self.max_chars_per_line:
                     break
 
@@ -325,9 +313,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         if not text:
             return False
 
-        normalized = text.rstrip(
-            self._ADVERB_SUFFIX_TRAILING_CHARS
-        )
+        normalized = text.rstrip(self._ADVERB_SUFFIX_TRAILING_CHARS)
 
         return normalized.endswith("mente")
 
@@ -351,10 +337,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         """``chunk`` grown or shrunk so it does not end in a short word."""
         chunk = list(chunk)
         limit = self.max_chars_per_line + self.short_words.extra_chars
-        while (
-            self._is_short(chunk[-1])
-            and cursor + len(chunk) < len(words)
-        ):
+        while self._is_short(chunk[-1]) and cursor + len(chunk) < len(words):
             candidate = [*chunk, words[cursor + len(chunk)]]
             if self._fits(candidate, limit):
                 chunk = candidate
@@ -415,9 +398,9 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
             following = groups[index + 1] if index + 1 < len(groups) else None
             previous = groups[index - 1] if index > 0 else None
             if following is not None and self._joinable(group, following, limit):
-                groups[index:index + 2] = [group + following]
+                groups[index : index + 2] = [group + following]
             elif previous is not None and self._joinable(previous, group, limit):
-                groups[index - 1:index + 1] = [previous + group]
+                groups[index - 1 : index + 1] = [previous + group]
                 index -= 1
             else:
                 index += 1
@@ -535,8 +518,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         for word in words:
             if (
                 current
-                and word.start - current[-1].end
-                >= self.significant_gap_threshold
+                and word.start - current[-1].end >= self.significant_gap_threshold
                 # A short word stays with the word after it (SUB-T).
                 and not self._is_short(current[-1])
             ):
@@ -567,12 +549,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         weights = [
             max(
                 1,
-                len(
-                    " ".join(
-                        self._word_text(word)
-                        for word in chunk
-                    )
-                ),
+                len(" ".join(self._word_text(word) for word in chunk)),
             )
             for chunk in chunks
         ]
@@ -597,8 +574,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
 
         if total_duration:
             durations = [
-                int(value * duration_ms / total_duration)
-                for value in durations
+                int(value * duration_ms / total_duration) for value in durations
             ]
 
         durations[-1] += duration_ms - sum(durations)
@@ -641,19 +617,13 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         if not match:
             return None
 
-        start_ms = self._time_to_ms(
-            match.group(1)
-        )
-        end_ms = self._time_to_ms(
-            match.group(2)
-        )
+        start_ms = self._time_to_ms(match.group(1))
+        end_ms = self._time_to_ms(match.group(2))
 
         if end_ms <= start_ms:
             return None
 
-        words = tuple(
-            " ".join(lines[2:]).split()
-        )
+        words = tuple(" ".join(lines[2:]).split())
 
         if not words:
             return None
@@ -661,35 +631,21 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         return start_ms, end_ms, words
 
     def _fits(self, words, limit=None):
-        text = " ".join(
-            self._word_text(word)
-            for word in words
-        )
+        text = " ".join(self._word_text(word) for word in words)
 
-        return len(text) <= (
-            self.max_chars_per_line
-            if limit is None
-            else limit
-        )
+        return len(text) <= (self.max_chars_per_line if limit is None else limit)
 
     def _format_words(self, words):
         return self._format_line_words(words)
 
     def _format_line_words(self, words):
-        text = " ".join(
-            self._word_text(word)
-            for word in words
-        )
+        text = " ".join(self._word_text(word) for word in words)
 
         return self.punctuation.apply(text)
 
     @staticmethod
     def _word_text(word):
-        return (
-            word.text
-            if hasattr(word, "text")
-            else str(word)
-        )
+        return word.text if hasattr(word, "text") else str(word)
 
     @staticmethod
     def _format_block(
@@ -698,11 +654,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
         end,
         text,
     ):
-        return (
-            f"{index}\n"
-            f"{start} --> {end}\n"
-            f"{text}"
-        )
+        return f"{index}\n{start} --> {end}\n{text}"
 
     @staticmethod
     def _time_to_ms(value):
@@ -736,17 +688,7 @@ class ThreeTwoWordsModel(BaseSubtitleModel):
             1_000,
         )
 
-        return (
-            f"{hours:02}:"
-            f"{minutes:02}:"
-            f"{seconds:02},"
-            f"{milliseconds:03}"
-        )
+        return f"{hours:02}:{minutes:02}:{seconds:02},{milliseconds:03}"
 
     def _seconds_to_time(self, seconds):
-        return self._ms_to_time(
-            round(
-                float(seconds)
-                * 1_000
-            )
-        )
+        return self._ms_to_time(round(float(seconds) * 1_000))

@@ -34,7 +34,6 @@ from app.shared.operational_error import (
 
 
 class SubtitleBuilder:
-
     DISCARD_REASON_LABELS = {
         REPETITION_IN_SILENCE: "repetición en silencio",
         REPETITION_WITHOUT_SPEECH: "repetición sin voz",
@@ -55,9 +54,7 @@ class SubtitleBuilder:
         self._cuda_cache_dir = cuda_cache_dir
         self._model_dir = model_dir
         self.segment_filter = (
-            segment_filter
-            if segment_filter is not None
-            else WhisperRepetitionFilter()
+            segment_filter if segment_filter is not None else WhisperRepetitionFilter()
         )
         # SUB-T: the word times are fitted to the voice of the audio
         # (config/voice_detection.json and its Silero VAD model), after
@@ -75,12 +72,7 @@ class SubtitleBuilder:
             self._transcription_config = whisper_transcription_config()
         return self._transcription_config
 
-    def build(
-        self,
-        audio_path=None,
-        output_path=None,
-        voice_pauses=()
-    ):
+    def build(self, audio_path=None, output_path=None, voice_pauses=()):
         """Transcribe ``audio_path`` with Whisper into an SRT and its JSON.
 
         ``voice_pauses`` are the ``(start, end)`` silences, in seconds, that
@@ -88,14 +80,9 @@ class SubtitleBuilder:
         as ``voice_pauses`` so the timing resolution can keep words out of
         them; Whisper's own word times are stored unchanged.
         """
-        voice_pauses = tuple(
-            (float(start), float(end))
-            for start, end in voice_pauses
-        )
+        voice_pauses = tuple((float(start), float(end)) for start, end in voice_pauses)
         transcription_config = self.transcription_config
-        ProgressLogger.start(
-            "GENERANDO TRANSCRIPCI\u00d3N TEMPORAL"
-        )
+        ProgressLogger.start("GENERANDO TRANSCRIPCI\u00d3N TEMPORAL")
 
         start = time.perf_counter()
 
@@ -105,24 +92,14 @@ class SubtitleBuilder:
         if output_path is None:
             output_path = ProjectManager().subtitle_path()
 
-        audio_path = Path(
-            audio_path
-        )
+        audio_path = Path(audio_path)
 
-        output_path = Path(
-            output_path
-        )
+        output_path = Path(output_path)
 
-        output_path.parent.mkdir(
-            parents=True,
-            exist_ok=True
-        )
+        output_path.parent.mkdir(parents=True, exist_ok=True)
 
         if not audio_path.exists():
-            error = FileNotFoundError(
-                f"No existe el audio: "
-                f"{audio_path}"
-            )
+            error = FileNotFoundError(f"No existe el audio: {audio_path}")
             raise create_operational_error(
                 family="FILESYSTEM",
                 user_message="No se encontró el audio requerido para transcribir.",
@@ -136,12 +113,8 @@ class SubtitleBuilder:
         whisper_environment = self._whisper_environment()
         model_dir = self._whisper_model_dir()
 
-        with tempfile.TemporaryDirectory(
-            dir=output_path.parent
-        ) as temp_dir:
-            temp_output_dir = Path(
-                temp_dir
-            )
+        with tempfile.TemporaryDirectory(dir=output_path.parent) as temp_dir:
+            temp_output_dir = Path(temp_dir)
 
             command = [
                 "python",
@@ -152,7 +125,7 @@ class SubtitleBuilder:
                 "--model_dir",
                 str(model_dir),
                 "--output_dir",
-                str(temp_output_dir)
+                str(temp_output_dir),
             ]
 
             try:
@@ -180,22 +153,16 @@ class SubtitleBuilder:
                         "model": transcription_config.model,
                         "phase": "transcription",
                         "expected_output": str(temp_output_dir),
-                        "output_summary": summarize_technical_text(
-                            error.output
-                        ),
+                        "output_summary": summarize_technical_text(error.output),
                     },
                 ) from error
             self._record_whisper_output(getattr(completed, "stdout", None))
 
-            generated_srt = (
-                temp_output_dir
-                / f"{audio_path.stem}.srt"
-            )
+            generated_srt = temp_output_dir / f"{audio_path.stem}.srt"
 
             if not generated_srt.exists():
                 error = FileNotFoundError(
-                    "No se generó el SRT esperado: "
-                    f"{generated_srt}"
+                    f"No se generó el SRT esperado: {generated_srt}"
                 )
                 raise create_operational_error(
                     family="VALIDATION",
@@ -206,10 +173,7 @@ class SubtitleBuilder:
                     technical_metadata={"phase": "transcription_output"},
                 ) from error
 
-            generated_json = (
-                temp_output_dir
-                / f"{audio_path.stem}.json"
-            )
+            generated_json = temp_output_dir / f"{audio_path.stem}.json"
 
             discarded = self.segment_filter.apply(
                 generated_srt,
@@ -218,11 +182,7 @@ class SubtitleBuilder:
             )
 
             if discarded:
-                ProgressLogger.detail(
-                    self._discarded_message(
-                        discarded
-                    )
-                )
+                ProgressLogger.detail(self._discarded_message(discarded))
 
             for text in self.voice_correction.apply(
                 generated_srt,
@@ -230,30 +190,15 @@ class SubtitleBuilder:
                 audio_path,
                 transcription_config.language,
             ):
-                ProgressLogger.info(
-                    f"AVISO: se ha quitado texto sin voz: «{text}»"
-                )
+                ProgressLogger.info(f"AVISO: se ha quitado texto sin voz: «{text}»")
 
             if voice_pauses and generated_json.exists():
-                self._record_voice_pauses(
-                    generated_json,
-                    voice_pauses
-                )
+                self._record_voice_pauses(generated_json, voice_pauses)
 
-            shutil.move(
-                str(generated_srt),
-                str(output_path)
-            )
+            shutil.move(str(generated_srt), str(output_path))
 
             if generated_json.exists():
-                shutil.move(
-                    str(generated_json),
-                    str(
-                        whisper_timing_path(
-                            output_path
-                        )
-                    )
-                )
+                shutil.move(str(generated_json), str(whisper_timing_path(output_path)))
 
         if not output_path.exists():
             error = FileNotFoundError(
@@ -271,10 +216,7 @@ class SubtitleBuilder:
             ) from error
 
         if output_path.stat().st_size <= 0:
-            error = RuntimeError(
-                "El archivo de subtítulos generado "
-                "está vacío."
-            )
+            error = RuntimeError("El archivo de subtítulos generado está vacío.")
             raise create_operational_error(
                 family="VALIDATION",
                 user_message="La transcripción generó un archivo de subtítulos vacío.",
@@ -284,15 +226,9 @@ class SubtitleBuilder:
                 technical_metadata={"phase": "transcription_output"},
             ) from error
 
-        elapsed = (
-            time.perf_counter()
-            - start
-        )
+        elapsed = time.perf_counter() - start
 
-        ProgressLogger.finish(
-            "TRANSCRIPCI\u00d3N TEMPORAL GENERADA",
-            elapsed
-        )
+        ProgressLogger.finish("TRANSCRIPCI\u00d3N TEMPORAL GENERADA", elapsed)
 
         return output_path
 
@@ -360,26 +296,16 @@ class SubtitleBuilder:
 
     @staticmethod
     def _record_voice_pauses(timing_path, voice_pauses):
-        data = json.loads(
-            timing_path.read_text(encoding="utf-8")
-        )
+        data = json.loads(timing_path.read_text(encoding="utf-8"))
         data["voice_pauses"] = [
-            {"start": start, "end": end}
-            for start, end in voice_pauses
+            {"start": start, "end": end} for start, end in voice_pauses
         ]
-        timing_path.write_text(
-            json.dumps(data),
-            encoding="utf-8"
-        )
+        timing_path.write_text(json.dumps(data), encoding="utf-8")
 
     @classmethod
     def _discarded_message(cls, discarded):
         count = len(discarded)
-        noun = (
-            "segmento descartado"
-            if count == 1
-            else "segmentos descartados"
-        )
+        noun = "segmento descartado" if count == 1 else "segmentos descartados"
         reasons = Counter(
             cls.DISCARD_REASON_LABELS.get(
                 entry["reason"],
@@ -390,12 +316,6 @@ class SubtitleBuilder:
         detail = (
             next(iter(reasons))
             if len(reasons) == 1
-            else ", ".join(
-                f"{number} por {label}"
-                for label, number in reasons.items()
-            )
+            else ", ".join(f"{number} por {label}" for label, number in reasons.items())
         )
-        return (
-            f"Whisper: {count} {noun} "
-            f"({detail})"
-        )
+        return f"Whisper: {count} {noun} ({detail})"

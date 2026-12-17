@@ -47,7 +47,12 @@ from tests.translator_fakes import (
 
 
 NAMES = TranslatorOutputNames(
-    "_test_en.srt", "_test_es.srt", "_test_both.txt", "_test_voice.mp3", "Inglés", "Español"
+    "_test_en.srt",
+    "_test_es.srt",
+    "_test_both.txt",
+    "_test_voice.mp3",
+    "Inglés",
+    "Español",
 )
 TRANSLATED = (
     TranslatedPhrase(1, 0.0, 1.5, "Hello there.", "Hola.", 1),
@@ -106,13 +111,19 @@ def test_the_files_take_the_project_name_and_their_suffix(tmp_path):
 
 def test_the_files_are_utf8_with_lf_and_leave_no_temporary(tmp_path):
     paths = TranslatorOutputPaths(
-        tmp_path / "a" / "en.srt", tmp_path / "a" / "es.srt", tmp_path / "a" / "b.txt", tmp_path / "a" / "v.mp3"
+        tmp_path / "a" / "en.srt",
+        tmp_path / "a" / "es.srt",
+        tmp_path / "a" / "b.txt",
+        tmp_path / "a" / "v.mp3",
     )
     write_translation(paths, TRANSLATED, NAMES)
     data = paths.translated_subtitles.read_bytes()
     assert b"\r" not in data
     assert data.decode("utf-8").startswith("1\n00:00:00,000 --> 00:00:01,500\nHola.\n")
-    assert sorted(path.name for path in (tmp_path / "a").iterdir()) == ["b.txt", "es.srt"]
+    assert sorted(path.name for path in (tmp_path / "a").iterdir()) == [
+        "b.txt",
+        "es.srt",
+    ]
 
 
 # --- settings --------------------------------------------------------------------------
@@ -148,10 +159,16 @@ def test_the_real_output_names():
     [
         ({"source_subtitles_suffix": ...}, "output.source_subtitles_suffix"),
         ({"source_subtitles_suffix": " "}, "output.source_subtitles_suffix"),
-        ({"translated_subtitles_suffix": "sub/_es.srt"}, "output.translated_subtitles_suffix"),
+        (
+            {"translated_subtitles_suffix": "sub/_es.srt"},
+            "output.translated_subtitles_suffix",
+        ),
         ({"bilingual_text_suffix": "a\\b.txt"}, "output.bilingual_text_suffix"),
         ({"bilingual_text_suffix": "_en.srt"}, "output.bilingual_text_suffix"),
-        ({"translated_subtitles_suffix": "_en.srt"}, "output.translated_subtitles_suffix"),
+        (
+            {"translated_subtitles_suffix": "_en.srt"},
+            "output.translated_subtitles_suffix",
+        ),
         ({"source_label": ""}, "output.source_label"),
         ({"translated_label": ...}, "output.translated_label"),
         ({"translated_label": 3}, "output.translated_label"),
@@ -187,7 +204,11 @@ class Settings:
 
 
 def _run(tmp_path, translate, probe=None):
-    words = (WordTiming("Hello", 0.0, 0.5), WordTiming("there.", 0.6, 1.5), WordTiming("Bye.", 2.0, 2.4))
+    words = (
+        WordTiming("Hello", 0.0, 0.5),
+        WordTiming("there.", 0.6, 1.5),
+        WordTiming("Bye.", 2.0, 2.4),
+    )
     translator = SimpleNamespace(prepare=lambda: None, translate=translate)
     project = SimpleNamespace(
         base_path=tmp_path / "output" / "p",
@@ -206,13 +227,18 @@ def _run(tmp_path, translate, probe=None):
         video_maker=FakeVideoMaker(),
         profiles=PROFILES,
         media_probe=probe or FakeProbe(video.duration),
-    ).run(route=SimpleNamespace(video=video, voice_config_id="test_voice"), project=project), project
+    ).run(
+        route=SimpleNamespace(video=video, voice_config_id="test_voice"),
+        project=project,
+    ), project
 
 
 def test_the_coordinator_writes_the_two_srt_and_the_bilingual_text(tmp_path):
     def translate(phrases):
         return tuple(
-            TranslatedPhrase(item.index, item.start, item.end, item.text, f"ES {item.index}", 1)
+            TranslatedPhrase(
+                item.index, item.start, item.end, item.text, f"ES {item.index}", 1
+            )
             for item in phrases
         ), 2.0
 
@@ -226,7 +252,10 @@ def test_the_coordinator_writes_the_two_srt_and_the_bilingual_text(tmp_path):
         "1\n00:00:00,000 --> 00:00:01,500\nES 1\n\n2\n00:00:02,000 --> 00:00:02,400\nES 2\n"
     )
     assert "Español: ES 2" in (folder / "p_test_both.txt").read_text(encoding="utf-8")
-    assert result.phrases == (Phrase(1, 0.0, 1.5, "Hello there."), Phrase(2, 2.0, 2.4, "Bye."))
+    assert result.phrases == (
+        Phrase(1, 0.0, 1.5, "Hello there."),
+        Phrase(2, 2.0, 2.4, "Bye."),
+    )
     assert result.voice_name == "Test voice"
     assert result.dubbing.voice_path == folder / "p_test_voice.mp3"
     assert result.final_video.video_path == folder / "video" / "p.mp4"
@@ -235,7 +264,9 @@ def test_the_coordinator_writes_the_two_srt_and_the_bilingual_text(tmp_path):
 
 
 def test_the_english_srt_stays_when_the_translation_stops(tmp_path):
-    error = create_operational_error(family="VALIDATION", user_message="x", recommended_action="y", operation="z")
+    error = create_operational_error(
+        family="VALIDATION", user_message="x", recommended_action="y", operation="z"
+    )
 
     def translate(phrases):
         raise error
@@ -299,7 +330,9 @@ def _result(video):
 
 def test_the_summary_has_the_common_block_with_the_translator_lines(tmp_path, capsys):
     request, video = _request(tmp_path)
-    settings = SimpleNamespace(formats=lambda: (TranslatorFormat("test_tall", "Alto", "portrait"),))
+    settings = SimpleNamespace(
+        formats=lambda: (TranslatorFormat("test_tall", "Alto", "portrait"),)
+    )
     print_translator_summary(request, _result(video), 80.0, settings=settings)
     screen = capsys.readouterr().out
     lines = [line for line in screen.splitlines() if re.match(r"^\S.*?\.{2,} \S", line)]
@@ -351,10 +384,11 @@ def test_the_summary_names_the_real_format_by_its_menu_name(tmp_path, capsys):
 
 def test_main_prints_the_translator_summary_after_the_run(tmp_path, capsys):
     request, video = _request(tmp_path)
-    with patch("main.RunController") as controller_class, patch(
-        "main.run_application", return_value=_result(video)
-    ), patch("main.OutputManager"), patch(
-        "main.ProjectManager", return_value=ProjectManager("test_project")
+    with (
+        patch("main.RunController") as controller_class,
+        patch("main.run_application", return_value=_result(video)),
+        patch("main.OutputManager"),
+        patch("main.ProjectManager", return_value=ProjectManager("test_project")),
     ):
         controller_class.return_value.run.return_value = request
         assert main.main() == 0

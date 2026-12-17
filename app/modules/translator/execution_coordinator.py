@@ -61,7 +61,6 @@ class TranslatorResult:
 
 
 class TranslatorExecutionCoordinator:
-
     def __init__(
         self,
         settings=None,
@@ -171,9 +170,7 @@ class TranslatorExecutionCoordinator:
                 project.video_path(),
                 directory,
                 **(
-                    {"word_timing": word_times.timing}
-                    if word_times is not None
-                    else {}
+                    {"word_timing": word_times.timing} if word_times is not None else {}
                 ),
             )
         return TranslatorResult(

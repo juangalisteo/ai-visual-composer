@@ -28,9 +28,7 @@ class AcousticBurstModel(BaseSubtitleModel):
                 "cue_policy.significant_gap_threshold debe ser superior a cero."
             )
         if self.hard_max_chars <= 0:
-            raise ValueError(
-                "cue_policy.hard_max_chars debe ser superior a cero."
-            )
+            raise ValueError("cue_policy.hard_max_chars debe ser superior a cero.")
 
     def optimize(self, blocks, timing=None):
         if timing is not None and timing.is_usable():
@@ -75,9 +73,7 @@ class AcousticBurstModel(BaseSubtitleModel):
                 continue
             start_ms, end_ms, words = parsed
             chunks = self._partition_words(words)
-            time_ranges = self._distribute_time_by_text_length(
-                start_ms, end_ms, chunks
-            )
+            time_ranges = self._distribute_time_by_text_length(start_ms, end_ms, chunks)
             for chunk, (chunk_start, chunk_end) in zip(chunks, time_ranges):
                 optimized.append(
                     self._format_block(
