@@ -450,7 +450,7 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             self.assertNotIn("horizontal", vertical_path.parts)
             self.assertNotIn("vertical", horizontal_path.parts)
 
-    def test_design_subtitle_discovery_is_component_scoped_for_both_formats(self):
+    def test_design_subtitle_discovery_is_component_scoped(self):
         for component in ProfileComponent:
             with self.subTest(component=component.value):
                 designs = SubtitleProfileResolver().discover_profiles_for_family(
@@ -481,26 +481,6 @@ class ProfileIdentityResolverTest(unittest.TestCase):
                     / "subtitulos"
                     / "modo_conciencia_palabra_unica.json",
                     SubtitleProfileResolver().resolve(key),
-                )
-                horizontal_designs = (
-                    SubtitleProfileResolver().discover_profiles_for_family(
-                        component,
-                        "horizontal",
-                        "design",
-                    )
-                )
-                self.assertEqual(1, len(horizontal_designs))
-                horizontal_key = horizontal_designs[0].key
-                self.assertEqual(component, horizontal_key.component)
-                self.assertEqual("horizontal", horizontal_key.format)
-                self.assertEqual("design", horizontal_key.family)
-                self.assertEqual(
-                    "modo_conciencia_linea_unica",
-                    horizontal_key.profile_id,
-                )
-                self.assertEqual(
-                    "Modo Conciencia | Línea única",
-                    horizontal_designs[0].display_name,
                 )
 
     def test_design_subtitle_family_needs_no_operational_profile(self):
@@ -545,29 +525,6 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             self.assertIn("1. MODO CONCIENCIA", printed)
             self.assertIn("2. ESTILO ESTÁNDAR", printed)
             self.assertNotIn("SYSTEM", printed)
-
-    def test_horizontal_shows_the_discovered_design_and_standard_families(self):
-        for scope in ("script", "image", "video", "studio"):
-            answers = MenuAnswers(
-                "Horizontal 16:9",
-                "MODO CONCIENCIA",
-                "Modo Conciencia | Línea única",
-            )
-            with (
-                self.subTest(scope=scope),
-                patch("builtins.input", side_effect=answers.input),
-                patch("builtins.print", side_effect=answers.print) as print_mock,
-            ):
-                selected = RunController().select_profile(scope)
-
-            printed = "\n".join(
-                str(call.args[0]) for call in print_mock.call_args_list if call.args
-            )
-            self.assertIsInstance(selected["profile_key"], OperationalProfileKey)
-            self.assertEqual("design", selected["subtitle_profile_key"].family)
-            self.assertIn("SUBTÍTULOS", printed)
-            self.assertIn("1. MODO CONCIENCIA", printed)
-            self.assertIn("2. ESTILO ESTÁNDAR", printed)
 
     def test_image_and_video_keep_distinct_identity_and_physical_files(self):
         image_key = OperationalProfileKey(
@@ -790,28 +747,6 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             str(call.args[0]) for call in print_mock.call_args_list if call.args
         )
         self.assertIn("SUBTÍTULOS", printed)
-        self.assertIn("1. MODO CONCIENCIA", printed)
-        self.assertIn("2. ESTILO ESTÁNDAR", printed)
-
-    def test_run_controller_selects_horizontal_design_when_discovered(self):
-        controller = RunController()
-        answers = MenuAnswers(
-            "Horizontal 16:9",
-            "MODO CONCIENCIA",
-            "Modo Conciencia | Línea única",
-        )
-        with (
-            patch("builtins.input", side_effect=answers.input),
-            patch("builtins.print", side_effect=answers.print) as print_mock,
-        ):
-            selected = controller.select_profile("studio")
-
-        self.assertIsInstance(selected["profile_key"], OperationalProfileKey)
-        printed = "\n".join(
-            str(call.args[0]) for call in print_mock.call_args_list if call.args
-        )
-        self.assertIn("SUBTÍTULOS", printed)
-        self.assertEqual("design", selected["subtitle_profile_key"].family)
         self.assertIn("1. MODO CONCIENCIA", printed)
         self.assertIn("2. ESTILO ESTÁNDAR", printed)
 

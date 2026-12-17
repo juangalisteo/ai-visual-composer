@@ -196,6 +196,7 @@ class RunController:
             self.subtitle_profile_resolver,
             self.terminal,
             self._exit_application,
+            menu_navigation_loader=self._menu_texts,
         )
         self.format_catalog = format_catalog or FormatCatalog()
         self.translator_selection = translator_selection or TranslatorSelection(
@@ -665,9 +666,12 @@ class RunController:
         return items[index]
 
     def _back_label(self):
+        return self._menu_texts().back_label
+
+    def _menu_texts(self):
         if self._menu_navigation is None:
             self._menu_navigation = self._menu_navigation_loader()
-        return self._menu_navigation.back_label
+        return self._menu_navigation
 
     def _label(self, value):
         return self.format_catalog.label(value)

@@ -44,78 +44,40 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
         ProfileComponent.IMAGEN,
         ProfileComponent.VIDEO,
     )
-    FORMATS = ("horizontal", "vertical")
-    STYLES = ("single_line", "word_by_word")
-    PROFILE_IDS = {
+    # (format, cue mode)
+    STYLES = (
+        ("horizontal", "single_line"),
+        ("vertical", "single_line"),
+        ("vertical", "word_by_word"),
+    )
+    VERTICAL_PROFILE_IDS = {
+        (ProfileComponent.GUION, "single_line"): "subtitulo_guion_vertical_linea_unica",
         (
             ProfileComponent.GUION,
-            "vertical",
-            "single_line",
-        ): "subtitulo_guion_vertical_linea_unica",
-        (
-            ProfileComponent.GUION,
-            "vertical",
             "word_by_word",
         ): "subtitulo_guion_vertical_palabra_por_palabra",
         (
-            ProfileComponent.GUION,
-            "horizontal",
-            "single_line",
-        ): "subtitulo_guion_horizontal_linea_unica",
-        (
-            ProfileComponent.GUION,
-            "horizontal",
-            "word_by_word",
-        ): "subtitulo_guion_horizontal_palabra_por_palabra",
-        (
             ProfileComponent.IMAGEN,
-            "vertical",
             "single_line",
         ): "subtitulo_imagen_vertical_linea_unica",
         (
             ProfileComponent.IMAGEN,
-            "vertical",
             "word_by_word",
         ): "subtitulo_imagen_vertical_palabra_por_palabra",
-        (
-            ProfileComponent.IMAGEN,
-            "horizontal",
-            "single_line",
-        ): "subtitulo_imagen_horizontal_linea_unica",
-        (
-            ProfileComponent.IMAGEN,
-            "horizontal",
-            "word_by_word",
-        ): "subtitulo_imagen_horizontal_palabra_por_palabra",
+        (ProfileComponent.VIDEO, "single_line"): "subtitulo_video_vertical_linea_unica",
         (
             ProfileComponent.VIDEO,
-            "vertical",
-            "single_line",
-        ): "subtitulo_video_vertical_linea_unica",
-        (
-            ProfileComponent.VIDEO,
-            "vertical",
             "word_by_word",
         ): "subtitulo_video_vertical_palabra_por_palabra",
-        (
-            ProfileComponent.VIDEO,
-            "horizontal",
-            "single_line",
-        ): "subtitulo_video_horizontal_linea_unica",
-        (
-            ProfileComponent.VIDEO,
-            "horizontal",
-            "word_by_word",
-        ): "subtitulo_video_horizontal_palabra_por_palabra",
     }
 
     def setUp(self):
         self.profile_resolver = ProfileResolver()
         self.subtitle_resolver = SubtitleProfileResolver()
 
-    def test_resolves_exact_twelve_profile_matrix(self):
+    def test_resolves_exact_profile_matrix(self):
         resolved_paths = set()
-        profile_ids = set()
+        keys = set()
 
         for component, profile_format, style in self._cases():
             key = self._key(component, profile_format, style)
@@ -128,10 +90,10 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
                 self.assertEqual(key, resolved.key)
 
             resolved_paths.add(resolved.path)
-            profile_ids.add(key.profile_id)
+            keys.add(key)
 
-        self.assertEqual(12, len(resolved_paths))
-        self.assertEqual(12, len(profile_ids))
+        self.assertEqual(9, len(resolved_paths))
+        self.assertEqual(9, len(keys))
 
     def test_design_subtitle_profile_is_autonomous(self):
         for component in ProfileComponent:
@@ -433,9 +395,8 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
 
     def _cases(self):
         for component in self.COMPONENTS:
-            for profile_format in self.FORMATS:
-                for style in self.STYLES:
-                    yield component, profile_format, style
+            for profile_format, style in self.STYLES:
+                yield component, profile_format, style
 
     def _config_manager(self, component, profile_format):
         return ConfigManager(
@@ -447,11 +408,16 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
         )
 
     def _key(self, component, profile_format, style):
+        family, profile_id = (
+            ("aivc", "aivc_modo_estandar")
+            if profile_format == "horizontal"
+            else ("estandar", self.VERTICAL_PROFILE_IDS[(component, style)])
+        )
         return SubtitleProfileKey(
             component=component,
             format=profile_format,
-            profile_id=self.PROFILE_IDS[(component, profile_format, style)],
-            family="estandar",
+            profile_id=profile_id,
+            family=family,
         )
 
     def _expected_path(self, component, profile_format, style):

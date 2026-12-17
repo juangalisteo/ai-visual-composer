@@ -29,6 +29,8 @@ from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 
 COMPONENTS = tuple(ProfileComponent)
 FORMATS = ("horizontal", "vertical")
+# The family with the plain styles of each format.
+STANDARD_FAMILIES = {"horizontal": "aivc", "vertical": "estandar"}
 GLOBAL_SUBTITLE_FORBIDDEN_KEYS = frozenset(
     {
         "resolution",
@@ -99,7 +101,7 @@ def test_phase0_standard_selection_preserves_system_operational_projection(
     descriptor = resolver.discover_profiles_for_family(
         component,
         profile_format,
-        "estandar",
+        STANDARD_FAMILIES[profile_format],
     )[0]
 
     before = _operational_projection(
@@ -112,7 +114,7 @@ def test_phase0_standard_selection_preserves_system_operational_projection(
         component,
     )
 
-    assert resolved.key.family == "estandar"
+    assert resolved.key.family == STANDARD_FAMILIES[profile_format]
     assert resolved.key.component is component
     assert resolved.key.format == profile_format
     assert before == after
@@ -126,7 +128,7 @@ def test_phase0_standard_profiles_are_subtitle_specialists(component, profile_fo
     descriptors = resolver.discover_profiles_for_family(
         component,
         profile_format,
-        "estandar",
+        STANDARD_FAMILIES[profile_format],
     )
     assert descriptors
 
@@ -134,7 +136,10 @@ def test_phase0_standard_profiles_are_subtitle_specialists(component, profile_fo
         resolved = resolver.load(descriptor.key)
         raw = json.loads(resolved.path.read_text(encoding="utf-8"))
 
-        assert resolved.path.parts[-3:-1] == ("estandar", "subtitulos")
+        assert resolved.path.parts[-3:-1] == (
+            STANDARD_FAMILIES[profile_format],
+            "subtitulos",
+        )
         assert raw.keys() == {
             "component",
             "format",

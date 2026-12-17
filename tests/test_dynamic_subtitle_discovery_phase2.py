@@ -588,6 +588,12 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
                 profile_id="guion_vertical",
             )
             self._write_subtitle_profile(root, profile_id="perfil_prueba")
+            # With a single style there is no menu.
+            self._write_subtitle_profile(
+                root,
+                profile_id="perfil_prueba_b",
+                filename="subtitulo_b.json",
+            )
             controller = RunController(
                 profile_resolver=ProfileResolver(root),
                 subtitle_profile_resolver=SubtitleProfileResolver(root),

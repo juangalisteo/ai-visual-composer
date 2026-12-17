@@ -134,7 +134,10 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
         resolver = SubtitleProfileResolver()
 
         for component in ProfileComponent:
-            for profile_format in ("horizontal", "vertical"):
+            for profile_format, family, names in (
+                ("horizontal", "aivc", {"AIVC | Modo Estándar"}),
+                ("vertical", "estandar", {"Línea única", "Palabra única"}),
+            ):
                 with self.subTest(
                     component=component.value,
                     profile_format=profile_format,
@@ -142,16 +145,11 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
                     descriptors = resolver.discover_profiles_for_family(
                         component,
                         profile_format,
-                        "estandar",
+                        family,
                     )
 
-                    word_by_word_name = (
-                        "Palabra única"
-                        if profile_format == "vertical"
-                        else "Palabra por palabra"
-                    )
                     self.assertTrue(
-                        {"Línea única", word_by_word_name}.issubset(
+                        names.issubset(
                             {descriptor.display_name for descriptor in descriptors}
                         )
                     )
@@ -268,24 +266,24 @@ class SubtitleProfileDeclarativePhaseATest(unittest.TestCase):
         descriptors = resolver.discover_profiles_for_family(
             "studio",
             "horizontal",
-            "design",
+            "aivc",
         )
         profile_ids = {descriptor.profile_id for descriptor in descriptors}
 
         self.assertNotIn("original", profile_ids)
         descriptor = next(
-            item
-            for item in descriptors
-            if item.profile_id == "modo_conciencia_linea_unica"
+            item for item in descriptors if item.profile_id == "aivc_modo_estandar"
         )
 
         controller = RunController(subtitle_profile_resolver=resolver)
         controller._print = Mock()
-        controller._select_from_list = Mock(side_effect=("design", descriptor))
+        controller._select_from_list = Mock()
         selected, original = controller._select_studio_subtitle_profile(
             StudioInputMode.SRT_VIDEO.value,
             profile_format="horizontal",
         )
+
+        controller._select_from_list.assert_not_called()
 
         self.assertEqual(descriptor.key, selected)
         self.assertTrue(original)

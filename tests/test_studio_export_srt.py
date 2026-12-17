@@ -556,8 +556,7 @@ class StudioSubtitleExportControllerTest(unittest.TestCase):
             ("vertical", "design", "word_by_word"),
             ("vertical", "estandar", "three_two_words"),
             ("vertical", "estandar", "word_by_word"),
-            ("horizontal", "estandar", "single_line"),
-            ("horizontal", "estandar", "word_by_word"),
+            ("horizontal", "aivc", "single_line"),
         )
         for profile_format, family, expected_mode in cases:
             with self.subTest(

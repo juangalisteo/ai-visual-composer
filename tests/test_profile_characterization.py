@@ -25,19 +25,22 @@ OPERATIONAL_PROFILE_IDS = {
     (ProfileComponent.VIDEO, "horizontal"): "video_horizontal",
 }
 
-OFFICIAL_SUBTITLE_PROFILE_IDS = {
+OFFICIAL_SUBTITLE_PROFILES = {
     (ProfileComponent.GUION, "vertical"): (
-        "subtitulo_guion_vertical_palabra_por_palabra"
+        "estandar",
+        "subtitulo_guion_vertical_palabra_por_palabra",
     ),
-    (ProfileComponent.GUION, "horizontal"): "subtitulo_guion_horizontal_linea_unica",
+    (ProfileComponent.GUION, "horizontal"): ("aivc", "aivc_modo_estandar"),
     (ProfileComponent.IMAGEN, "vertical"): (
-        "subtitulo_imagen_vertical_palabra_por_palabra"
+        "estandar",
+        "subtitulo_imagen_vertical_palabra_por_palabra",
     ),
-    (ProfileComponent.IMAGEN, "horizontal"): "subtitulo_imagen_horizontal_linea_unica",
+    (ProfileComponent.IMAGEN, "horizontal"): ("aivc", "aivc_modo_estandar"),
     (ProfileComponent.VIDEO, "vertical"): (
-        "subtitulo_video_vertical_palabra_por_palabra"
+        "estandar",
+        "subtitulo_video_vertical_palabra_por_palabra",
     ),
-    (ProfileComponent.VIDEO, "horizontal"): "subtitulo_video_horizontal_linea_unica",
+    (ProfileComponent.VIDEO, "horizontal"): ("aivc", "aivc_modo_estandar"),
 }
 
 
@@ -50,11 +53,14 @@ def _profile_key(component, profile_format):
 
 
 def _official_subtitle_key(profile_key):
+    family, profile_id = OFFICIAL_SUBTITLE_PROFILES[
+        (profile_key.component, profile_key.format)
+    ]
     return SubtitleProfileKey(
         profile_key.component,
         profile_key.format,
-        OFFICIAL_SUBTITLE_PROFILE_IDS[(profile_key.component, profile_key.format)],
-        "estandar",
+        profile_id,
+        family,
     )
 
 
@@ -91,9 +97,9 @@ class ProfileCharacterizationTest(unittest.TestCase):
             "height": 1080,
             "fps": 30,
             "subtitle_config": "single_line",
-            "subtitle_font": "gotham",
-            "subtitle_size": 16,
-            "subtitle_margin": 25,
+            "subtitle_font": "poppins semibold",
+            "subtitle_size": 28,
+            "subtitle_margin": 19,
             "subtitle_offset": 0.0,
         },
     }

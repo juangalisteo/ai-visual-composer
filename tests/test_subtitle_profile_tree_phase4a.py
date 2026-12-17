@@ -13,7 +13,8 @@ from app.shared.subtitle_profile_identity import SubtitleProfileKey
 
 class SubtitleProfileTreePhase4ATest(unittest.TestCase):
     COMPONENTS = ("guion", "imagen", "video")
-    FORMATS = ("horizontal", "vertical")
+    # The horizontal format has no standard family: tests/test_aivc_style.py.
+    FORMATS = ("vertical",)
     MODES = {
         "linea_unica": "single_line",
         "palabra_por_palabra": "word_by_word",
@@ -104,24 +105,10 @@ class SubtitleProfileTreePhase4ATest(unittest.TestCase):
             "margin_v": 55,
             "offset": -0.06,
         },
-        "horizontal": {
-            "font": "gotham",
-            "font_size": 16,
-            "bold": False,
-            "primary_colour": "&H00FFFFFF",
-            "outline_colour": "&H00000000",
-            "back_colour": "&H00000000",
-            "border_style": 1,
-            "outline": 0,
-            "shadow": 1,
-            "alignment": 2,
-            "margin_v": 25,
-            "offset": 0.0,
-        },
     }
 
     # F5 (H7): the vertical format fits fewer characters per line.
-    EXPECTED_MAX_CHARS_PER_LINE = {"vertical": 20, "horizontal": 60}
+    EXPECTED_MAX_CHARS_PER_LINE = {"vertical": 20}
 
     def test_tree_contains_expected_profiles(self):
         actual = {
@@ -161,7 +148,7 @@ class SubtitleProfileTreePhase4ATest(unittest.TestCase):
                 self.assertEqual("estandar", profile["family"])
                 self.assertEqual(expected_id, profile["profile_id"])
                 self.assertEqual(
-                    self._display_name_for(profile_format, mode),
+                    self._display_name_for(mode),
                     profile["display_name"],
                 )
                 self.assertEqual(mode, profile["cue_policy"]["mode"])
@@ -272,12 +259,8 @@ class SubtitleProfileTreePhase4ATest(unittest.TestCase):
         return {path for _, _, _, _, path in self._cases()}
 
     @staticmethod
-    def _display_name_for(profile_format, mode):
-        if mode == "single_line":
-            return "Línea única"
-        return (
-            "Palabra única" if profile_format == "vertical" else "Palabra por palabra"
-        )
+    def _display_name_for(mode):
+        return "Línea única" if mode == "single_line" else "Palabra única"
 
     def _load(self, path):
         return json.loads(Path(path).read_text(encoding="utf-8"))

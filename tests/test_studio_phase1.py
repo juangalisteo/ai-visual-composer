@@ -104,14 +104,17 @@ class StudioPhase1Test(unittest.TestCase):
     def test_studio_subtitle_profiles_are_exact_and_independent(self):
         resolver = SubtitleProfileResolver()
         resolved = []
-        for profile_format in ("horizontal", "vertical"):
+        for profile_format, family in (
+            ("horizontal", "aivc"),
+            ("vertical", "estandar"),
+        ):
             profile_key = OperationalProfileKey(
                 "studio", profile_format, STUDIO_PROFILE_IDS[profile_format]
             )
             for descriptor in resolver.discover_profiles_for_family(
                 "studio",
                 profile_format,
-                "estandar",
+                family,
             ):
                 profile = resolver.load(descriptor.key)
                 resolved.append(profile.path)

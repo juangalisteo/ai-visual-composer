@@ -49,7 +49,7 @@ def test_the_real_formats_use_the_studio_profiles_and_the_fixed_subtitles():
         "studio_vertical", "estandar", "subtitulo_studio_vertical_palabra_por_palabra"
     )
     assert REAL.output_profiles("horizontal") == TranslatorOutputProfiles(
-        "studio_horizontal", "estandar", "subtitulo_studio_horizontal_linea_unica"
+        "studio_horizontal", "aivc", "aivc_modo_estandar"
     )
     vertical = resolve_profiles(REAL, "vertical", True)
     assert (vertical.profile.width, vertical.profile.height) == (1080, 1920)
@@ -57,7 +57,7 @@ def test_the_real_formats_use_the_studio_profiles_and_the_fixed_subtitles():
     assert vertical.subtitle_profile.cue_policy["mode"] == "word_by_word"
     horizontal = resolve_profiles(REAL, "horizontal", True)
     assert (horizontal.profile.width, horizontal.profile.height) == (1920, 1080)
-    assert horizontal.subtitle_profile.display_name == "Línea única"
+    assert horizontal.subtitle_profile.display_name == "AIVC | Modo Estándar"
     assert horizontal.subtitle_profile.cue_policy["mode"] == "single_line"
 
 

@@ -416,11 +416,7 @@ def test_every_format_menu_lists_the_declared_order_and_labels():
         ),
     }
     for menu, select in menus.items():
-        answers = MenuAnswers(
-            "Horizontal 16:9",
-            "MODO CONCIENCIA",
-            "Modo Conciencia | Línea única",
-        )
+        answers = MenuAnswers("Horizontal 16:9")
         with (
             patch("builtins.input", side_effect=answers.input),
             patch("builtins.print", side_effect=answers.print) as print_mock,

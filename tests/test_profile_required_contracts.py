@@ -37,25 +37,22 @@ OPERATIONAL_PROFILE_IDS = {
     (ProfileComponent.VIDEO, "horizontal"): "video_horizontal",
 }
 
-WORD_BY_WORD_SUBTITLE_PROFILE_IDS = {
+SUBTITLE_PROFILES = {
     (ProfileComponent.GUION, "vertical"): (
-        "subtitulo_guion_vertical_palabra_por_palabra"
+        "estandar",
+        "subtitulo_guion_vertical_palabra_por_palabra",
     ),
-    (ProfileComponent.GUION, "horizontal"): (
-        "subtitulo_guion_horizontal_palabra_por_palabra"
-    ),
+    (ProfileComponent.GUION, "horizontal"): ("aivc", "aivc_modo_estandar"),
     (ProfileComponent.IMAGEN, "vertical"): (
-        "subtitulo_imagen_vertical_palabra_por_palabra"
+        "estandar",
+        "subtitulo_imagen_vertical_palabra_por_palabra",
     ),
-    (ProfileComponent.IMAGEN, "horizontal"): (
-        "subtitulo_imagen_horizontal_palabra_por_palabra"
-    ),
+    (ProfileComponent.IMAGEN, "horizontal"): ("aivc", "aivc_modo_estandar"),
     (ProfileComponent.VIDEO, "vertical"): (
-        "subtitulo_video_vertical_palabra_por_palabra"
+        "estandar",
+        "subtitulo_video_vertical_palabra_por_palabra",
     ),
-    (ProfileComponent.VIDEO, "horizontal"): (
-        "subtitulo_video_horizontal_palabra_por_palabra"
-    ),
+    (ProfileComponent.VIDEO, "horizontal"): ("aivc", "aivc_modo_estandar"),
 }
 
 
@@ -411,14 +408,15 @@ class RequiredProfileContractsTest(unittest.TestCase):
 
     def _subtitle_profile(self, profile_key, profile):
         del profile
+        family, profile_id = SUBTITLE_PROFILES[
+            (profile_key.component, profile_key.format)
+        ]
         return self.subtitle_resolver.load(
             SubtitleProfileKey(
                 profile_key.component,
                 profile_key.format,
-                WORD_BY_WORD_SUBTITLE_PROFILE_IDS[
-                    (profile_key.component, profile_key.format)
-                ],
-                "estandar",
+                profile_id,
+                family,
             )
         )
 

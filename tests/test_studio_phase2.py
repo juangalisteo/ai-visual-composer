@@ -37,9 +37,9 @@ STUDIO_PROFILE_IDS = {
     "horizontal": "studio_horizontal",
 }
 
-STUDIO_SINGLE_LINE_SUBTITLE_PROFILE_IDS = {
-    "vertical": "subtitulo_studio_vertical_linea_unica",
-    "horizontal": "subtitulo_studio_horizontal_linea_unica",
+STUDIO_SUBTITLE_PROFILES = {
+    "vertical": ("estandar", "subtitulo_studio_vertical_linea_unica"),
+    "horizontal": ("aivc", "aivc_modo_estandar"),
 }
 
 
@@ -477,8 +477,8 @@ class StudioPhase2Test(unittest.TestCase):
             SubtitleProfileKey(
                 "studio",
                 "horizontal",
-                "subtitulo_studio_horizontal_linea_unica",
-                "estandar",
+                "aivc_modo_estandar",
+                "aivc",
             )
         )
         with tempfile.TemporaryDirectory() as directory:
@@ -585,13 +585,9 @@ class StudioPhase2RealFFmpegTest(unittest.TestCase):
             "studio", profile_format, STUDIO_PROFILE_IDS[profile_format]
         )
         profile = _load_studio_profile(key)
+        family, profile_id = STUDIO_SUBTITLE_PROFILES[profile_format]
         subtitles = SubtitleProfileResolver().load(
-            SubtitleProfileKey(
-                "studio",
-                profile_format,
-                STUDIO_SINGLE_LINE_SUBTITLE_PROFILE_IDS[profile_format],
-                "estandar",
-            )
+            SubtitleProfileKey("studio", profile_format, profile_id, family)
         )
         return key, profile, subtitles
 

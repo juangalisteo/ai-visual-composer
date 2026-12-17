@@ -274,7 +274,7 @@ def test_any_other_style_shares_each_phrase_among_its_blocks_by_letters(tmp_path
         SimpleNamespace(start=4.0, end=5.0, spanish="Estoy dispuesto."),
     )
     key = SubtitleProfileKey(
-        ProfileComponent.STUDIO, "horizontal", "modo_conciencia_linea_unica", "design"
+        ProfileComponent.STUDIO, "horizontal", "aivc_modo_estandar", "aivc"
     )
     profiles = resolve_profiles(REAL, "horizontal", True, subtitle_profile_key=key)
     output = tmp_path / "output" / "p" / "video" / "p.mp4"

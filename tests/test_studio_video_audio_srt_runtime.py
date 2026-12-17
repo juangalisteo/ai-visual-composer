@@ -63,19 +63,26 @@ def _media_info(duration):
     )
 
 
-STUDIO_HORIZONTAL_SUBTITLE_PROFILE_IDS = {
-    "single_line": "subtitulo_studio_horizontal_linea_unica",
-    "word_by_word": "subtitulo_studio_horizontal_palabra_por_palabra",
+# (profiles root, family, profile_id): no product style is horizontal and word
+# by word, so that mode uses a test profile.
+STUDIO_HORIZONTAL_SUBTITLE_PROFILES = {
+    "single_line": (Path("config/profiles"), "aivc", "aivc_modo_estandar"),
+    "word_by_word": (
+        Path("tests/fixtures/profiles"),
+        "test_family",
+        "test_word_by_word",
+    ),
 }
 
 
-def _standard_subtitle_key(style):
-    return SubtitleProfileKey(
-        "studio",
-        "horizontal",
-        STUDIO_HORIZONTAL_SUBTITLE_PROFILE_IDS[style],
-        "estandar",
-    )
+def _subtitle_key(style):
+    _, family, profile_id = STUDIO_HORIZONTAL_SUBTITLE_PROFILES[style]
+    return SubtitleProfileKey("studio", "horizontal", profile_id, family)
+
+
+def _subtitle_profile(style):
+    root = STUDIO_HORIZONTAL_SUBTITLE_PROFILES[style][0]
+    return SubtitleProfileResolver(root).load(_subtitle_key(style))
 
 
 def _summary_request(
@@ -140,7 +147,7 @@ def test_video_audio_srt_menu_uses_operational_format_and_never_asks_for_music(
         return_value=(profile_key, Mock())
     )
     controller._select_from_list = Mock(return_value=subtitles)
-    subtitle_key = _standard_subtitle_key("word_by_word")
+    subtitle_key = _subtitle_key("word_by_word")
     controller._select_studio_video_audio_srt_subtitle_profile = Mock(
         return_value=subtitle_key
     )
@@ -418,24 +425,15 @@ def test_audio_tail_selection_only_prompts_when_audio_is_shorter(
 def test_video_audio_srt_subtitle_selection_uses_real_profiles_without_original():
     profile_key, _, _ = _profile_and_subtitles()
     controller = RunController()
-    family = "design"
-    descriptor = next(
-        item
-        for item in controller.subtitle_profile_resolver.discover_profiles_for_family(
-            profile_key.component,
-            profile_key.format,
-            family,
-        )
-        if item.display_name == "Modo Conciencia | Línea única"
-    )
     messages = []
     controller._print = messages.append
-    controller._select_from_list = Mock(side_effect=(family, descriptor))
+    controller._select_from_list = Mock()
 
     selected = controller._select_studio_video_audio_srt_subtitle_profile(profile_key)
 
-    assert selected == descriptor.key
-    assert "ORIGINAL" not in "\n".join(messages)
+    assert selected == _subtitle_key("single_line")
+    controller._select_from_list.assert_not_called()
+    assert messages == ["\nSubtítulos: AIVC | Modo Estándar"]
 
 
 @pytest.mark.parametrize(
@@ -540,7 +538,7 @@ def test_short_audio_can_be_completed_with_music_only_in_the_final_gap():
 @pytest.mark.parametrize("style", ("single_line", "word_by_word"))
 def test_render_uses_the_common_studio_style_for_human_srt(style):
     profile_key, profile, resolver = _profile_and_subtitles()
-    subtitle_profile = resolver.load(_standard_subtitle_key(style))
+    subtitle_profile = _subtitle_profile(style)
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         video, audio, subtitle = _write_sources(root, with_subtitle=True)
@@ -572,7 +570,7 @@ def test_render_uses_the_common_studio_style_for_human_srt(style):
 @pytest.mark.parametrize("style", ("single_line", "word_by_word"))
 def test_human_srt_is_preserved_without_whisper_or_transformers(style):
     profile_key, profile, resolver = _profile_and_subtitles()
-    subtitle_profile = resolver.load(_standard_subtitle_key(style))
+    subtitle_profile = _subtitle_profile(style)
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         video, audio, subtitle = _write_sources(root, with_subtitle=True)
@@ -633,7 +631,7 @@ def test_human_srt_is_preserved_without_whisper_or_transformers(style):
 
 def test_human_srt_allows_only_a_visual_uppercase_derivative():
     profile_key, profile, resolver = _profile_and_subtitles()
-    subtitle_profile = resolver.load(_standard_subtitle_key("single_line"))
+    subtitle_profile = _subtitle_profile("single_line")
     subtitle_profile = type(
         "UppercaseProfile",
         (),
@@ -698,7 +696,7 @@ def test_subtitle_display_name_falls_back_when_profile_does_not_exist():
 
 
 def test_subtitle_display_name_falls_back_on_resolver_operational_error():
-    missing_key = _standard_subtitle_key("single_line")
+    missing_key = _subtitle_key("single_line")
     error = OperationalError(
         ErrorContext(
             family="PROFILE",
@@ -729,7 +727,7 @@ def test_video_audio_srt_summary_identifies_all_required_inputs_and_durations():
         audio_duration=18.0,
     )
     request = _summary_request(
-        _standard_subtitle_key("single_line"),
+        _subtitle_key("single_line"),
         input_mode=StudioInputMode.VIDEO_AUDIO_SRT,
         plan=plan,
     )
@@ -745,7 +743,7 @@ def test_video_audio_srt_summary_identifies_all_required_inputs_and_durations():
         patch.object(
             studio_summary,
             "_subtitle_display_name",
-            return_value="Línea única",
+            return_value="AIVC | Modo Estándar",
         ),
     ):
         studio_summary.print_studio_summary(request, result, 1.0)
@@ -757,7 +755,7 @@ def test_video_audio_srt_summary_identifies_all_required_inputs_and_durations():
     assert ("Audio nuevo", plan.audio_path) in details
     assert ("SRT fuente", plan.subtitle_path) in details
     assert ("Subtítulos", "Sí") in details
-    assert ("Perfil de subtítulos", "Línea única") in details
+    assert ("Perfil de subtítulos", "AIVC | Modo Estándar") in details
     assert ("Duración vídeo", "12,35 s") in details
     assert ("Duración audio nuevo", "18,00 s") in details
     assert ("Duración final", "12,35 s") in details
@@ -774,7 +772,7 @@ def test_render_hands_the_word_times_to_the_subtitle_preparation(
 ):
     # J3c: the words file beside the SRT reaches the ASS of this mode.
     _, profile, resolver = _profile_and_subtitles()
-    subtitle_profile = resolver.load(_standard_subtitle_key("single_line"))
+    subtitle_profile = _subtitle_profile("single_line")
     received = []
 
     def prepare(self, subtitle_path, subtitle_profile, profile, subtitle_timing=None):

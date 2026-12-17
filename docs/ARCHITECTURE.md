@@ -283,6 +283,8 @@ El menú MODO de la ruta estándar ofrece:
 - «Proyecto completo sin subtítulos» solo aparece en **GUION**. Hace lo mismo
   que «Proyecto completo», pero sin generar ni pintar subtítulos: un único MP4
   sin texto, no una segunda versión del vídeo.
+- Con un solo estilo en el formato (el horizontal) no hay menú de subtítulos: se
+  usa ese y lo dice una línea ([SUBTITLES.md](SUBTITLES.md#1-perfil-de-subtítulos)).
 - Los modos sin subtítulos no muestran el menú de subtítulos (FAMILIA → PERFIL)
   y su petición lleva `subtitle_profile_key = None`.
 
@@ -496,7 +498,8 @@ Hay dos tipos de perfil, con claves separadas
   `config/profiles/<componente>/<formato>/`; los de subtítulos, en
   `config/profiles/<componente>/<formato>/<familia>/subtitulos/`.
 - El menú pide primero el FORMATO (y con él el perfil operacional) y después,
-  si el modo lleva subtítulos, FAMILIA → PERFIL.
+  si el modo lleva subtítulos, FAMILIA → PERFIL (no, si el formato tiene un solo
+  estilo).
 - Cómo se cargan y validan los perfiles:
   [apartado 19](#19-perfiles-y-configuración). Familias, modos de cue y estilos:
   [SUBTITLES.md](SUBTITLES.md).
@@ -1142,7 +1145,7 @@ Todo lo que cambia entre ejecuciones está en `config/` y `prompts/`:
 | `config/studio.json` | STUDIO, común a los dos formatos: `video_audio_srt.audio_tail_margin_seconds` (0,1 s), diferencia por debajo de la cual el audio de VIDEO + AUDIO \| SRT cuenta como igual al vídeo, y `word_times.file_suffix` (`_palabras.json`), final del nombre del archivo con el tiempo de cada palabra que se guarda junto a cada SRT de Whisper ([apartado 8](#8-studio)). Obligatorias: si falta una, error CONFIG que nombra el archivo |
 | `config/subtitle_safe_areas.json` | Zonas seguras de cada formato (`vertical.keep_out`: lista de zonas `{left, top, right, bottom}`, fracciones del vídeo) para los perfiles con `shrink_to_fit` sin `keep_out` ([SUBTITLES.md §5](SUBTITLES.md#5-render_style-cómo-se-ve)). Si falta o no vale, error CONFIG que nombra el archivo |
 | `config/comfyui.json` | ComfyUI: sus carpetas `input/` y `output/`, si se borra lo que deja el programa una vez copiado al proyecto, cómo se reintenta y dónde se apunta lo que no se pudo borrar, las carpetas del programa y los modos de CALIDAD DE IMAGEN (ver abajo) |
-| `config/menu_navigation.json` | `back_label`: el texto de «Volver», la última opción de todos los menús menos el principal ([apartado 3](#3-flujo-de-ejecución)). Obligatoria: si falta o no es un texto, error CONFIG que nombra el archivo y la clave |
+| `config/menu_navigation.json` | `back_label`: el texto de «Volver», la última opción de todos los menús menos el principal ([apartado 3](#3-flujo-de-ejecución)), y `single_subtitle_style`: la línea que sale en vez de FAMILIA y PERFIL cuando el formato tiene un solo estilo de subtítulos, con `{style}` donde va su nombre. Obligatorias: si falta una, no es un texto o la segunda no lleva `{style}`, error CONFIG que nombra el archivo y la clave |
 | `config/existing_project.json` | PROYECTO con un nombre que ya existe ([apartado 3](#3-flujo-de-ejecución)): `title`, `menu` (las opciones en su orden: `overwrite`, `rename` y `delete_output`, cada una con su `label`), `invalid_option`, los textos de «Eliminar output» (`confirm`, `yes`, `no`, `no_projects`, `deleted`, `kept`, `file_in_use`, `partly_deleted`) y `deleting_folder`, el nombre que lleva un proyecto mientras se borra. Los textos llevan sus campos entre llaves (`{name}`, `{folder}`). Todas las claves son obligatorias: si falta una, no vale o usa un campo que no existe, error CONFIG que nombra el archivo y la clave |
 | `config/protagonist.json` | PROTAGONISTA ([apartado 16](#16-imágenes)): `kontext` (`workflow`, `model`, `model_directory`, `steps`, `guidance`) , `menu` (las opciones del menú en su orden, cada una con su `label`: `none`, `new_per_video` y `characters`, que además lleva `title` y `empty_message` de la lista «Mis personajes»; su «Volver» es el de `config/menu_navigation.json`), `new_per_video` (`id` técnico del personaje aleatorio, `max_attempts` de Ollama y `casting`: listas `people` y `ages`, de las que la semilla del vídeo elige el punto de partida) y `characters` (las fichas guardadas; la lista puede estar vacía), cada una con `id` técnico, `display_name` (menú, registro y resumen), `subject`, `description` (storyboard y retrato), `identity` (lo que Kontext conserva), `reference_image` (null: lo genera el programa) y `reference_seed`. Se lee al mostrar el menú PROTAGONISTA. Todas las claves son obligatorias: si falta una o no vale, error CONFIG que nombra el archivo y la clave |
 | `config/voice_configs/*.json` | Una voz por documento ([apartado 13](#13-voz-y-música)) |
@@ -1388,10 +1391,11 @@ resumen (print_translator_summary)
   (`SubtitleSelection.select_studio_video_audio_srt_subtitle_profile`): las
   mismas familias y perfiles, descubiertos en `config/profiles/studio/<formato>/`,
   y «Volver» al final. El estilo por defecto del formato (`subtitle_profile` de
-  `config/translator.json`: vertical → «Palabra única», horizontal → «Línea
-  única», familia `estandar`) sale el primero en los dos menús (`first`): «1» y
-  «1» pintan lo de siempre. Se comprueba antes de los menús; si no existe, error
-  CONFIG que nombra la clave.
+  `config/translator.json`: vertical → «Palabra única», familia `estandar`;
+  horizontal → «AIVC | Modo Estándar», familia `aivc`) sale el primero en los dos
+  menús (`first`): «1» y «1» pintan lo de siempre. En horizontal, con un solo
+  estilo, no hay menús. El estilo por defecto se comprueba antes; si no existe,
+  error CONFIG que nombra la clave.
 - **Vídeo final** (`final_video.py`, T2). Cada formato nombra su perfil de STUDIO
   (`studio_profile`: `studio_vertical`, `studio_horizontal`); el de subtítulos es
   el elegido (o, si no viaja ninguno, el por defecto). Se resuelven al empezar,

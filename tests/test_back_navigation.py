@@ -49,7 +49,10 @@ def _controller(*labels):
 
 
 def test_the_repository_declares_volver():
-    assert load_menu_navigation() == MenuNavigationSettings(back_label="Volver")
+    assert load_menu_navigation() == MenuNavigationSettings(
+        back_label="Volver",
+        single_subtitle_style="Subtítulos: {style}",
+    )
 
 
 @pytest.mark.parametrize(
@@ -61,6 +64,15 @@ def test_the_repository_declares_volver():
         ("{}", "no declara «back_label»"),
         ('{"back_label": "  "}', "«back_label» debe ser un texto no vacío"),
         ('{"back_label": 3}', "«back_label» debe ser un texto no vacío"),
+        ('{"back_label": "Volver"}', "no declara «single_subtitle_style»"),
+        (
+            '{"back_label": "Volver", "single_subtitle_style": " "}',
+            "«single_subtitle_style» debe ser un texto no vacío",
+        ),
+        (
+            '{"back_label": "Volver", "single_subtitle_style": "Subtítulos"}',
+            "«single_subtitle_style» debe llevar «{style}»",
+        ),
     ],
 )
 def test_each_wrong_text_is_a_spanish_config_error(tmp_path, content, message):
@@ -75,7 +87,11 @@ def test_each_wrong_text_is_a_spanish_config_error(tmp_path, content, message):
 
 def test_the_label_comes_from_the_config(tmp_path):
     path = tmp_path / "menu_navigation.json"
-    path.write_text(json.dumps({"back_label": " Atrás de prueba "}), encoding="utf-8")
+    document = {
+        "back_label": " Atrás de prueba ",
+        "single_subtitle_style": "Estilo de prueba: {style}",
+    }
+    path.write_text(json.dumps(document), encoding="utf-8")
     screen = Screen("Guion", "Atrás de prueba")
     controller = RunController(
         terminal=screen,

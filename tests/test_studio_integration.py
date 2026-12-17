@@ -34,11 +34,18 @@ STUDIO_PROFILE_IDS = {
     "horizontal": "studio_horizontal",
 }
 
-STUDIO_STANDARD_SUBTITLE_PROFILE_IDS = {
-    ("vertical", "single_line"): "subtitulo_studio_vertical_linea_unica",
-    ("vertical", "word_by_word"): ("subtitulo_studio_vertical_palabra_por_palabra"),
-    ("horizontal", "single_line"): "subtitulo_studio_horizontal_linea_unica",
-    ("horizontal", "word_by_word"): "subtitulo_studio_horizontal_palabra_por_palabra",
+# (profiles root, family, profile_id): no product style is horizontal and word
+# by word, so that mode uses a test profile.
+REAL_PROFILES = Path("config/profiles")
+TEST_PROFILES = Path("tests/fixtures/profiles")
+STUDIO_SUBTITLE_PROFILES = {
+    ("vertical", "single_line"): (
+        REAL_PROFILES,
+        "estandar",
+        "subtitulo_studio_vertical_linea_unica",
+    ),
+    ("horizontal", "single_line"): (REAL_PROFILES, "aivc", "aivc_modo_estandar"),
+    ("horizontal", "word_by_word"): (TEST_PROFILES, "test_family", "test_word_by_word"),
 }
 
 
@@ -84,9 +91,9 @@ class StudioFinalContractTest(unittest.TestCase):
     def test_profiles_and_dynamic_subtitle_styles_cover_final_matrix(self):
         resolver = SubtitleProfileResolver()
 
-        for profile_format, profile_id, dimensions in (
-            ("vertical", "studio_vertical", (1080, 1920)),
-            ("horizontal", "studio_horizontal", (1920, 1080)),
+        for profile_format, profile_id, dimensions, family in (
+            ("vertical", "studio_vertical", (1080, 1920), "estandar"),
+            ("horizontal", "studio_horizontal", (1920, 1080), "aivc"),
         ):
             with self.subTest(profile_format=profile_format):
                 key = OperationalProfileKey("studio", profile_format, profile_id)
@@ -106,7 +113,7 @@ class StudioFinalContractTest(unittest.TestCase):
                 descriptors = resolver.discover_profiles_for_family(
                     "studio",
                     profile_format,
-                    "estandar",
+                    family,
                 )
                 self.assertTrue(descriptors)
                 for descriptor in descriptors:
@@ -196,13 +203,9 @@ class StudioFinalRealFFmpegTest(unittest.TestCase):
             "studio", profile_format, STUDIO_PROFILE_IDS[profile_format]
         )
         profile = _load_studio_profile(key)
-        subtitle = SubtitleProfileResolver().load(
-            SubtitleProfileKey(
-                "studio",
-                profile_format,
-                STUDIO_STANDARD_SUBTITLE_PROFILE_IDS[(profile_format, style)],
-                "estandar",
-            )
+        root, family, profile_id = STUDIO_SUBTITLE_PROFILES[(profile_format, style)]
+        subtitle = SubtitleProfileResolver(root).load(
+            SubtitleProfileKey("studio", profile_format, profile_id, family)
         )
         return key, profile, subtitle
 

@@ -40,11 +40,9 @@ STUDIO_PROFILE_IDS = {
     "horizontal": "studio_horizontal",
 }
 
-STUDIO_STANDARD_SUBTITLE_PROFILE_IDS = {
-    ("vertical", "single_line"): "subtitulo_studio_vertical_linea_unica",
-    ("vertical", "word_by_word"): ("subtitulo_studio_vertical_palabra_por_palabra"),
-    ("horizontal", "single_line"): "subtitulo_studio_horizontal_linea_unica",
-    ("horizontal", "word_by_word"): "subtitulo_studio_horizontal_palabra_por_palabra",
+STUDIO_VERTICAL_SUBTITLE_PROFILE_IDS = {
+    "single_line": "subtitulo_studio_vertical_linea_unica",
+    "word_by_word": "subtitulo_studio_vertical_palabra_por_palabra",
 }
 
 
@@ -77,7 +75,7 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
             SubtitleProfileKey(
                 "studio",
                 "vertical",
-                STUDIO_STANDARD_SUBTITLE_PROFILE_IDS[("vertical", style)],
+                STUDIO_VERTICAL_SUBTITLE_PROFILE_IDS[style],
                 "estandar",
             )
         )
@@ -460,7 +458,14 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
 
     def test_original_preserves_srt_base_for_both_studio_formats(self):
         source = "1\n00:00:00,000 --> 00:00:01,000\nMATEO 13\n"
-        for profile_format in ("horizontal", "vertical"):
+        for profile_format, family, profile_id in (
+            ("horizontal", "aivc", "aivc_modo_estandar"),
+            (
+                "vertical",
+                "estandar",
+                STUDIO_VERTICAL_SUBTITLE_PROFILE_IDS["word_by_word"],
+            ),
+        ):
             with (
                 self.subTest(profile_format=profile_format),
                 tempfile.TemporaryDirectory() as directory,
@@ -474,10 +479,8 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
                     SubtitleProfileKey(
                         "studio",
                         profile_format,
-                        STUDIO_STANDARD_SUBTITLE_PROFILE_IDS[
-                            (profile_format, "word_by_word")
-                        ],
-                        "estandar",
+                        profile_id,
+                        family,
                     )
                 )
                 human_srt = root / "human.srt"
@@ -623,7 +626,6 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
             ("vertical", "design", "modo_conciencia_palabra_unica"),
             ("vertical", "estandar", "subtitulo_studio_vertical_linea_unica"),
             ("vertical", "estandar", "subtitulo_studio_vertical_palabra_por_palabra"),
-            ("horizontal", "estandar", "subtitulo_studio_horizontal_linea_unica"),
         )
         for profile_format, family, profile_id in cases:
             with self.subTest(
