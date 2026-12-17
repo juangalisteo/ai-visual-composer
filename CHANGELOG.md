@@ -71,7 +71,8 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   no terminan en palabras cortitas ni en las que abren idea («porque», «pero»…;
   lista nueva en `config/single_line.json`). Una línea de menos de 1 s
   (`min_duration`) se alarga en el silencio que la sigue; si no hay bastante y es
-  una frase entera («¿Por qué?»), va con el trozo final de la anterior. Lo activa `sentence_breaks` en su
+  una frase entera («¿Por qué?»), va con el principio de la siguiente o, si no
+  cabe, con el trozo final de la anterior. Lo activa `sentence_breaks` en su
   `cue_policy`; los demás estilos salen igual.
 - **«Modo Conciencia | Podcast» y «Modo Conciencia | Línea única», en Poppins
   SemiBold** en vez de Oswald («Palabra única» sigue en Oswald). Es más ancha, así

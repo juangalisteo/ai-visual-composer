@@ -286,12 +286,15 @@ class SingleLineModel(BaseSubtitleModel):
         first:
 
         1. No line lasts more than ``max_duration``.
-        2. The end of a sentence is not joined to a part of the next one.
+        2. The end of a sentence is not joined to a part of the next one,
+           unless the line starts with whole sentences too brief to be alone
+           (rule 4) and takes two words or more of the next one.
         3. No line ends in a word left hanging (a short one or one that
            opens an idea): it goes to the next line.
         4. No whole sentence is alone on screen less than ``min_duration``,
            counting the silence after it (``_screen_end``): it goes with the
-           last part of the sentence before it.
+           start of the next sentence or, if that does not fit, with the last
+           part of the one before it.
         5. A line that can reach the end of its sentence does reach it.
         6. No line of one word, nor any other on screen less than
            ``min_duration``.
@@ -381,7 +384,9 @@ class SingleLineModel(BaseSubtitleModel):
 
         return (
             self._is_too_long(line),
-            not closes and any(map(self._closes_sentence, line[:-1])),
+            not closes
+            and any(map(self._closes_sentence, line[:-1]))
+            and not self._joins_brief_opening(words, start, end),
             not is_last and self._is_left_hanging(line[-1]),
             # From the start of the sentence: cutting it does not help.
             closes and self._missing_ms(words[sentence_start:end], next_start) > 0,
@@ -407,15 +412,37 @@ class SingleLineModel(BaseSubtitleModel):
 
         return index
 
+    def _joins_brief_opening(self, words, start, end):
+        brief_end = self._brief_opening_end(words, start, end)
+        return brief_end is not None and end - brief_end > 1
+
+    def _brief_opening_end(self, words, start, end):
+        """Where the whole sentences that open ``words[start:end]`` end, if
+        together they are too brief to be alone on screen; if not, ``None``.
+        The last word is not looked at: something has to follow them."""
+        if self._sentence_start(words, start) != start:
+            return None
+
+        brief_end = None
+
+        for index in range(start + 1, end):
+            if self._closes_sentence(words[index - 1]):
+                if not self._missing_ms(words[start:index], words[index].start):
+                    break
+                brief_end = index
+
+        return brief_end
+
     def _target_length(self, words, start):
         """The length of each line if what is left of the sentence is cut in
-        equal lines."""
+        equal lines. A sentence too brief to be alone counts with the next."""
         length = -1
+        brief_end = self._brief_opening_end(words, start, len(words)) or 0
 
-        for word in words[start:]:
-            length += 1 + len(word.text)
+        for index in range(start, len(words)):
+            length += 1 + len(words[index].text)
 
-            if self._closes_sentence(word):
+            if index >= brief_end and self._closes_sentence(words[index]):
                 break
 
         return length / math.ceil(length / self.max_chars_per_line)
