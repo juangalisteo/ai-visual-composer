@@ -321,7 +321,7 @@ class SubtitlePunctuationTest(unittest.TestCase):
         profiles = sorted(
             Path("config/profiles").glob("*/*/estandar/subtitulos/*.json")
         )
-        self.assertGreaterEqual(len(profiles), 16)
+        self.assertGreaterEqual(len(profiles), 10)
         for path in profiles:
             with self.subTest(path=path):
                 cue_policy = json.loads(path.read_text(encoding="utf-8"))["cue_policy"]

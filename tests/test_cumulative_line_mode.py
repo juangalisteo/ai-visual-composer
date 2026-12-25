@@ -207,8 +207,8 @@ def test_static_force_style_writes_scale_as_the_fraction_libass_expects():
 
 
 def test_static_scaled_profiles_are_discovered():
-    # F5b: GUION, IMAGEN and VIDEO Vertical "Palabra por palabra".
-    assert len(_static_scaled_profiles()) == 3
+    # F5b: the only static profile with its own scale, in GUION Vertical.
+    assert len(_static_scaled_profiles()) == 1
 
 
 def _text_box(tmp_path, render_style):

@@ -101,7 +101,7 @@ def test_the_label_comes_from_the_config(tmp_path):
         controller.run()
 
     assert screen.titles() == ["AI VISUAL COMPOSER", "MODO", "AI VISUAL COMPOSER"]
-    assert screen.menus[1].splitlines()[-1] == "6. Atrás de prueba"
+    assert screen.menus[1].splitlines()[-1] == "5. Atrás de prueba"
 
 
 # --- replay -----------------------------------------------------------------------
