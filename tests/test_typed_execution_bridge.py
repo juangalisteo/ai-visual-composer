@@ -56,9 +56,7 @@ def _project():
     )
     project.final_audio_path.return_value = Path("output/typed/audio/final.mp3")
     project.audio_path.return_value = Path("output/typed/audio/voz.mp3")
-    project.subtitle_path.return_value = Path(
-        "output/typed/subtitles/subtitulos.srt"
-    )
+    project.subtitle_path.return_value = Path("output/typed/subtitles/subtitulos.srt")
     project.video_path.return_value = Path("output/typed/video/typed.mp4")
     return project
 
@@ -99,17 +97,20 @@ def test_typed_standard_script_reads_the_script_of_the_owner():
     telemetry = _telemetry()
     request = _standard_request()
 
-    with patch.object(start, "ProjectManager", return_value=project) as projects, patch.object(
-        start, "ConfigManager", return_value=config
-    ) as config_manager_class, patch.object(
-        standard, "_required_builders", return_value={}
-    ), patch.object(
-        standard, "_pipeline_telemetry_artifacts", return_value=Mock()
-    ), patch.object(
-        start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
-    ), patch.object(
-        standard.ScriptOperation, "execute", return_value=prepared_script
-    ) as execute:
+    with (
+        patch.object(start, "ProjectManager", return_value=project) as projects,
+        patch.object(
+            start, "ConfigManager", return_value=config
+        ) as config_manager_class,
+        patch.object(standard, "_required_builders", return_value={}),
+        patch.object(standard, "_pipeline_telemetry_artifacts", return_value=Mock()),
+        patch.object(
+            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
+        ),
+        patch.object(
+            standard.ScriptOperation, "execute", return_value=prepared_script
+        ) as execute,
+    ):
         result = start.run_application(request=request)
 
     assert result == project.script_path.return_value
@@ -135,17 +136,23 @@ def test_typed_standard_music_category_uses_request_value():
         music_category="calm",
     )
 
-    with patch.object(start, "ProjectManager", return_value=project), patch.object(
-        start, "ConfigManager", return_value=config
-    ), patch.object(standard, "_required_builders", return_value={"voice": True}), patch.object(
-        standard, "_pipeline_telemetry_artifacts", return_value=Mock()
-    ), patch.object(
-        start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
-    ), patch.object(
-        standard.ScriptOperation, "execute", return_value=SimpleNamespace(text="Texto")
-    ), patch.object(standard, "VoiceBuilder") as voice_builder, patch.object(
-        standard, "MusicSelector"
-    ) as music_selector, patch.object(standard, "AudioMixer") as audio_mixer:
+    with (
+        patch.object(start, "ProjectManager", return_value=project),
+        patch.object(start, "ConfigManager", return_value=config),
+        patch.object(standard, "_required_builders", return_value={"voice": True}),
+        patch.object(standard, "_pipeline_telemetry_artifacts", return_value=Mock()),
+        patch.object(
+            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
+        ),
+        patch.object(
+            standard.ScriptOperation,
+            "execute",
+            return_value=SimpleNamespace(text="Texto"),
+        ),
+        patch.object(standard, "VoiceBuilder") as voice_builder,
+        patch.object(standard, "MusicSelector") as music_selector,
+        patch.object(standard, "AudioMixer") as audio_mixer,
+    ):
         voice_builder.return_value.build.return_value = Path("voz.mp3")
         music_selector.return_value.select.return_value = Path("calm.mp3")
         audio_mixer.return_value.build.return_value = Path("final.mp3")
@@ -176,21 +183,27 @@ def test_typed_standard_injects_its_explicit_config_into_profile_consumers():
     telemetry = _telemetry()
     request = _standard_request(pipeline_mode="full", image_quality="rapida")
 
-    with patch.object(start, "ProjectManager", return_value=project), patch.object(
-        start, "ConfigManager", return_value=config
-    ), patch.object(
-        standard,
-        "_required_builders",
-        return_value={"storyboard": True, "images": True, "video": True},
-    ), patch.object(
-        standard, "_pipeline_telemetry_artifacts", return_value=Mock()
-    ), patch.object(
-        start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
-    ), patch.object(
-        standard.ScriptOperation, "execute", return_value=SimpleNamespace(text="Texto")
-    ), patch.object(standard, "StoryboardBuilder") as storyboard_builder, patch.object(
-        standard, "ImageBuilder"
-    ) as image_builder, patch.object(standard, "VideoBuilder") as video_builder:
+    with (
+        patch.object(start, "ProjectManager", return_value=project),
+        patch.object(start, "ConfigManager", return_value=config),
+        patch.object(
+            standard,
+            "_required_builders",
+            return_value={"storyboard": True, "images": True, "video": True},
+        ),
+        patch.object(standard, "_pipeline_telemetry_artifacts", return_value=Mock()),
+        patch.object(
+            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
+        ),
+        patch.object(
+            standard.ScriptOperation,
+            "execute",
+            return_value=SimpleNamespace(text="Texto"),
+        ),
+        patch.object(standard, "StoryboardBuilder") as storyboard_builder,
+        patch.object(standard, "ImageBuilder") as image_builder,
+        patch.object(standard, "VideoBuilder") as video_builder,
+    ):
         storyboard_builder.return_value.build.return_value = Path("storyboard.json")
         image_builder.return_value.build.return_value = Path("images.json")
         video_builder.return_value.build.return_value = Path("final.mp4")
@@ -227,23 +240,28 @@ def test_typed_standard_checks_the_protagonist_first_and_gives_it_to_both_builde
     choice = Mock()
     choice.character.display_name = "Personaje de prueba"
 
-    with patch.object(start, "ProjectManager", return_value=project), patch.object(
-        start, "ConfigManager", return_value=config
-    ), patch.object(
-        standard,
-        "_required_builders",
-        return_value={"storyboard": True, "images": True, "video": True},
-    ), patch.object(
-        standard, "_pipeline_telemetry_artifacts", return_value=Mock()
-    ), patch.object(
-        start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
-    ), patch.object(
-        standard.ScriptOperation, "execute", return_value=SimpleNamespace(text="Texto")
-    ), patch.object(standard, "load_protagonist") as load_protagonist, patch.object(
-        standard, "StoryboardBuilder"
-    ) as storyboard_builder, patch.object(
-        standard, "ImageBuilder"
-    ) as image_builder, patch.object(standard, "VideoBuilder") as video_builder:
+    with (
+        patch.object(start, "ProjectManager", return_value=project),
+        patch.object(start, "ConfigManager", return_value=config),
+        patch.object(
+            standard,
+            "_required_builders",
+            return_value={"storyboard": True, "images": True, "video": True},
+        ),
+        patch.object(standard, "_pipeline_telemetry_artifacts", return_value=Mock()),
+        patch.object(
+            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
+        ),
+        patch.object(
+            standard.ScriptOperation,
+            "execute",
+            return_value=SimpleNamespace(text="Texto"),
+        ),
+        patch.object(standard, "load_protagonist") as load_protagonist,
+        patch.object(standard, "StoryboardBuilder") as storyboard_builder,
+        patch.object(standard, "ImageBuilder") as image_builder,
+        patch.object(standard, "VideoBuilder") as video_builder,
+    ):
         load_protagonist.return_value.choose.return_value = choice
         load_protagonist.return_value.label.side_effect = _TEST_LABELS.get
         storyboard_builder.return_value.build.return_value = Path("storyboard.json")
@@ -295,36 +313,39 @@ def test_typed_standard_invents_the_new_protagonist_after_the_script_with_the_ru
     run_seeds = RunSeeds(mode="random", image_base=900, retry_base=900)
     calls = []
 
-    with patch.object(start, "ProjectManager", return_value=project), patch.object(
-        start, "ConfigManager", return_value=config
-    ), patch.object(
-        standard,
-        "_required_builders",
-        return_value={"storyboard": True, "images": True, "video": True},
-    ), patch.object(
-        standard, "_pipeline_telemetry_artifacts", return_value=Mock()
-    ), patch.object(
-        start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
-    ), patch.object(
-        standard.ScriptOperation,
-        "execute",
-        side_effect=lambda **_: calls.append("script") or SimpleNamespace(text="Texto"),
-    ), patch(
-        "app.modules.images.run_seeds._draw_seed", return_value=900
-    ), patch.object(standard, "load_protagonist") as load_protagonist, patch.object(
-        standard, "NewProtagonistWriter"
-    ) as writer_class, patch.object(
-        standard, "StoryboardBuilder"
-    ) as storyboard_builder, patch.object(
-        standard, "ImageBuilder"
-    ) as image_builder, patch.object(standard, "VideoBuilder"):
-        writer_class.return_value.write.side_effect = (
-            lambda *args, **kwargs: calls.append("protagonist") or character
+    with (
+        patch.object(start, "ProjectManager", return_value=project),
+        patch.object(start, "ConfigManager", return_value=config),
+        patch.object(
+            standard,
+            "_required_builders",
+            return_value={"storyboard": True, "images": True, "video": True},
+        ),
+        patch.object(standard, "_pipeline_telemetry_artifacts", return_value=Mock()),
+        patch.object(
+            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
+        ),
+        patch.object(
+            standard.ScriptOperation,
+            "execute",
+            side_effect=lambda **_: (
+                calls.append("script") or SimpleNamespace(text="Texto")
+            ),
+        ),
+        patch("app.modules.images.run_seeds._draw_seed", return_value=900),
+        patch.object(standard, "load_protagonist") as load_protagonist,
+        patch.object(standard, "NewProtagonistWriter") as writer_class,
+        patch.object(standard, "StoryboardBuilder") as storyboard_builder,
+        patch.object(standard, "ImageBuilder") as image_builder,
+        patch.object(standard, "VideoBuilder"),
+    ):
+        writer_class.return_value.write.side_effect = lambda *args, **kwargs: (
+            calls.append("protagonist") or character
         )
         load_protagonist.return_value.choose_new.return_value = choice
         load_protagonist.return_value.label.side_effect = _TEST_LABELS.get
-        storyboard_builder.return_value.build.side_effect = (
-            lambda **_: calls.append("storyboard") or Path("storyboard.json")
+        storyboard_builder.return_value.build.side_effect = lambda **_: (
+            calls.append("storyboard") or Path("storyboard.json")
         )
         image_builder.return_value.build.return_value = Path("images.json")
 
@@ -348,7 +369,9 @@ def test_typed_standard_invents_the_new_protagonist_after_the_script_with_the_ru
         seeds=run_seeds,
         protagonist=choice,
     )
-    card = json.loads((tmp_path / "images" / "protagonista.json").read_text(encoding="utf-8"))
+    card = json.loads(
+        (tmp_path / "images" / "protagonista.json").read_text(encoding="utf-8")
+    )
     assert card["description"] == "a dummy new description"
     output = capsys.readouterr().out
     assert "Semilla del vídeo: 900 (aleatoria" in output
@@ -379,21 +402,26 @@ def test_typed_standard_new_protagonist_draws_the_seed_even_without_images(tmp_p
         reference_seed=900,
     )
 
-    with patch.object(start, "ProjectManager", return_value=project), patch.object(
-        start, "ConfigManager", return_value=config
-    ), patch.object(
-        standard, "_required_builders", return_value={"storyboard": False}
-    ), patch.object(
-        standard, "_pipeline_telemetry_artifacts", return_value=Mock()
-    ), patch.object(
-        start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", _telemetry()
-    ), patch.object(
-        standard.ScriptOperation, "execute", return_value=SimpleNamespace(text="Texto")
-    ), patch(
-        "app.modules.images.run_seeds._draw_seed", return_value=900
-    ), patch.object(standard, "load_protagonist"), patch.object(
-        standard, "NewProtagonistWriter"
-    ) as writer_class, patch.object(standard, "ImageBuilder") as image_builder:
+    with (
+        patch.object(start, "ProjectManager", return_value=project),
+        patch.object(start, "ConfigManager", return_value=config),
+        patch.object(
+            standard, "_required_builders", return_value={"storyboard": False}
+        ),
+        patch.object(standard, "_pipeline_telemetry_artifacts", return_value=Mock()),
+        patch.object(
+            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", _telemetry()
+        ),
+        patch.object(
+            standard.ScriptOperation,
+            "execute",
+            return_value=SimpleNamespace(text="Texto"),
+        ),
+        patch("app.modules.images.run_seeds._draw_seed", return_value=900),
+        patch.object(standard, "load_protagonist"),
+        patch.object(standard, "NewProtagonistWriter") as writer_class,
+        patch.object(standard, "ImageBuilder") as image_builder,
+    ):
         writer_class.return_value.write.return_value = character
         start.run_application(request=request)
 
@@ -409,15 +437,21 @@ def test_typed_standard_without_protagonist_does_not_read_its_config():
     telemetry = _telemetry()
     request = _standard_request(pipeline_mode="audio")
 
-    with patch.object(start, "ProjectManager", return_value=project), patch.object(
-        start, "ConfigManager", return_value=config
-    ), patch.object(standard, "_required_builders", return_value={}), patch.object(
-        standard, "_pipeline_telemetry_artifacts", return_value=Mock()
-    ), patch.object(
-        start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
-    ), patch.object(
-        standard.ScriptOperation, "execute", return_value=SimpleNamespace(text="Texto")
-    ), patch.object(standard, "load_protagonist") as load_protagonist:
+    with (
+        patch.object(start, "ProjectManager", return_value=project),
+        patch.object(start, "ConfigManager", return_value=config),
+        patch.object(standard, "_required_builders", return_value={}),
+        patch.object(standard, "_pipeline_telemetry_artifacts", return_value=Mock()),
+        patch.object(
+            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
+        ),
+        patch.object(
+            standard.ScriptOperation,
+            "execute",
+            return_value=SimpleNamespace(text="Texto"),
+        ),
+        patch.object(standard, "load_protagonist") as load_protagonist,
+    ):
         start.run_application(request=request)
 
     load_protagonist.assert_not_called()
@@ -442,31 +476,43 @@ def test_typed_standard_uses_the_request_project_for_subtitle_artifacts():
         ),
     )
 
-    with patch.object(start, "ProjectManager", return_value=project), patch.object(
-        start, "ConfigManager", return_value=config
-    ), patch.object(
-        standard, "_required_builders", return_value={"voice": True, "subtitles": True}
-    ), patch.object(
-        standard, "_required_render_fps", return_value=30
-    ), patch.object(
-        standard, "_pipeline_telemetry_artifacts", return_value=Mock()
-    ), patch.object(
-        start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
-    ), patch.object(
-        standard.ScriptOperation, "execute", return_value=SimpleNamespace(text="Texto")
-    ), patch.object(standard, "VoiceBuilder") as voice_builder, patch.object(
-        standard, "AudioMixer"
-    ) as audio_mixer, patch.object(standard, "SubtitleBuilder") as subtitle_builder, patch.object(
-        standard, "SrtOptimizer"
-    ) as optimizer:
+    with (
+        patch.object(start, "ProjectManager", return_value=project),
+        patch.object(start, "ConfigManager", return_value=config),
+        patch.object(
+            standard,
+            "_required_builders",
+            return_value={"voice": True, "subtitles": True},
+        ),
+        patch.object(standard, "_required_render_fps", return_value=30),
+        patch.object(standard, "_pipeline_telemetry_artifacts", return_value=Mock()),
+        patch.object(
+            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
+        ),
+        patch.object(
+            standard.ScriptOperation,
+            "execute",
+            return_value=SimpleNamespace(text="Texto"),
+        ),
+        patch.object(standard, "VoiceBuilder") as voice_builder,
+        patch.object(standard, "AudioMixer") as audio_mixer,
+        patch.object(standard, "SubtitleBuilder") as subtitle_builder,
+        patch.object(standard, "SrtOptimizer") as optimizer,
+    ):
         voice_builder.return_value.build.return_value = project.audio_path.return_value
         voice_builder.return_value.last_pauses = (
             TtsPause(1.0, 1.5),
             TtsPause(3.25, 3.75),
         )
-        audio_mixer.return_value.build.return_value = project.final_audio_path.return_value
-        subtitle_builder.return_value.build.return_value = project.subtitle_path.return_value
-        optimizer.return_value.optimize.return_value = project.subtitle_path.return_value
+        audio_mixer.return_value.build.return_value = (
+            project.final_audio_path.return_value
+        )
+        subtitle_builder.return_value.build.return_value = (
+            project.subtitle_path.return_value
+        )
+        optimizer.return_value.optimize.return_value = (
+            project.subtitle_path.return_value
+        )
 
         result = start.run_application(request=request)
 
@@ -497,26 +543,30 @@ def _storyboard_build_options(pipeline_mode):
         ),
     )
 
-    with patch.object(start, "ProjectManager", return_value=project), patch.object(
-        start, "ConfigManager", return_value=config
-    ), patch.object(
-        standard,
-        "_required_builders",
-        return_value={"voice": True, "subtitles": True, "storyboard": True},
-    ), patch.object(
-        standard, "_required_render_fps", return_value=30
-    ), patch.object(
-        standard, "_pipeline_telemetry_artifacts", return_value=Mock()
-    ), patch.object(
-        start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
-    ), patch.object(
-        standard.ScriptOperation, "execute", return_value=SimpleNamespace(text="Texto")
-    ), patch.object(standard, "VoiceBuilder") as voice_builder, patch.object(
-        standard, "AudioMixer"
-    ), patch.object(standard, "SubtitleBuilder") as subtitle_builder, patch.object(
-        standard, "SrtOptimizer"
-    ), patch.object(standard, "StoryboardBuilder") as storyboard_builder, patch.object(
-        standard, "VideoBuilder"
+    with (
+        patch.object(start, "ProjectManager", return_value=project),
+        patch.object(start, "ConfigManager", return_value=config),
+        patch.object(
+            standard,
+            "_required_builders",
+            return_value={"voice": True, "subtitles": True, "storyboard": True},
+        ),
+        patch.object(standard, "_required_render_fps", return_value=30),
+        patch.object(standard, "_pipeline_telemetry_artifacts", return_value=Mock()),
+        patch.object(
+            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
+        ),
+        patch.object(
+            standard.ScriptOperation,
+            "execute",
+            return_value=SimpleNamespace(text="Texto"),
+        ),
+        patch.object(standard, "VoiceBuilder") as voice_builder,
+        patch.object(standard, "AudioMixer"),
+        patch.object(standard, "SubtitleBuilder") as subtitle_builder,
+        patch.object(standard, "SrtOptimizer"),
+        patch.object(standard, "StoryboardBuilder") as storyboard_builder,
+        patch.object(standard, "VideoBuilder"),
     ):
         voice_builder.return_value.build.return_value = project.audio_path.return_value
         voice_builder.return_value.last_pauses = (
@@ -558,21 +608,28 @@ def test_typed_standard_voice_config_id_is_injected_into_config_manager():
         voice_config_id="test_voice_selected",
     )
 
-    with patch.object(start, "ProjectManager", return_value=project), patch.object(
-        start, "ConfigManager", return_value=config
-    ) as config_manager_class, patch.object(
-        standard, "_required_builders", return_value={"voice": True}
-    ), patch.object(
-        standard, "_pipeline_telemetry_artifacts", return_value=Mock()
-    ), patch.object(
-        start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
-    ), patch.object(
-        standard.ScriptOperation, "execute", return_value=SimpleNamespace(text="Texto")
-    ), patch.object(standard, "VoiceBuilder") as voice_builder, patch.object(
-        standard, "AudioMixer"
-    ) as audio_mixer:
+    with (
+        patch.object(start, "ProjectManager", return_value=project),
+        patch.object(
+            start, "ConfigManager", return_value=config
+        ) as config_manager_class,
+        patch.object(standard, "_required_builders", return_value={"voice": True}),
+        patch.object(standard, "_pipeline_telemetry_artifacts", return_value=Mock()),
+        patch.object(
+            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
+        ),
+        patch.object(
+            standard.ScriptOperation,
+            "execute",
+            return_value=SimpleNamespace(text="Texto"),
+        ),
+        patch.object(standard, "VoiceBuilder") as voice_builder,
+        patch.object(standard, "AudioMixer") as audio_mixer,
+    ):
         voice_builder.return_value.build.return_value = project.audio_path.return_value
-        audio_mixer.return_value.build.return_value = project.final_audio_path.return_value
+        audio_mixer.return_value.build.return_value = (
+            project.final_audio_path.return_value
+        )
 
         result = start.run_application(request=request)
 
@@ -603,19 +660,25 @@ def test_typed_standard_summary_shows_storyboard_metrics_only_with_storyboard():
         config.get_profile_config.return_value = object()
         telemetry = _telemetry()
 
-        with patch.object(start, "ProjectManager", return_value=project), patch.object(
-            start, "ConfigManager", return_value=config
-        ), patch.object(
-            standard, "_required_builders", return_value=builders
-        ), patch.object(
-            standard, "_pipeline_telemetry_artifacts", return_value=Mock()
-        ), patch.object(
-            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
-        ), patch.object(
-            standard.ScriptOperation, "execute", return_value=SimpleNamespace(text="Texto")
-        ), patch.object(standard, "VoiceBuilder"), patch.object(
-            standard, "AudioMixer"
-        ), patch.object(standard, "StoryboardBuilder"):
+        with (
+            patch.object(start, "ProjectManager", return_value=project),
+            patch.object(start, "ConfigManager", return_value=config),
+            patch.object(standard, "_required_builders", return_value=builders),
+            patch.object(
+                standard, "_pipeline_telemetry_artifacts", return_value=Mock()
+            ),
+            patch.object(
+                start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
+            ),
+            patch.object(
+                standard.ScriptOperation,
+                "execute",
+                return_value=SimpleNamespace(text="Texto"),
+            ),
+            patch.object(standard, "VoiceBuilder"),
+            patch.object(standard, "AudioMixer"),
+            patch.object(standard, "StoryboardBuilder"),
+        ):
             start.run_application(
                 request=_standard_request(pipeline_mode=pipeline_mode)
             )
@@ -626,9 +689,7 @@ def test_typed_standard_summary_shows_storyboard_metrics_only_with_storyboard():
 
 
 def test_standard_stage_table_ends_every_standard_mode():
-    assert set(standard._LAST_STAGE_BY_PIPELINE_MODE) == set(
-        STANDARD_PIPELINE_MODES
-    )
+    assert set(standard._LAST_STAGE_BY_PIPELINE_MODE) == set(STANDARD_PIPELINE_MODES)
 
 
 def test_typed_standard_voice_requires_voice_config_id():
@@ -647,15 +708,21 @@ def test_typed_standard_voice_requires_voice_config_id():
         ),
     )
 
-    with patch.object(start, "ProjectManager", return_value=project), patch.object(
-        start, "ConfigManager", return_value=config
-    ), patch.object(standard, "_required_builders", return_value={"voice": True}), patch.object(
-        standard, "_pipeline_telemetry_artifacts", return_value=Mock()
-    ), patch.object(
-        start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
-    ), patch.object(
-        standard.ScriptOperation, "execute", return_value=SimpleNamespace(text="Texto")
-    ), patch.object(standard, "VoiceBuilder") as voice_builder:
+    with (
+        patch.object(start, "ProjectManager", return_value=project),
+        patch.object(start, "ConfigManager", return_value=config),
+        patch.object(standard, "_required_builders", return_value={"voice": True}),
+        patch.object(standard, "_pipeline_telemetry_artifacts", return_value=Mock()),
+        patch.object(
+            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
+        ),
+        patch.object(
+            standard.ScriptOperation,
+            "execute",
+            return_value=SimpleNamespace(text="Texto"),
+        ),
+        patch.object(standard, "VoiceBuilder") as voice_builder,
+    ):
         try:
             start.run_application(request=request)
         except ValueError as error:
@@ -683,9 +750,12 @@ def test_typed_studio_standard_preserves_paths_and_subtitle_key():
     )
 
     project = _project()
-    with patch.object(start, "ProjectManager", return_value=project) as projects, patch.object(
-        StudioExecutionCoordinator, "run_standard", return_value="studio-result"
-    ) as execute:
+    with (
+        patch.object(start, "ProjectManager", return_value=project) as projects,
+        patch.object(
+            StudioExecutionCoordinator, "run_standard", return_value="studio-result"
+        ) as execute,
+    ):
         result = start.run_application(request=request)
 
     assert result == "studio-result"
@@ -695,8 +765,7 @@ def test_typed_studio_standard_preserves_paths_and_subtitle_key():
     assert execute.call_args.kwargs["video_path"] == Path("input/source.mp4")
     assert execute.call_args.kwargs["subtitle_path"] == Path("input/source.srt")
     assert (
-        execute.call_args.kwargs["config_manager"]
-        .get_operational_profile_key()
+        execute.call_args.kwargs["config_manager"].get_operational_profile_key()
         is request.operational_profile_key
     )
     projects.assert_called_once_with(project_name=request.project_name)
@@ -722,9 +791,14 @@ def test_typed_studio_plan_is_delegated_without_reconstruction():
     )
 
     project = _project()
-    with patch.object(start, "ProjectManager", return_value=project) as projects, patch.object(
-        StudioExecutionCoordinator, "run_video_audio_srt", return_value="video-audio"
-    ) as execute:
+    with (
+        patch.object(start, "ProjectManager", return_value=project) as projects,
+        patch.object(
+            StudioExecutionCoordinator,
+            "run_video_audio_srt",
+            return_value="video-audio",
+        ) as execute,
+    ):
         result = start.run_application(request=request)
 
     assert result == "video-audio"
@@ -733,7 +807,6 @@ def test_typed_studio_plan_is_delegated_without_reconstruction():
     assert execute.call_args.kwargs["project"] is project
     projects.assert_called_once_with(project_name=request.project_name)
     assert (
-        execute.call_args.kwargs["config_manager"]
-        .get_operational_profile_key()
+        execute.call_args.kwargs["config_manager"].get_operational_profile_key()
         is request.operational_profile_key
     )

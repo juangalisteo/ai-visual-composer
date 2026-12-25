@@ -163,9 +163,9 @@ def test_project_declares_the_folder_first_position_label_and_measured_voice():
 
 def test_cloned_voice_keeps_the_synthesis_of_the_built_in_chatterbox():
     built_in = json.loads(
-        (REPOSITORY_ROOT / "config/voice_configs/chatterbox_multilingual.json").read_text(
-            encoding="utf-8"
-        )
+        (
+            REPOSITORY_ROOT / "config/voice_configs/chatterbox_multilingual.json"
+        ).read_text(encoding="utf-8")
     )
     voice = _project_document()["voice"]
     options = dict(voice["backend_options"])
@@ -187,15 +187,18 @@ def test_cloned_voice_keeps_the_synthesis_of_the_built_in_chatterbox():
     assert "loudness" not in built_in
 
 
-@pytest.mark.parametrize("key", (
-    "folder",
-    "audio_extension",
-    "menu_position",
-    "menu_label",
-    "min_reference_seconds",
-    "voice",
-    "segment_check",
-))
+@pytest.mark.parametrize(
+    "key",
+    (
+        "folder",
+        "audio_extension",
+        "menu_position",
+        "menu_label",
+        "min_reference_seconds",
+        "voice",
+        "segment_check",
+    ),
+)
 def test_every_key_is_required(tmp_path, key):
     context = _config_error(tmp_path, **{key: _REMOVE})
 
@@ -251,7 +254,9 @@ def test_menu_label_must_hold_only_the_name_field(tmp_path, label):
     assert "«menu_label»" in context.user_message
 
 
-@pytest.mark.parametrize("seconds", (0, -1, True, "6", None, float("nan"), float("inf")))
+@pytest.mark.parametrize(
+    "seconds", (0, -1, True, "6", None, float("nan"), float("inf"))
+)
 def test_min_reference_seconds_must_be_a_positive_number(tmp_path, seconds):
     context = _config_error(tmp_path, min_reference_seconds=seconds)
 
@@ -291,8 +296,20 @@ def test_voice_template_cannot_declare_the_reference(tmp_path):
     ("change", "expected"),
     (
         ({"prosody": {"speaking_rate": 1.0, "volume_gain_db": 0.0, "tono": 1}}, "tono"),
-        ({"pacing": {"letters_per_second": 0, "words_per_second": 3}}, "letters_per_second"),
-        ({"loudness": {"integrated_lufs": -16, "true_peak_dbtp": 1, "loudness_range_lu": 11}}, "true_peak_dbtp"),
+        (
+            {"pacing": {"letters_per_second": 0, "words_per_second": 3}},
+            "letters_per_second",
+        ),
+        (
+            {
+                "loudness": {
+                    "integrated_lufs": -16,
+                    "true_peak_dbtp": 1,
+                    "loudness_range_lu": 11,
+                }
+            },
+            "true_peak_dbtp",
+        ),
         ({"kind": "otro"}, "kind"),
     ),
 )
@@ -326,7 +343,14 @@ def test_missing_or_empty_folder_has_no_cloned_voices(tmp_path):
 
 def test_each_recording_is_one_voice_named_by_its_file_in_alphabetical_order(tmp_path):
     folder = tmp_path / "test_voices"
-    for name in ("zeta.wav", "Beta.WAV", "alfa.wav", "README.md", "notas.txt", "otra.mp3"):
+    for name in (
+        "zeta.wav",
+        "Beta.WAV",
+        "alfa.wav",
+        "README.md",
+        "notas.txt",
+        "otra.mp3",
+    ):
         _write_wav(folder / name, 0.1) if name.lower().endswith(".wav") else (
             folder.mkdir(exist_ok=True) or (folder / name).write_text("x")
         )
@@ -367,7 +391,9 @@ def test_configuration_of_a_cloned_voice_uses_its_recording(tmp_path):
         "audio_path": "test_voices/Prueba.wav"
     }
     voice = _project_document()["voice"]
-    assert configuration.pacing.letters_per_second == voice["pacing"]["letters_per_second"]
+    assert (
+        configuration.pacing.letters_per_second == voice["pacing"]["letters_per_second"]
+    )
     assert configuration.loudness == parse_loudness(voice["loudness"])
 
 
@@ -564,15 +590,11 @@ def _controller(terminal, settings, pipeline_mode="full"):
     "pipeline_mode",
     ("full", "audio"),
 )
-def test_a_chosen_cloned_voice_reaches_the_request_by_its_name(
-    tmp_path, pipeline_mode
-):
+def test_a_chosen_cloned_voice_reaches_the_request_by_its_name(tmp_path, pipeline_mode):
     _write_wav(tmp_path / "test_voices" / "María José.wav", 0.1)
     terminal = MenuAnswers("María José (voz clonada)")
 
-    request = _controller(
-        terminal, _settings(tmp_path), pipeline_mode
-    ).run()
+    request = _controller(terminal, _settings(tmp_path), pipeline_mode).run()
 
     assert request.route.cloned_voice == "María José"
     assert request.route.voice_config_id is None
@@ -615,11 +637,14 @@ def test_translator_request_carries_a_cloned_voice_by_its_name():
     assert _translator_route(voice_config_id="test_voice").cloned_voice is None
 
 
-@pytest.mark.parametrize("voice", (
-    {},
-    {"cloned_voice": "  "},
-    {"voice_config_id": "test_voice", "cloned_voice": "Juan"},
-))
+@pytest.mark.parametrize(
+    "voice",
+    (
+        {},
+        {"cloned_voice": "  "},
+        {"voice_config_id": "test_voice", "cloned_voice": "Juan"},
+    ),
+)
 def test_translator_request_needs_exactly_one_voice(voice):
     with pytest.raises((TypeError, ValueError)):
         _translator_route(**voice)
@@ -937,8 +962,7 @@ def test_worker_reports_a_recording_it_cannot_prepare_in_spanish():
 
     assert caught.value.kind == "configuration"
     assert caught.value.message == (
-        "no se pudo preparar la voz clonada con «voz.wav» "
-        "(RuntimeError: formato raro)."
+        "no se pudo preparar la voz clonada con «voz.wav» (RuntimeError: formato raro)."
     )
 
 
@@ -971,11 +995,24 @@ def _loud(path, seconds=6.0, amplitude=0.05, peaks=False):
 
 def _ebur128(path):
     result = subprocess.run(
-        ["ffmpeg", "-nostdin", "-hide_banner", "-i", str(path), "-af",
-         "ebur128=peak=true", "-f", "null", "-"],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-hide_banner",
+            "-i",
+            str(path),
+            "-af",
+            "ebur128=peak=true",
+            "-f",
+            "null",
+            "-",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
-    summary = result.stderr[result.stderr.rfind("Summary:"):]
+    summary = result.stderr[result.stderr.rfind("Summary:") :]
     integrated = float(summary.split("I:")[1].split("LUFS")[0])
     peak = float(summary.split("Peak:")[1].split("dBFS")[0])
     return integrated, peak
@@ -1007,7 +1044,9 @@ def test_silence_cannot_be_leveled(tmp_path):
 
 def test_ffmpeg_failure_is_a_spanish_loudness_error(tmp_path):
     with pytest.raises(LoudnessError, match="FFmpeg no pudo igualar el volumen"):
-        normalize_loudness(tmp_path / "no_existe.wav", tmp_path / "out.wav", TARGET, RATE)
+        normalize_loudness(
+            tmp_path / "no_existe.wav", tmp_path / "out.wav", TARGET, RATE
+        )
 
 
 def test_missing_measure_is_a_spanish_loudness_error(tmp_path):
@@ -1065,12 +1104,32 @@ def test_second_pass_uses_the_first_measures_and_the_declared_target(tmp_path):
 @pytest.mark.parametrize(
     ("document", "expected"),
     (
-        ({"integrated_lufs": -16, "true_peak_dbtp": 0.5, "loudness_range_lu": 11}, "true_peak_dbtp"),
-        ({"integrated_lufs": -80, "true_peak_dbtp": -1, "loudness_range_lu": 11}, "integrated_lufs"),
-        ({"integrated_lufs": -16, "true_peak_dbtp": -1, "loudness_range_lu": 0}, "loudness_range_lu"),
-        ({"integrated_lufs": True, "true_peak_dbtp": -1, "loudness_range_lu": 11}, "integrated_lufs"),
+        (
+            {"integrated_lufs": -16, "true_peak_dbtp": 0.5, "loudness_range_lu": 11},
+            "true_peak_dbtp",
+        ),
+        (
+            {"integrated_lufs": -80, "true_peak_dbtp": -1, "loudness_range_lu": 11},
+            "integrated_lufs",
+        ),
+        (
+            {"integrated_lufs": -16, "true_peak_dbtp": -1, "loudness_range_lu": 0},
+            "loudness_range_lu",
+        ),
+        (
+            {"integrated_lufs": True, "true_peak_dbtp": -1, "loudness_range_lu": 11},
+            "integrated_lufs",
+        ),
         ({"integrated_lufs": -16, "true_peak_dbtp": -1}, "loudness_range_lu"),
-        ({"integrated_lufs": -16, "true_peak_dbtp": -1, "loudness_range_lu": 11, "x": 1}, "x"),
+        (
+            {
+                "integrated_lufs": -16,
+                "true_peak_dbtp": -1,
+                "loudness_range_lu": 11,
+                "x": 1,
+            },
+            "x",
+        ),
         ([], "objeto"),
     ),
 )
@@ -1101,8 +1160,11 @@ class _StagingBackend:
         staged.write_bytes(self.source.read_bytes())
         return TtsSynthesisResult(
             staged_audio=TtsAudioArtifact(
-                path=staged, container="wav", codec="pcm_s16le",
-                sample_rate_hz=RATE, channels=1,
+                path=staged,
+                container="wav",
+                codec="pcm_s16le",
+                sample_rate_hz=RATE,
+                channels=1,
             ),
             word_timings=None,
         )
@@ -1145,7 +1207,9 @@ def _published(tmp_path, configuration):
 def test_voice_with_loudness_is_published_at_its_level(tmp_path, run_log_text):
     builder, output = _published(
         tmp_path,
-        _voice({"integrated_lufs": -16.8, "true_peak_dbtp": -1.5, "loudness_range_lu": 11}),
+        _voice(
+            {"integrated_lufs": -16.8, "true_peak_dbtp": -1.5, "loudness_range_lu": 11}
+        ),
     )
 
     integrated, peak = _ebur128(output)
@@ -1159,7 +1223,9 @@ def test_voice_with_loudness_is_published_at_its_level(tmp_path, run_log_text):
     assert list((tmp_path / "ws").iterdir()) == []
 
 
-def test_voice_without_loudness_is_published_as_the_backend_wrote_it(tmp_path, run_log_text):
+def test_voice_without_loudness_is_published_as_the_backend_wrote_it(
+    tmp_path, run_log_text
+):
     builder, output = _published(tmp_path, _voice())
 
     integrated, _ = _ebur128(output)
@@ -1176,7 +1242,13 @@ def test_loudness_failure_names_the_voice_and_never_changes_it(tmp_path, monkeyp
     with pytest.raises(OperationalError) as caught:
         _published(
             tmp_path,
-            _voice({"integrated_lufs": -16.8, "true_peak_dbtp": -1.5, "loudness_range_lu": 11}),
+            _voice(
+                {
+                    "integrated_lufs": -16.8,
+                    "true_peak_dbtp": -1.5,
+                    "loudness_range_lu": 11,
+                }
+            ),
         )
 
     context = caught.value.context
@@ -1294,17 +1366,20 @@ def test_project_declares_how_the_segments_are_checked():
     assert CHECK.threshold_db == trim["threshold_db"]
 
 
-@pytest.mark.parametrize("key", (
-    "max_rereads",
-    "threshold_db",
-    "window_seconds",
-    "word_gap_seconds",
-    "min_noise_seconds",
-    "max_word_overhang_seconds",
-    "word_similarity",
-    "max_missing_words",
-    "texts",
-))
+@pytest.mark.parametrize(
+    "key",
+    (
+        "max_rereads",
+        "threshold_db",
+        "window_seconds",
+        "word_gap_seconds",
+        "min_noise_seconds",
+        "max_word_overhang_seconds",
+        "word_similarity",
+        "max_missing_words",
+        "texts",
+    ),
+)
 def test_every_value_of_the_check_is_required(tmp_path, key):
     check = dict(_project_document()["segment_check"])
     del check[key]
@@ -1316,17 +1391,20 @@ def test_every_value_of_the_check_is_required(tmp_path, key):
     assert context.technical_metadata == {"key": "segment_check"}
 
 
-@pytest.mark.parametrize("key, value, expected", (
-    ("max_rereads", 1.5, "debe ser un número entero entre 0 y 10"),
-    ("max_rereads", True, "debe ser un número entero"),
-    ("max_rereads", 11, "entre 0 y 10"),
-    ("threshold_db", 0, "entre -120 y -1"),
-    ("window_seconds", 0, "entre 0,005 y 1"),
-    ("word_similarity", 1.5, "entre 0,1 y 1"),
-    ("min_noise_seconds", "0.05", "debe ser un número"),
-    ("max_missing_words", 1.5, "debe ser un número entero entre 0 y 50"),
-    ("max_missing_words", -1, "entre 0 y 50"),
-))
+@pytest.mark.parametrize(
+    "key, value, expected",
+    (
+        ("max_rereads", 1.5, "debe ser un número entero entre 0 y 10"),
+        ("max_rereads", True, "debe ser un número entero"),
+        ("max_rereads", 11, "entre 0 y 10"),
+        ("threshold_db", 0, "entre -120 y -1"),
+        ("window_seconds", 0, "entre 0,005 y 1"),
+        ("word_similarity", 1.5, "entre 0,1 y 1"),
+        ("min_noise_seconds", "0.05", "debe ser un número"),
+        ("max_missing_words", 1.5, "debe ser un número entero entre 0 y 50"),
+        ("max_missing_words", -1, "entre 0 y 50"),
+    ),
+)
 def test_invalid_values_of_the_check_are_config_errors(tmp_path, key, value, expected):
     check = dict(_project_document()["segment_check"])
     check[key] = value
@@ -1339,9 +1417,10 @@ def test_invalid_values_of_the_check_are_config_errors(tmp_path, key, value, exp
 def test_check_rejects_unknown_keys_and_non_objects(tmp_path):
     check = dict(_project_document()["segment_check"], timeout_seconds=30)
 
-    assert "no admite «timeout_seconds»" in _config_error(
-        tmp_path, segment_check=check
-    ).user_message
+    assert (
+        "no admite «timeout_seconds»"
+        in _config_error(tmp_path, segment_check=check).user_message
+    )
     assert "debe ser un objeto" in _config_error(tmp_path, segment_check=3).user_message
 
 
@@ -1364,8 +1443,12 @@ def test_clean_segment_is_left_as_it_is():
     frames = _tone(1.0) + _tone(KEEP, 0)
 
     verdict = analyze_segment(
-        frames, RATE, _words(("Hola", 0.0, 0.5), ("mundo.", 0.5, 1.0)),
-        "Hola mundo.", CHECK, KEEP,
+        frames,
+        RATE,
+        _words(("Hola", 0.0, 0.5), ("mundo.", 0.5, 1.0)),
+        "Hola mundo.",
+        CHECK,
+        KEEP,
     )
 
     assert verdict.action == "ok"
@@ -1377,8 +1460,12 @@ def test_sound_without_words_after_the_last_word_is_cut_keeping_the_margin():
     frames = _tone(1.0) + _tone(0.4, 0) + _tone(0.8, 12000) + _tone(KEEP, 0)
 
     verdict = analyze_segment(
-        frames, RATE, _words(("Hola", 0.0, 0.5), ("mundo.", 0.5, 1.05)),
-        "Hola mundo.", CHECK, KEEP,
+        frames,
+        RATE,
+        _words(("Hola", 0.0, 0.5), ("mundo.", 0.5, 1.05)),
+        "Hola mundo.",
+        CHECK,
+        KEEP,
     )
 
     assert verdict.action == TRIM
@@ -1387,21 +1474,30 @@ def test_sound_without_words_after_the_last_word_is_cut_keeping_the_margin():
     assert verdict.cut_to == pytest.approx(2.2, abs=0.03)
     # The last word and the same margin as the edge trim (with a short fade
     # before the cut); nothing after it.
-    assert len(verdict.frames) // 2 == pytest.approx((1.0 + KEEP) * RATE, abs=0.03 * RATE)
+    assert len(verdict.frames) // 2 == pytest.approx(
+        (1.0 + KEEP) * RATE, abs=0.03 * RATE
+    )
     assert verdict.frames[: int(1.0 * RATE) * 2] == frames[: int(1.0 * RATE) * 2]
-    assert set(verdict.frames[int((1.0 + 0.03) * RATE) * 2:]) == {0}
+    assert set(verdict.frames[int((1.0 + 0.03) * RATE) * 2 :]) == {0}
 
 
 def test_noise_closer_than_the_margin_is_cut_where_it_starts():
     frames = _tone(1.0) + _tone(0.18, 0) + _tone(0.6, 12000)
 
     verdict = analyze_segment(
-        frames, RATE, _words(("Hola.", 0.0, 1.0)), "Hola.", CHECK, KEEP,
+        frames,
+        RATE,
+        _words(("Hola.", 0.0, 1.0)),
+        "Hola.",
+        CHECK,
+        KEEP,
     )
 
     assert verdict.action == TRIM
-    assert len(verdict.frames) // 2 == pytest.approx((1.0 + KEEP) * RATE, abs=0.03 * RATE)
-    assert set(verdict.frames[int(1.17 * RATE) * 2:]) == {0}
+    assert len(verdict.frames) // 2 == pytest.approx(
+        (1.0 + KEEP) * RATE, abs=0.03 * RATE
+    )
+    assert set(verdict.frames[int(1.17 * RATE) * 2 :]) == {0}
 
 
 def test_the_cut_fades_out_and_leaves_no_click():
@@ -1409,7 +1505,12 @@ def test_the_cut_fades_out_and_leaves_no_click():
     frames = _tone(1.0) + _tone(0.2, 150) + _tone(0.8, 12000)
 
     verdict = analyze_segment(
-        frames, RATE, _words(("Hola.", 0.0, 1.0)), "Hola.", CHECK, KEEP,
+        frames,
+        RATE,
+        _words(("Hola.", 0.0, 1.0)),
+        "Hola.",
+        CHECK,
+        KEEP,
     )
 
     samples = struct.unpack(f"<{len(verdict.frames) // 2}h", verdict.frames)
@@ -1417,16 +1518,19 @@ def test_the_cut_fades_out_and_leaves_no_click():
     window = int(round(CHECK.window_seconds * RATE))
     assert verdict.action == TRIM
     # Untouched until the last window before the cut, then down to silence.
-    before = samples[cut - 2 * window:cut - window]
+    before = samples[cut - 2 * window : cut - window]
     assert max(abs(value) for value in before) > 100
-    assert max(abs(value) for value in samples[cut - 10:cut]) < 15
+    assert max(abs(value) for value in samples[cut - 10 : cut]) < 15
     assert samples[cut:] == (0,) * (len(samples) - cut)
     assert len(samples) == pytest.approx((1.0 + KEEP) * RATE, abs=0.03 * RATE)
 
 
 def test_a_repeated_ending_is_read_again():
     words = _words(
-        ("Hola", 0.0, 0.4), ("mundo.", 0.4, 1.0), ("Hola", 1.3, 1.7), ("mundo.", 1.7, 2.2)
+        ("Hola", 0.0, 0.4),
+        ("mundo.", 0.4, 1.0),
+        ("Hola", 1.3, 1.7),
+        ("mundo.", 1.7, 2.2),
     )
 
     verdict = analyze_segment(_tone(2.2), RATE, words, "Hola mundo.", CHECK, KEEP)
@@ -1501,7 +1605,11 @@ def _write_frames(path, frames):
 def _result(path, pauses=()):
     return TtsSynthesisResult(
         staged_audio=TtsAudioArtifact(
-            path=path, container="wav", codec="pcm_s16le", sample_rate_hz=RATE, channels=1
+            path=path,
+            container="wav",
+            codec="pcm_s16le",
+            sample_rate_hz=RATE,
+            channels=1,
         ),
         word_timings=None,
         pauses=pauses,
@@ -1518,10 +1626,16 @@ def _two_segments(tmp_path, second=None, seed=None):
     start = len(first) // 2 / RATE
     result = _result(path, (TtsPause(start, start + 0.35),))
     voice = load_tts_voice_configuration(
-        {**_project_document()["voice"], "voice_id": "Juan", "display_name": "Juan",
-         "backend_options": {**_project_document()["voice"]["backend_options"],
-                             "reference": {"audio_path": "x.wav"}},
-         **({} if seed is None else {"seed": seed})}
+        {
+            **_project_document()["voice"],
+            "voice_id": "Juan",
+            "display_name": "Juan",
+            "backend_options": {
+                **_project_document()["voice"]["backend_options"],
+                "reference": {"audio_path": "x.wav"},
+            },
+            **({} if seed is None else {"seed": seed}),
+        }
     ).voice
     request = TtsSynthesisRequest(
         text="Hola mundo.\n\nAdiós.",
@@ -1644,7 +1758,9 @@ def test_a_segment_still_wrong_after_every_reading_stops_in_spanish(tmp_path):
         f"{CHECK.max_rereads + 1} lecturas (palabras de más: «Adiós.»)."
     )
     assert "no cambia de voz por su cuenta" in context.recommended_action
-    assert [seed for _, seed in backend.calls] == list(range(11, 11 + CHECK.max_rereads))
+    assert [seed for _, seed in backend.calls] == list(
+        range(11, 11 + CHECK.max_rereads)
+    )
 
 
 def test_voice_builder_checks_only_a_voice_that_declares_the_check(tmp_path):
@@ -1678,9 +1794,17 @@ def test_whisper_reads_every_segment_in_one_process(tmp_path, monkeypatch):
         folder = Path(command[command.index("--output_dir") + 1])
         for name in ("trozo_001", "trozo_002"):
             (folder / f"{name}.json").write_text(
-                json.dumps({"segments": [{"words": [
-                    {"word": " Hola", "start": 0.0, "end": 0.4},
-                ]}]}),
+                json.dumps(
+                    {
+                        "segments": [
+                            {
+                                "words": [
+                                    {"word": " Hola", "start": 0.0, "end": 0.4},
+                                ]
+                            }
+                        ]
+                    }
+                ),
                 encoding="utf-8",
             )
         return subprocess.CompletedProcess(command, 0, "")
@@ -1741,10 +1865,16 @@ def _batch(tmp_path, *phrases, seed=None):
         _write_frames(path, frames)
         results.append(_result(path, tuple(pauses)))
     voice = load_tts_voice_configuration(
-        {**_project_document()["voice"], "voice_id": "Juan", "display_name": "Juan",
-         "backend_options": {**_project_document()["voice"]["backend_options"],
-                             "reference": {"audio_path": "x.wav"}},
-         **({} if seed is None else {"seed": seed})}
+        {
+            **_project_document()["voice"],
+            "voice_id": "Juan",
+            "display_name": "Juan",
+            "backend_options": {
+                **_project_document()["voice"]["backend_options"],
+                "reference": {"audio_path": "x.wav"},
+            },
+            **({} if seed is None else {"seed": seed}),
+        }
     ).voice
     request = TtsBatchSynthesisRequest(
         texts=tuple(text for text, _ in phrases),
@@ -1766,11 +1896,13 @@ def test_batch_check_hears_every_phrase_in_one_whisper_process(tmp_path, run_log
         ("Hola mundo.\n\nAdiós.", [CLEAN_HELLO, CLEAN_BYE]),
         ("Gracias.", [CLEAN_BYE]),
     )
-    whisper = _Whisper({
-        "frase_001_trozo_001.wav": HELLO,
-        "frase_001_trozo_002.wav": BYE,
-        "frase_002_trozo_001.wav": THANKS,
-    })
+    whisper = _Whisper(
+        {
+            "frase_001_trozo_001.wav": HELLO,
+            "frase_001_trozo_002.wav": BYE,
+            "frase_002_trozo_001.wav": THANKS,
+        }
+    )
 
     checked = ClonedSegmentCheck(CHECK, transcribe=whisper).apply_many(
         results, request, _CheckBackend(()), "la voz «Juan»"
@@ -1778,9 +1910,13 @@ def test_batch_check_hears_every_phrase_in_one_whisper_process(tmp_path, run_log
 
     assert checked == results
     assert checked[0] is results[0] and checked[1] is results[1]
-    assert whisper.files == [[
-        "frase_001_trozo_001.wav", "frase_001_trozo_002.wav", "frase_002_trozo_001.wav",
-    ]]
+    assert whisper.files == [
+        [
+            "frase_001_trozo_001.wav",
+            "frase_001_trozo_002.wav",
+            "frase_002_trozo_001.wav",
+        ]
+    ]
     assert "2 frases, 3 trozos, 0 recortados, 0 lecturas de nuevo" in run_log_text()
 
 
@@ -1791,11 +1927,13 @@ def test_batch_check_cuts_only_the_phrase_with_noise(tmp_path, run_log_text):
         ("Hola mundo.\n\nAdiós.", [CLEAN_HELLO, CLEAN_BYE]),
         ("Gracias.", [noisy]),
     )
-    whisper = _Whisper({
-        "frase_001_trozo_001.wav": HELLO,
-        "frase_001_trozo_002.wav": BYE,
-        "frase_002_trozo_001.wav": THANKS,
-    })
+    whisper = _Whisper(
+        {
+            "frase_001_trozo_001.wav": HELLO,
+            "frase_001_trozo_002.wav": BYE,
+            "frase_002_trozo_001.wav": THANKS,
+        }
+    )
 
     checked = ClonedSegmentCheck(CHECK, transcribe=whisper).apply_many(
         results, request, _CheckBackend(()), "la voz «Juan»"
@@ -1813,7 +1951,9 @@ def test_batch_check_cuts_only_the_phrase_with_noise(tmp_path, run_log_text):
     ) in run_log_text()
 
 
-def test_batch_check_reads_every_wrong_segment_again_with_one_load(tmp_path, run_log_text):
+def test_batch_check_reads_every_wrong_segment_again_with_one_load(
+    tmp_path, run_log_text
+):
     results, request = _batch(
         tmp_path,
         ("Hola mundo.\n\nAdiós.", [CLEAN_HELLO, CLEAN_BYE]),
@@ -1855,10 +1995,12 @@ def test_batch_segment_still_wrong_names_its_phrase_in_spanish(tmp_path):
     results, request = _batch(
         tmp_path, ("Hola.", [CLEAN_BYE]), ("Adiós.", [CLEAN_BYE]), seed=10
     )
-    rounds = [{"frase_001_trozo_001.wav": _words(("Hola.", 0.0, 0.6)),
-               "frase_002_trozo_001.wav": REPEATED_BYE}] + [
-        {"frase_002_trozo_001.wav": REPEATED_BYE} for _ in range(CHECK.max_rereads)
-    ]
+    rounds = [
+        {
+            "frase_001_trozo_001.wav": _words(("Hola.", 0.0, 0.6)),
+            "frase_002_trozo_001.wav": REPEATED_BYE,
+        }
+    ] + [{"frase_002_trozo_001.wav": REPEATED_BYE} for _ in range(CHECK.max_rereads)]
     backend = _CheckBackend([_tone(0.5)] * CHECK.max_rereads)
 
     with pytest.raises(OperationalError) as caught:
@@ -1872,7 +2014,9 @@ def test_batch_segment_still_wrong_names_its_phrase_in_spanish(tmp_path):
         f"en {CHECK.max_rereads + 1} lecturas (palabras de más: «Adiós.»)."
     )
     assert context.technical_metadata == {
-        "segment": 1, "readings": CHECK.max_rereads + 1, "phrase": 2,
+        "segment": 1,
+        "readings": CHECK.max_rereads + 1,
+        "phrase": 2,
     }
     assert "no cambia de voz por su cuenta" in context.recommended_action
 
@@ -1899,7 +2043,10 @@ class _BatchBackend:
 
 def _cloned(configuration, check):
     return ClonedVoiceConfiguration(
-        **{name: getattr(configuration, name) for name in ("voice", "display_name", "loudness")},
+        **{
+            name: getattr(configuration, name)
+            for name in ("voice", "display_name", "loudness")
+        },
         segment_check=check,
     )
 
@@ -1932,7 +2079,11 @@ def test_build_many_levels_every_phrase_with_the_same_gain(tmp_path, run_log_tex
     loud = _loud(tmp_path / "fuerte.wav", amplitude=0.1)
     quiet = _loud(tmp_path / "suave.wav", amplitude=0.04)
     difference = _ebur128(loud)[0] - _ebur128(quiet)[0]
-    loudness = {"integrated_lufs": -16.9, "true_peak_dbtp": -1.5, "loudness_range_lu": 11}
+    loudness = {
+        "integrated_lufs": -16.9,
+        "true_peak_dbtp": -1.5,
+        "loudness_range_lu": 11,
+    }
     outputs = [tmp_path / "frase_1.wav", tmp_path / "frase_2.wav"]
 
     VoiceBuilder(

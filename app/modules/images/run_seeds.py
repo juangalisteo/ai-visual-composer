@@ -21,7 +21,7 @@ from app.shared.operational_error import create_operational_error
 SEED_MODES = ("random", "fixed")
 # Upper bound (excluded) of a drawn seed: an integer every JSON reader keeps
 # exact, with room for seed + scene number in Flux.
-RANDOM_SEED_LIMIT = 2 ** 52
+RANDOM_SEED_LIMIT = 2**52
 
 
 @dataclass(frozen=True)
@@ -51,9 +51,7 @@ class RunSeeds:
     def describe(self):
         """Text of the record and of the summary."""
         if self.drawn:
-            return (
-                f"{self.image_base} (aleatoria; la escena N usa la semilla + N)"
-            )
+            return f"{self.image_base} (aleatoria; la escena N usa la semilla + N)"
         return f"{self.image_base} (fija, del perfil)"
 
 
@@ -63,9 +61,7 @@ def resolve_run_seeds(profile, draw=None):
     CONFIG error in Spanish if ``seed_mode`` or ``seed`` is missing or wrong.
     """
     images = profile.get("images") if isinstance(profile, dict) else None
-    profile_id = (
-        profile.get("profile_id", "") if isinstance(profile, dict) else ""
-    )
+    profile_id = profile.get("profile_id", "") if isinstance(profile, dict) else ""
     mode = images.get("seed_mode") if isinstance(images, dict) else None
     if mode not in SEED_MODES:
         raise create_operational_error(
@@ -95,9 +91,7 @@ def profile_image_seed(profile):
     images = profile.get("images") if isinstance(profile, dict) else None
     seed = images.get("seed") if isinstance(images, dict) else None
     if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
-        profile_id = (
-            profile.get("profile_id", "") if isinstance(profile, dict) else ""
-        )
+        profile_id = profile.get("profile_id", "") if isinstance(profile, dict) else ""
         raise create_operational_error(
             family="CONFIG",
             user_message=(

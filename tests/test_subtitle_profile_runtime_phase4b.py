@@ -39,9 +39,7 @@ class _FontManager:
 
 
 class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
-    COMPONENTS = (
-        ProfileComponent.GUION,
-    )
+    COMPONENTS = (ProfileComponent.GUION,)
     # (format, cue mode)
     STYLES = (
         ("horizontal", "single_line"),
@@ -205,9 +203,9 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
                 alternative_path = root / alternative_key.relative_path
                 alternative_path.parent.mkdir(parents=True)
                 alternative_path.write_text(
-                    (
-                        Path("config/profiles") / alternative_key.relative_path
-                    ).read_text(encoding="utf-8"),
+                    (Path("config/profiles") / alternative_key.relative_path).read_text(
+                        encoding="utf-8"
+                    ),
                     encoding="utf-8",
                 )
 

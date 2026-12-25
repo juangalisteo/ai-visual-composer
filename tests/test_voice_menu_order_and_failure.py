@@ -229,7 +229,7 @@ def test_voice_menu_is_the_same_wherever_a_voice_is_chosen(pipeline_mode):
     assert request.route.voice_config_id == "chatterbox_multilingual"
     shown = [message.strip("\n") for message in terminal.messages]
     # The voices, and then «Volver», last as in every menu (VOLVER).
-    assert shown[-len(CURRENT_MENU) - 1:] == [
+    assert shown[-len(CURRENT_MENU) - 1 :] == [
         line.strip("\n") for line in CURRENT_MENU
     ] + [f"{len(CURRENT_MENU)}. Volver"]
 

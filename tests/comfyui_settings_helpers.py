@@ -16,7 +16,9 @@ def cleanup_settings(pending_file, attempts=1, wait=0.0):
     )
 
 
-def comfyui_settings(input_directory, output_directory, cleanup_after_copy, pending_file, **retry):
+def comfyui_settings(
+    input_directory, output_directory, cleanup_after_copy, pending_file, **retry
+):
     return ComfyUISettings(
         input_directory=Path(input_directory),
         output_directory=Path(output_directory),

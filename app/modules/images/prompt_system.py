@@ -25,9 +25,7 @@ class OperationalPromptRule:
     def estimated_token_cost(
         self,
     ) -> int:
-        return estimate_conservative_tokens(
-            self.text
-        )
+        return estimate_conservative_tokens(self.text)
 
 
 @dataclass(frozen=True)
@@ -74,9 +72,7 @@ class ImagePromptTexts:
 
         return cls(
             base_visual_identity=text(identity, identity_path, "base_visual"),
-            cinematic_operational_identity=text(
-                identity, identity_path, "cinematic"
-            ),
+            cinematic_operational_identity=text(identity, identity_path, "cinematic"),
             human_subject_cues=require_prompt_texts(
                 rules, "human_subject_cues", prompts, IMAGE_RULES
             ),
@@ -84,51 +80,33 @@ class ImagePromptTexts:
             human_anatomy_policy=text(rules, IMAGE_RULES, "human_anatomy"),
             human_wardrobe_policy=text(rules, IMAGE_RULES, "human_wardrobe"),
             no_extra_people_policy=text(rules, IMAGE_RULES, "no_extra_people"),
-            cinematic_operational_restrictions=text(
-                rules, IMAGE_RULES, "no_text"
-            ),
-            non_human_scene_policies=_non_human_scene_policies(
-                rules, prompts
-            ),
+            cinematic_operational_restrictions=text(rules, IMAGE_RULES, "no_text"),
+            non_human_scene_policies=_non_human_scene_policies(rules, prompts),
         )
 
 
 def mentions_human_subject(value, cues):
     """True when ``value`` (lowercase text) has one of ``cues`` as a word."""
     normalized = "".join(
-        character
-        if character.isalnum()
-        else " "
-        for character in value
+        character if character.isalnum() else " " for character in value
     )
     padded = f" {normalized} "
-    return any(
-        f" {cue} " in padded
-        for cue in cues
-    )
+    return any(f" {cue} " in padded for cue in cues)
 
 
 def _non_human_scene_policies(rules, prompts):
     directions = rules.get("non_human_directions")
     if not isinstance(directions, list) or not directions:
-        require_prompt_texts(
-            rules, "non_human_directions", prompts, IMAGE_RULES
-        )
+        require_prompt_texts(rules, "non_human_directions", prompts, IMAGE_RULES)
     policies = []
     for direction in directions:
         if not isinstance(direction, dict):
             direction = {}
         policies.append(
             (
-                require_prompt_text(
-                    direction, "category", prompts, IMAGE_RULES
-                ),
-                require_prompt_texts(
-                    direction, "cues", prompts, IMAGE_RULES
-                ),
-                require_prompt_text(
-                    direction, "text", prompts, IMAGE_RULES
-                ),
+                require_prompt_text(direction, "category", prompts, IMAGE_RULES),
+                require_prompt_texts(direction, "cues", prompts, IMAGE_RULES),
+                require_prompt_text(direction, "text", prompts, IMAGE_RULES),
             )
         )
     return tuple(policies)
@@ -161,18 +139,10 @@ class ImagePromptSystem:
             )
         return self._texts
 
-    def compose_cinematic_backend_prompt(
-        self,
-        positive_prompt
-    ):
-        return self.compose_cinematic_backend_prompt_with_parts(
-            positive_prompt
-        ).prompt
+    def compose_cinematic_backend_prompt(self, positive_prompt):
+        return self.compose_cinematic_backend_prompt_with_parts(positive_prompt).prompt
 
-    def compose_cinematic_backend_prompt_with_parts(
-        self,
-        positive_prompt
-    ):
+    def compose_cinematic_backend_prompt_with_parts(self, positive_prompt):
         rules = tuple(
             rule
             for rule in (
@@ -180,9 +150,7 @@ class ImagePromptSystem:
                     rule,
                     positive_prompt,
                 )
-                for rule in self.operational_rules_for_prompt(
-                    positive_prompt
-                )
+                for rule in self.operational_rules_for_prompt(positive_prompt)
             )
             if rule is not None
         )
@@ -202,10 +170,7 @@ class ImagePromptSystem:
             )
         )
         return OperationalPromptComposition(
-            prompt=", ".join(
-                part
-                for _, part in parts
-            ),
+            prompt=", ".join(part for _, part in parts),
             parts=parts,
             rules=rules,
         )
@@ -222,13 +187,9 @@ class ImagePromptSystem:
         """
         if rule.category != "identity":
             return rule
-        scene = _comparable(
-            positive_prompt
-        )
+        scene = _comparable(positive_prompt)
         fragments = tuple(
-            fragment.strip()
-            for fragment in rule.text.split(",")
-            if fragment.strip()
+            fragment.strip() for fragment in rule.text.split(",") if fragment.strip()
         )
         kept = tuple(
             fragment
@@ -251,12 +212,7 @@ class ImagePromptSystem:
         self,
         positive_prompt,
     ) -> tuple[OperationalPromptRule, ...]:
-        human_subject = self._contains_human_subject(
-            str(
-                positive_prompt
-                or ""
-            ).lower()
-        )
+        human_subject = self._contains_human_subject(str(positive_prompt or "").lower())
         rules = [
             self._rule(
                 "identity.base_visual",
@@ -315,13 +271,9 @@ class ImagePromptSystem:
                     self.texts.no_extra_people_policy,
                 )
             )
-            direction_rule = self._non_human_direction_rule(
-                positive_prompt
-            )
+            direction_rule = self._non_human_direction_rule(positive_prompt)
             if direction_rule is not None:
-                rules.append(
-                    direction_rule
-                )
+                rules.append(direction_rule)
         rules.append(
             self._rule(
                 "safety.no_text",
@@ -332,18 +284,13 @@ class ImagePromptSystem:
                 self.texts.cinematic_operational_restrictions,
             )
         )
-        return tuple(
-            rules
-        )
+        return tuple(rules)
 
     def _non_human_direction_rule(
         self,
         positive_prompt,
     ) -> OperationalPromptRule | None:
-        prompt = str(
-            positive_prompt
-            or ""
-        ).lower()
+        prompt = str(positive_prompt or "").lower()
         for category, cues, text in self.texts.non_human_scene_policies:
             if self._contains_any(
                 prompt,
@@ -381,18 +328,12 @@ class ImagePromptSystem:
             text=text,
         )
 
-    def _dedupe_labeled_prompt_parts(
-        self,
-        parts
-    ):
+    def _dedupe_labeled_prompt_parts(self, parts):
         seen = set()
         result = []
 
         for category, part in parts:
-            part = str(
-                part
-                or ""
-            ).strip()
+            part = str(part or "").strip()
 
             if not part:
                 continue
@@ -402,9 +343,7 @@ class ImagePromptSystem:
             if key in seen:
                 continue
 
-            seen.add(
-                key
-            )
+            seen.add(key)
             result.append(
                 (
                     category,
@@ -412,62 +351,35 @@ class ImagePromptSystem:
                 )
             )
 
-        return tuple(
-            result
-        )
+        return tuple(result)
 
-    def non_human_visual_direction(
-        self,
-        positive_prompt
-    ):
-        prompt = str(
-            positive_prompt
-            or ""
-        ).lower()
+    def non_human_visual_direction(self, positive_prompt):
+        prompt = str(positive_prompt or "").lower()
 
         if self._contains_human_subject(prompt):
             return ""
 
         for _, cues, policy in self.texts.non_human_scene_policies:
-            if self._contains_any(
-                prompt,
-                cues
-            ):
+            if self._contains_any(prompt, cues):
                 return policy
 
         return ""
 
-    def _contains_any(
-        self,
-        value,
-        cues
-    ):
-        return any(
-            cue in value
-            for cue in cues
-        )
+    def _contains_any(self, value, cues):
+        return any(cue in value for cue in cues)
 
-    def _contains_human_subject(
-        self,
-        value
-    ):
+    def _contains_human_subject(self, value):
         return mentions_human_subject(
             value,
             self.texts.human_subject_cues,
         )
 
-    def dedupe_prompt_parts(
-        self,
-        parts
-    ):
+    def dedupe_prompt_parts(self, parts):
         seen = set()
         result = []
 
         for part in parts:
-            part = str(
-                part
-                or ""
-            ).strip()
+            part = str(part or "").strip()
 
             if not part:
                 continue
@@ -477,12 +389,8 @@ class ImagePromptSystem:
             if key in seen:
                 continue
 
-            seen.add(
-                key
-            )
-            result.append(
-                part
-            )
+            seen.add(key)
+            result.append(part)
 
         return result
 
@@ -499,7 +407,11 @@ def _comparable(text):
 
 
 def _says(text, part):
-    return bool(part) and re.search(
-        rf"(?<!\w){re.escape(part)}(?:e?s)?(?!\w)",
-        text,
-    ) is not None
+    return (
+        bool(part)
+        and re.search(
+            rf"(?<!\w){re.escape(part)}(?:e?s)?(?!\w)",
+            text,
+        )
+        is not None
+    )

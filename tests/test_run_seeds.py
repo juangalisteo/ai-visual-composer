@@ -41,8 +41,12 @@ def test_random_draws_one_seed_and_every_seed_comes_from_it():
 def test_random_draws_a_new_seed_in_each_run():
     draws = iter((11, 22))
 
-    first = resolve_run_seeds(_profile(seed_mode="random", seed=1000), draw=lambda: next(draws))
-    second = resolve_run_seeds(_profile(seed_mode="random", seed=1000), draw=lambda: next(draws))
+    first = resolve_run_seeds(
+        _profile(seed_mode="random", seed=1000), draw=lambda: next(draws)
+    )
+    second = resolve_run_seeds(
+        _profile(seed_mode="random", seed=1000), draw=lambda: next(draws)
+    )
 
     assert (first.image_base, second.image_base) == (11, 22)
 
@@ -70,7 +74,9 @@ def test_the_record_says_the_seed_and_its_mode():
     assert RunSeeds(mode="random", image_base=77, retry_base=77).describe() == (
         "77 (aleatoria; la escena N usa la semilla + N)"
     )
-    assert RunSeeds(mode="fixed", image_base=1000).describe() == "1000 (fija, del perfil)"
+    assert (
+        RunSeeds(mode="fixed", image_base=1000).describe() == "1000 (fija, del perfil)"
+    )
 
 
 @pytest.mark.parametrize("mode", [None, "aleatoria", "Random", "", 1])
@@ -102,7 +108,9 @@ def test_profile_image_seed_reads_the_seed_of_the_profile():
 
 @pytest.mark.parametrize("component", ["guion"])
 @pytest.mark.parametrize("profile_format", ["horizontal", "vertical"])
-def test_the_repository_profiles_draw_a_new_seed_in_each_video(component, profile_format):
+def test_the_repository_profiles_draw_a_new_seed_in_each_video(
+    component, profile_format
+):
     path = (
         REPOSITORY_ROOT
         / "config"

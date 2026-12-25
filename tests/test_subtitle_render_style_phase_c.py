@@ -17,7 +17,6 @@ from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 
 
 class SubtitleRenderStylePhaseCTest(unittest.TestCase):
-
     VALID_STYLE = {
         "font": "unisans",
         "font_size": 14,
@@ -159,7 +158,9 @@ class SubtitleRenderStylePhaseCTest(unittest.TestCase):
 
             with self.assertRaises(OperationalError) as captured:
                 SubtitleProfileResolver(root).discover_profiles_for_family(
-                    "guion", "vertical", "estandar",
+                    "guion",
+                    "vertical",
+                    "estandar",
                 )
             self.assertEqual("VALIDATION", captured.exception.context.family)
             self.assertIsInstance(captured.exception.__cause__, ValueError)
@@ -188,9 +189,15 @@ class SubtitleRenderStylePhaseCTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "profiles"
             key = SubtitleProfileKey(
-                "guion", "vertical", "modo_conciencia_palabra_unica", "design",
+                "guion",
+                "vertical",
+                "modo_conciencia_palabra_unica",
+                "design",
             )
-            path = root / "guion/vertical/design/subtitulos/modo_conciencia_palabra_unica.json"
+            path = (
+                root
+                / "guion/vertical/design/subtitulos/modo_conciencia_palabra_unica.json"
+            )
             path.parent.mkdir(parents=True)
             data = json.loads(
                 Path(

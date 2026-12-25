@@ -13,7 +13,6 @@ from app.managers.pipeline_summary import PipelineSummary
 
 
 class _Clock:
-
     def __init__(self, *values):
         self._values = iter(values)
 
@@ -22,7 +21,6 @@ class _Clock:
 
 
 class _MediaProbe:
-
     def __init__(self, duration):
         self.duration = duration
         self.paths = []
@@ -33,7 +31,6 @@ class _MediaProbe:
 
 
 class PipelineTelemetryTest(unittest.TestCase):
-
     def test_artifact_paths_are_immutable_technical_paths(self):
         artifacts = PipelineTelemetryArtifacts(
             storyboard_path="storyboard.json",
@@ -47,9 +44,7 @@ class PipelineTelemetryTest(unittest.TestCase):
             artifacts.audio_path = Path("other.mp3")
 
     def test_measure_stage_returns_result_and_elapsed_seconds(self):
-        telemetry = PipelineTelemetry(
-            clock=_Clock(10.0, 12.5)
-        )
+        telemetry = PipelineTelemetry(clock=_Clock(10.0, 12.5))
 
         result, elapsed = telemetry.measure_stage(
             lambda value: value * 2,
@@ -60,21 +55,15 @@ class PipelineTelemetryTest(unittest.TestCase):
         self.assertEqual(2.5, elapsed)
 
     def test_measure_stage_preserves_function_exception(self):
-        telemetry = PipelineTelemetry(
-            clock=_Clock(10.0)
-        )
+        telemetry = PipelineTelemetry(clock=_Clock(10.0))
 
         with self.assertRaisesRegex(ValueError, "original"):
-            telemetry.measure_stage(
-                self._raise_original_error
-            )
+            telemetry.measure_stage(self._raise_original_error)
 
     def test_complete_orders_known_stages_and_never_lowers_total(self):
         summary = PipelineSummary("telemetry")
         summary.set_total_time(10.0)
-        telemetry = PipelineTelemetry(
-            clock=_Clock(5.0)
-        )
+        telemetry = PipelineTelemetry(clock=_Clock(5.0))
 
         with patch.object(summary, "print") as print_summary:
             telemetry.complete(
@@ -141,9 +130,7 @@ class PipelineTelemetryTest(unittest.TestCase):
     def test_complete_without_artifacts_keeps_the_summary(self):
         summary = PipelineSummary("telemetry")
         summary.set_media_duration(4.0)
-        telemetry = PipelineTelemetry(
-            clock=_Clock(7.0)
-        )
+        telemetry = PipelineTelemetry(clock=_Clock(7.0))
 
         with patch.object(summary, "print") as print_summary:
             telemetry.complete(

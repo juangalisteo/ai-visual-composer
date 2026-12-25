@@ -19,7 +19,6 @@ from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 
 
 class OperationalErrorAdaptersTest(unittest.TestCase):
-
     def test_missing_and_invalid_general_json_are_contextualized(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -60,9 +59,7 @@ class OperationalErrorAdaptersTest(unittest.TestCase):
     def test_missing_operational_and_subtitle_keys_are_profile_errors(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            operational_key = OperationalProfileKey(
-                "guion", "vertical", "test_profile"
-            )
+            operational_key = OperationalProfileKey("guion", "vertical", "test_profile")
             subtitle_key = SubtitleProfileKey(
                 "guion", "vertical", "test_profile", "estandar"
             )
@@ -97,15 +94,15 @@ class OperationalErrorAdaptersTest(unittest.TestCase):
                 ProfileResolver(root).resolve_operational(key)
 
         self.assertEqual("AMBIGUITY", caught.exception.context.family)
-        self.assertEqual(2, len(caught.exception.context.technical_metadata["candidates"]))
+        self.assertEqual(
+            2, len(caught.exception.context.technical_metadata["candidates"])
+        )
         self.assertIsInstance(caught.exception.__cause__, ValueError)
 
     def test_invalid_subtitle_contract_is_a_validation_error(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            key = SubtitleProfileKey(
-                "guion", "vertical", "test_profile", "estandar"
-            )
+            key = SubtitleProfileKey("guion", "vertical", "test_profile", "estandar")
             path = root / key.relative_path
             path.parent.mkdir(parents=True)
             path.write_text(
@@ -151,12 +148,15 @@ class OperationalErrorAdaptersTest(unittest.TestCase):
                 subtitle_profile_key=None,
                 route=StandardExecutionRequest(pipeline_mode="full"),
             )
-            with patch.dict(os.environ, {}, clear=True), patch(
-                "main.RunController"
-            ) as controller_mock, patch(
-                "main.run_application",
-                side_effect=error,
-            ), patch("builtins.print") as print_mock:
+            with (
+                patch.dict(os.environ, {}, clear=True),
+                patch("main.RunController") as controller_mock,
+                patch(
+                    "main.run_application",
+                    side_effect=error,
+                ),
+                patch("builtins.print") as print_mock,
+            ):
                 controller_mock.return_value.run.return_value = request
 
                 result = main.main()

@@ -43,9 +43,7 @@ def test_navigation_keeps_studio_menu_order_and_return_types():
     terminal = MenuAnswers("EXPORTAR SRT", "CONVERTIR", "Sí")
     navigation = Navigation(terminal, lambda: pytest.fail("No debe cancelar"))
 
-    assert navigation.select_studio_input_mode() == (
-        StudioInputMode.EXPORTAR_SRT.value
-    )
+    assert navigation.select_studio_input_mode() == (StudioInputMode.EXPORTAR_SRT.value)
     assert navigation.select_studio_subtitle_export_mode() is (
         StudioSubtitleExportMode.CONVERTIR
     )

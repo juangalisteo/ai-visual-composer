@@ -23,7 +23,6 @@ from app.shared.operational_error import OperationalError
 
 
 class VideoRenderPublicationTest(unittest.TestCase):
-
     def make_config(
         self,
         width=1080,
@@ -58,35 +57,26 @@ class VideoRenderPublicationTest(unittest.TestCase):
             "MC_PROFILE_PATH": "C:/arbitrary/profile.json",
         }
 
-        with tempfile.TemporaryDirectory() as directory, patch.dict(
-            os.environ,
-            environment,
-            clear=True
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict(os.environ, environment, clear=True),
         ):
             output_path = Path(directory) / "video" / "final.mp4"
             diagnostics = FFmpegDiagnostics(
                 output_path=output_path,
                 scene_count=2,
-                config_manager=ConfigManager(
-                    operational_profile_key=profile_key
-                ),
+                config_manager=ConfigManager(operational_profile_key=profile_key),
             )
-            persisted = json.loads(
-                diagnostics.path.read_text(
-                    encoding="utf-8"
-                )
-            )
+            persisted = json.loads(diagnostics.path.read_text(encoding="utf-8"))
 
         self.assertEqual(
             {
                 "component": "guion",
                 "format": "vertical",
                 "profile_id": "guion_vertical",
-                "path": str(
-                    ProfileResolver().resolve_operational(profile_key)
-                ),
+                "path": str(ProfileResolver().resolve_operational(profile_key)),
             },
-            persisted["profile"]
+            persisted["profile"],
         )
 
     def test_failed_render_keeps_final_path_unpublished(self):
@@ -115,9 +105,7 @@ class VideoRenderPublicationTest(unittest.TestCase):
                 scene_count=1,
             )
 
-            with patch(
-                "app.modules.video.video_render_service.Runner"
-            ) as runner_class:
+            with patch("app.modules.video.video_render_service.Runner") as runner_class:
                 runner_class.return_value.run.side_effect = (
                     subprocess.CalledProcessError(
                         12,
@@ -134,8 +122,12 @@ class VideoRenderPublicationTest(unittest.TestCase):
                     )
 
             self.assertEqual("FFMPEG", caught.exception.context.family)
-            self.assertEqual(str(diagnostics.path), caught.exception.context.diagnostic_reference)
-            self.assertIsInstance(caught.exception.__cause__, subprocess.CalledProcessError)
+            self.assertEqual(
+                str(diagnostics.path), caught.exception.context.diagnostic_reference
+            )
+            self.assertIsInstance(
+                caught.exception.__cause__, subprocess.CalledProcessError
+            )
 
             self.assertFalse(final_path.exists())
             self.assertTrue(render_path.exists())
@@ -173,14 +165,17 @@ class VideoRenderPublicationTest(unittest.TestCase):
                 render_path.write_bytes(b"valid")
                 return SimpleNamespace(stderr="")
 
-            with patch.object(
-                VideoRenderService,
-                "run",
-                side_effect=render_file,
-            ), patch.object(
-                VideoRenderService,
-                "validate",
-            ) as validate:
+            with (
+                patch.object(
+                    VideoRenderService,
+                    "run",
+                    side_effect=render_file,
+                ),
+                patch.object(
+                    VideoRenderService,
+                    "validate",
+                ) as validate,
+            ):
                 VideoRenderService().render_final(
                     build_context=context,
                     artifacts=artifacts,
@@ -223,15 +218,19 @@ class VideoRenderPublicationTest(unittest.TestCase):
                 render_path.write_bytes(b"wrong-duration")
                 return SimpleNamespace(stderr="")
 
-            with patch.object(
-                VideoRenderService,
-                "run",
-                side_effect=render_file,
-            ), patch.object(
-                VideoRenderService,
-                "validate",
-                side_effect=RuntimeError("wrong duration"),
-            ), self.assertRaisesRegex(RuntimeError, "wrong duration"):
+            with (
+                patch.object(
+                    VideoRenderService,
+                    "run",
+                    side_effect=render_file,
+                ),
+                patch.object(
+                    VideoRenderService,
+                    "validate",
+                    side_effect=RuntimeError("wrong duration"),
+                ),
+                self.assertRaisesRegex(RuntimeError, "wrong duration"),
+            ):
                 VideoRenderService().render_final(
                     build_context=context,
                     artifacts=artifacts,
@@ -246,10 +245,13 @@ class VideoRenderPublicationTest(unittest.TestCase):
             output_path = Path(temporary_directory) / "video.mp4"
             output_path.write_bytes(b"video")
 
-            with patch(
-                "app.modules.video.video_validator.MediaProbe.get_duration",
-                return_value=3.0,
-            ), self.assertRaises(OperationalError) as caught:
+            with (
+                patch(
+                    "app.modules.video.video_validator.MediaProbe.get_duration",
+                    return_value=3.0,
+                ),
+                self.assertRaises(OperationalError) as caught,
+            ):
                 VideoValidator().validate(
                     output_path=output_path,
                     expected_duration=4.0,

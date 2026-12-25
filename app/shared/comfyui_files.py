@@ -76,9 +76,7 @@ class ComfyUISettings:
         """The folders this program creates in ComfyUI, input first."""
         return tuple(
             self.input_directory / name for name in self.cleanup.input_folders
-        ) + tuple(
-            self.output_directory / name for name in self.cleanup.output_folders
-        )
+        ) + tuple(self.output_directory / name for name in self.cleanup.output_folders)
 
 
 def load_comfyui_settings(path=COMFYUI_SETTINGS_PATH) -> ComfyUISettings:
@@ -152,13 +150,10 @@ def _cleanup_settings(document, path):
             path,
             key="cleanup.pending_file",
         )
-    folders = _require_key(
-        section, "program_folders", path, "cleanup.program_folders"
-    )
+    folders = _require_key(section, "program_folders", path, "cleanup.program_folders")
     if not isinstance(folders, dict):
         raise _config_error(
-            f"En «{_display(path)}», «cleanup.program_folders» debe ser un "
-            "objeto.",
+            f"En «{_display(path)}», «cleanup.program_folders» debe ser un objeto.",
             "Escriba en «input_directory» y «output_directory» los nombres de "
             "las carpetas que crea el programa en ComfyUI.",
             path,
@@ -212,11 +207,7 @@ class ComfyUIJobFolder:
     def before_creating(cls, root, relative_path):
         """Job folder ``root/relative_path``, read before anything is created."""
         relative = PurePosixPath(Path(relative_path).as_posix())
-        if (
-            not relative.parts
-            or relative.is_absolute()
-            or ".." in relative.parts
-        ):
+        if not relative.parts or relative.is_absolute() or ".." in relative.parts:
             raise ValueError(
                 "La carpeta del trabajo debe quedar dentro de la carpeta de "
                 f"ComfyUI: {relative_path}"
@@ -384,8 +375,7 @@ def _warn_not_deleted(path, error, short=False):
 def _load(path):
     if not path.is_file():
         raise _config_error(
-            "Falta el archivo de configuración de ComfyUI "
-            f"«{_display(path)}».",
+            f"Falta el archivo de configuración de ComfyUI «{_display(path)}».",
             "Restaure el archivo en la carpeta config/.",
             path,
         )
@@ -428,9 +418,5 @@ def _config_error(user_message, recommended_action, path, *, key=None):
         recommended_action=recommended_action,
         operation="Cargar configuración de ComfyUI",
         resource=_display(path),
-        technical_metadata=(
-            {"key": key}
-            if key is not None
-            else None
-        ),
+        technical_metadata=({"key": key} if key is not None else None),
     )

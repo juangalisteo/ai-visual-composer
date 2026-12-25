@@ -50,9 +50,7 @@ class MediaInfo:
 
     def streams_agree(self, tolerance):
         """True when picture and sound last the same within ``tolerance``."""
-        return streams_agree(
-            self.picture_duration, self.sound_duration, tolerance
-        )
+        return streams_agree(self.picture_duration, self.sound_duration, tolerance)
 
     def output_duration(self, tolerance):
         """How long a video made from this file lasts (S1: the picture rules)."""
@@ -93,7 +91,6 @@ def output_duration(duration, picture, sound, tolerance):
 
 
 class MediaProbe:
-
     @staticmethod
     def _failure(error, media_path, operation, command=None):
         if isinstance(error, OperationalError):
@@ -105,7 +102,9 @@ class MediaProbe:
         else:
             family = "FFMPEG"
             message = "No se pudo inspeccionar el archivo multimedia con FFprobe."
-            action = "Comprueba que FFprobe esté disponible y que el archivo sea válido."
+            action = (
+                "Comprueba que FFprobe esté disponible y que el archivo sea válido."
+            )
         metadata = {}
         if command:
             metadata["command"] = tuple(map(str, command))
@@ -148,7 +147,10 @@ class MediaProbe:
                     f"No existe el archivo multimedia: {media_path}"
                 )
             result = subprocess.run(
-                command, capture_output=True, text=True, check=True,
+                command,
+                capture_output=True,
+                text=True,
+                check=True,
             )
             data = json.loads(result.stdout)
             streams = data.get("streams", [])
@@ -184,18 +186,49 @@ class MediaProbe:
                 fps=fps,
                 pixel_format=str(video.get("pix_fmt", "")),
                 video_codec=str(video.get("codec_name", "")),
-                audio_codec=(str(audio.get("codec_name", "")) if audio is not None else None),
-                audio_sample_rate=(int(audio["sample_rate"]) if audio is not None and audio.get("sample_rate") else None),
-                audio_channels=(int(audio["channels"]) if audio is not None and audio.get("channels") else None),
+                audio_codec=(
+                    str(audio.get("codec_name", "")) if audio is not None else None
+                ),
+                audio_sample_rate=(
+                    int(audio["sample_rate"])
+                    if audio is not None and audio.get("sample_rate")
+                    else None
+                ),
+                audio_channels=(
+                    int(audio["channels"])
+                    if audio is not None and audio.get("channels")
+                    else None
+                ),
                 nominal_fps=nominal_fps,
                 time_base=MediaProbe._optional_text(video.get("time_base")),
-                sample_aspect_ratio=MediaProbe._optional_text(video.get("sample_aspect_ratio")),
-                audio_channel_layout=(MediaProbe._optional_text(audio.get("channel_layout")) if audio is not None else None),
-                video_duration=MediaProbe._optional_duration(video.get("duration"), fallback=duration),
-                audio_duration=(MediaProbe._optional_duration(audio.get("duration"), fallback=duration) if audio is not None else None),
-                stream_types=tuple(str(stream.get("codec_type", "")) for stream in streams),
+                sample_aspect_ratio=MediaProbe._optional_text(
+                    video.get("sample_aspect_ratio")
+                ),
+                audio_channel_layout=(
+                    MediaProbe._optional_text(audio.get("channel_layout"))
+                    if audio is not None
+                    else None
+                ),
+                video_duration=MediaProbe._optional_duration(
+                    video.get("duration"), fallback=duration
+                ),
+                audio_duration=(
+                    MediaProbe._optional_duration(
+                        audio.get("duration"), fallback=duration
+                    )
+                    if audio is not None
+                    else None
+                ),
+                stream_types=tuple(
+                    str(stream.get("codec_type", "")) for stream in streams
+                ),
             )
-        except (FileNotFoundError, subprocess.CalledProcessError, json.JSONDecodeError, RuntimeError) as error:
+        except (
+            FileNotFoundError,
+            subprocess.CalledProcessError,
+            json.JSONDecodeError,
+            RuntimeError,
+        ) as error:
             MediaProbe._failure(
                 error, media_path, "Inspeccionar multimedia con FFprobe", command
             )
@@ -227,7 +260,10 @@ class MediaProbe:
                     f"No existe el archivo multimedia: {media_path}"
                 )
             result = subprocess.run(
-                command, capture_output=True, text=True, check=True,
+                command,
+                capture_output=True,
+                text=True,
+                check=True,
             )
             streams = json.loads(result.stdout).get("streams") or [{}]
             stream = streams[0]
@@ -268,9 +304,7 @@ class MediaProbe:
 
     @staticmethod
     def get_duration(media_path):
-        media_path = Path(
-            media_path
-        )
+        media_path = Path(media_path)
 
         command = [
             "ffprobe",
@@ -279,12 +313,8 @@ class MediaProbe:
             "-show_entries",
             "format=duration",
             "-of",
-            (
-                "default="
-                "noprint_wrappers=1:"
-                "nokey=1"
-            ),
-            str(media_path)
+            ("default=noprint_wrappers=1:nokey=1"),
+            str(media_path),
         ]
 
         try:
@@ -309,7 +339,11 @@ class MediaProbe:
                 "Leer duración multimedia con FFprobe",
                 command,
             )
-        except (FileNotFoundError, subprocess.CalledProcessError, RuntimeError) as error:
+        except (
+            FileNotFoundError,
+            subprocess.CalledProcessError,
+            RuntimeError,
+        ) as error:
             MediaProbe._failure(
                 error,
                 media_path,

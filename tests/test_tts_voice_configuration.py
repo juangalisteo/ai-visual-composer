@@ -22,9 +22,7 @@ VOICE_CONFIGS_PATH = Path("config/voice_configs")
 
 
 def _document(stem="piper_davefx"):
-    return json.loads(
-        (VOICE_CONFIGS_PATH / f"{stem}.json").read_text(encoding="utf-8")
-    )
+    return json.loads((VOICE_CONFIGS_PATH / f"{stem}.json").read_text(encoding="utf-8"))
 
 
 def test_current_voice_documents_load_as_neutral_configuration():
@@ -72,8 +70,7 @@ def test_piper_voice_documents_are_unique_native_baselines_and_resolve_by_backen
         "piper_carlfm": "models/audio/piper/es_ES_carlfm/es_ES-carlfm-x_low.onnx",
     }
     configurations = {
-        stem: load_tts_voice_configuration(_document(stem))
-        for stem in expected_paths
+        stem: load_tts_voice_configuration(_document(stem)) for stem in expected_paths
     }
     catalog = tuple(
         load_tts_voice_configuration(json.loads(path.read_text(encoding="utf-8")))
@@ -81,8 +78,13 @@ def test_piper_voice_documents_are_unique_native_baselines_and_resolve_by_backen
     )
     registry = build_default_tts_backend_registry()
 
-    assert len({configuration.voice.voice_id for configuration in configurations.values()}) == 2
-    assert len({configuration.voice.voice_id for configuration in catalog}) == len(catalog)
+    assert (
+        len({configuration.voice.voice_id for configuration in configurations.values()})
+        == 2
+    )
+    assert len({configuration.voice.voice_id for configuration in catalog}) == len(
+        catalog
+    )
     assert tuple(path.stem for path in sorted(VOICE_CONFIGS_PATH.glob("*.json"))) == (
         "chatterbox_multilingual",
         "kokoro_alex",
@@ -253,7 +255,10 @@ def test_pacing_is_parsed_as_declared_data():
 @pytest.mark.parametrize(
     ("pacing", "message"),
     (
-        ("rápido", "pacing debe ser un objeto con letters_per_second y words_per_second"),
+        (
+            "rápido",
+            "pacing debe ser un objeto con letters_per_second y words_per_second",
+        ),
         ({"letters_per_second": 13.0}, "pacing debe declarar words_per_second"),
         (
             {"letters_per_second": 13.0, "words_per_second": 2.5, "speed": 1},

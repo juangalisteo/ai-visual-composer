@@ -41,7 +41,6 @@ needs_ffmpeg = pytest.mark.skipif(
 
 
 class _StillMotion:
-
     def build(self, width, height, fps, **kwargs):
         return {"filter": f"scale={width}:{height}"}
 
@@ -64,13 +63,21 @@ def _build_context(root):
     for number, color in enumerate(("red", "green", "blue"), start=1):
         image = root / f"scene_{number}.png"
         _ffmpeg(
-            "-f", "lavfi", "-i", f"color=c={color}:s=160x90",
-            "-frames:v", "1", image,
+            "-f",
+            "lavfi",
+            "-i",
+            f"color=c={color}:s=160x90",
+            "-frames:v",
+            "1",
+            image,
         )
         images.append(image)
     audio = root / "voz.wav"
     _ffmpeg(
-        "-f", "lavfi", "-i", f"sine=frequency=440:duration={sum(SCENES)}",
+        "-f",
+        "lavfi",
+        "-i",
+        f"sine=frequency=440:duration={sum(SCENES)}",
         audio,
     )
     return SimpleNamespace(
@@ -124,9 +131,7 @@ def _filter(build_context):
         video_streams=motion.video_streams,
     )
     transitions = TransitionGraphBuilder(TransitionBuilder()).build(graph)
-    return ";".join(
-        (*transitions.parts, f"{transitions.current_stream}null[vout]")
-    )
+    return ";".join((*transitions.parts, f"{transitions.current_stream}null[vout]"))
 
 
 def _components():
@@ -142,9 +147,7 @@ def _render(build_context):
     with patch(
         "app.modules.video.video_render_service.FilterBuilder"
     ) as filter_builder:
-        filter_builder.return_value.build.return_value = _filter(
-            build_context
-        )
+        filter_builder.return_value.build.return_value = _filter(build_context)
         artifacts = VideoRenderService().build_artifacts(
             build_context=build_context,
             filter_context=None,
@@ -165,17 +168,11 @@ def test_scenes_of_different_durations_fill_the_whole_audio(tmp_path):
     artifacts = _render(build_context)
 
     # Each image enters with its own scene (plus the transition).
-    inputs = artifacts.command[
-        :artifacts.command.index("-filter_complex")
-    ]
+    inputs = artifacts.command[: artifacts.command.index("-filter_complex")]
     assert [
-        inputs[index + 1]
-        for index, value in enumerate(inputs)
-        if value == "-t"
+        inputs[index + 1] for index, value in enumerate(inputs) if value == "-t"
     ] == ["3.400000", "2.400000", "1.000000"]
-    video_duration, audio_duration = _stream_durations(
-        artifacts.render_output_path
-    )
+    video_duration, audio_duration = _stream_durations(artifacts.render_output_path)
     assert video_duration == pytest.approx(sum(SCENES), abs=0.1)
     assert audio_duration == pytest.approx(sum(SCENES), abs=0.1)
     assert VideoRenderService().validate(
@@ -230,9 +227,7 @@ def test_the_average_duration_cuts_the_video_stream_and_validation_sees_it(
 
     context = error.value.context
     assert context.family == "VALIDATION"
-    assert context.user_message.startswith(
-        "La pista de vídeo del vídeo generado dura "
-    )
+    assert context.user_message.startswith("La pista de vídeo del vídeo generado dura ")
     assert "debía durar 6,00 s." in context.user_message
 
 
@@ -255,13 +250,16 @@ def _info(video_duration, audio_duration):
 def _validate_with(info, tolerance=0.25, tmp_path=None):
     output = tmp_path / "final.mp4"
     output.write_bytes(b"mp4")
-    with patch(
-        "app.modules.video.video_validator.MediaProbe.get_duration",
-        return_value=10.0,
-    ), patch(
-        "app.modules.video.video_validator.MediaProbe.inspect",
-        return_value=info,
-    ) as inspect:
+    with (
+        patch(
+            "app.modules.video.video_validator.MediaProbe.get_duration",
+            return_value=10.0,
+        ),
+        patch(
+            "app.modules.video.video_validator.MediaProbe.inspect",
+            return_value=info,
+        ) as inspect,
+    ):
         result = VideoValidator().validate(
             output_path=output,
             expected_duration=10.0,
@@ -272,9 +270,7 @@ def _validate_with(info, tolerance=0.25, tmp_path=None):
 
 
 def test_streams_within_the_tolerance_pass(tmp_path):
-    result, inspect = _validate_with(
-        _info(9.75, 10.25), tmp_path=tmp_path
-    )
+    result, inspect = _validate_with(_info(9.75, 10.25), tmp_path=tmp_path)
 
     assert result == 10.0
     inspect.assert_called_once()
@@ -285,8 +281,7 @@ def test_a_short_audio_stream_is_an_error(tmp_path):
         _validate_with(_info(10.0, 9.7), tmp_path=tmp_path)
 
     assert error.value.context.user_message == (
-        "La pista de audio del vídeo generado dura 9,70 s y debía durar "
-        "10,00 s."
+        "La pista de audio del vídeo generado dura 9,70 s y debía durar 10,00 s."
     )
     assert error.value.context.technical_metadata["stream"] == "audio"
 
@@ -307,12 +302,15 @@ def test_a_video_without_audio_only_checks_the_video_stream(tmp_path):
 def test_without_a_stream_tolerance_the_streams_are_not_probed(tmp_path):
     output = tmp_path / "clip.mp4"
     output.write_bytes(b"mp4")
-    with patch(
-        "app.modules.video.video_validator.MediaProbe.get_duration",
-        return_value=10.0,
-    ), patch(
-        "app.modules.video.video_validator.MediaProbe.inspect",
-    ) as inspect:
+    with (
+        patch(
+            "app.modules.video.video_validator.MediaProbe.get_duration",
+            return_value=10.0,
+        ),
+        patch(
+            "app.modules.video.video_validator.MediaProbe.inspect",
+        ) as inspect,
+    ):
         VideoValidator().validate(
             output_path=output,
             expected_duration=10.0,

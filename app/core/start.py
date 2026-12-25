@@ -35,9 +35,7 @@ def run_application(request):
     pipeline_start = time.perf_counter()
 
     if not isinstance(request, ApplicationExecutionRequest):
-        raise TypeError(
-            "request debe ser ApplicationExecutionRequest."
-        )
+        raise TypeError("request debe ser ApplicationExecutionRequest.")
     route = request.route
     if isinstance(route, StudioExecutionRequest):
         config_manager = _config_manager_for_operational_key(

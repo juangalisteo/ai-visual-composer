@@ -2,15 +2,8 @@ from app.modules.script.preparation import ScriptPreparationService
 
 
 class ScriptOperation:
-
-    def __init__(
-        self,
-        preparation_service=None
-    ):
-        self.preparation_service = (
-            preparation_service
-            or ScriptPreparationService()
-        )
+    def __init__(self, preparation_service=None):
+        self.preparation_service = preparation_service or ScriptPreparationService()
 
     def execute(
         self,

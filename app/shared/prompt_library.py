@@ -42,8 +42,7 @@ class PromptLibrary:
         content = path.read_text(encoding="utf-8").strip()
         if not content:
             raise _config_error(
-                f"El archivo de prompt «{self.display(relative_path)}» "
-                "está vacío.",
+                f"El archivo de prompt «{self.display(relative_path)}» está vacío.",
                 "Escriba en él el texto del prompt.",
                 self.display(relative_path),
             )

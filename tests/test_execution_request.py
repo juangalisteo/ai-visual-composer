@@ -341,9 +341,7 @@ def test_request_rejects_subtitle_string_and_carries_a_single_studio_plan():
         )
         for field in fields(contract)
     }
-    assert field_names.isdisjoint(
-        {"subtitle_config", "profile_family", "profile_path"}
-    )
+    assert field_names.isdisjoint({"subtitle_config", "profile_family", "profile_path"})
 
     studio_fields = {field.name for field in fields(StudioExecutionRequest)}
     assert "plan" in studio_fields

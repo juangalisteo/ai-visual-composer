@@ -43,9 +43,7 @@ SUBTITLE_PROFILES = {
 
 
 class RequiredProfileContractsTest(unittest.TestCase):
-    RUNTIME_COMPONENTS = (
-        ProfileComponent.GUION,
-    )
+    RUNTIME_COMPONENTS = (ProfileComponent.GUION,)
 
     EXPECTED = {
         "vertical": {

@@ -42,10 +42,7 @@ def _timeline(scene_durations=DURATIONS):
 
 
 def _rounded(spans):
-    return [
-        (round(start, 6), round(duration, 6))
-        for start, duration in spans
-    ]
+    return [(round(start, 6), round(duration, 6)) for start, duration in spans]
 
 
 def _build_timeline(audio_duration, scene_durations):
@@ -132,10 +129,12 @@ def test_media_loader_reads_the_storyboard_duration_of_each_image(tmp_path):
     manifest.write_text(json.dumps(images), encoding="utf-8")
     storyboard = tmp_path / "storyboard.json"
     storyboard.write_text(
-        json.dumps([
-            {"scene": 1, "duration": 6.6},
-            {"scene": 2, "duration": 7.4},
-        ]),
+        json.dumps(
+            [
+                {"scene": 1, "duration": 6.6},
+                {"scene": 2, "duration": 7.4},
+            ]
+        ),
         encoding="utf-8",
     )
     audio = tmp_path / "audio.mp3"
@@ -184,7 +183,6 @@ def test_media_loader_gives_no_duration_to_a_scene_missing_from_the_storyboard(
 
 
 class _MotionBuilder:
-
     def build(self, **kwargs):
         return {"filter": "zoompan=z='1'"}
 
@@ -204,9 +202,7 @@ def test_motion_graph_gives_each_image_its_scene_duration():
     graph = SimpleNamespace(
         context=SimpleNamespace(
             media=SimpleNamespace(
-                image_paths=tuple(
-                    Path(f"scene_{number}.png") for number in (1, 2, 3)
-                ),
+                image_paths=tuple(Path(f"scene_{number}.png") for number in (1, 2, 3)),
             ),
             timeline=_timeline(),
             config=SimpleNamespace(
@@ -222,10 +218,11 @@ def test_motion_graph_gives_each_image_its_scene_duration():
 
     result = MotionGraphBuilder(_MotionBuilder()).build(graph)
 
-    assert [
-        part.split("trim=duration=")[1].split(",")[0]
-        for part in result.parts
-    ] == ["7.000000", "7.800000", "5.500000"]
+    assert [part.split("trim=duration=")[1].split(",")[0] for part in result.parts] == [
+        "7.000000",
+        "7.800000",
+        "5.500000",
+    ]
 
 
 def test_transitions_start_where_each_scene_starts():
@@ -240,14 +237,13 @@ def test_transitions_start_where_each_scene_starts():
 
     result = TransitionGraphBuilder(TransitionBuilder()).build(graph)
 
-    assert [
-        part.split("offset=")[1].split("[")[0]
-        for part in result.parts
-    ] == ["6.600", "14.000"]
+    assert [part.split("offset=")[1].split("[")[0] for part in result.parts] == [
+        "6.600",
+        "14.000",
+    ]
 
 
 class _LayerBuilder:
-
     def __init__(self, config):
         self.config = config
 

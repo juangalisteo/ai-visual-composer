@@ -60,7 +60,6 @@ def _voice(**overrides):
 
 
 class TtsBackendRegistryTest(unittest.TestCase):
-
     def test_resolves_registered_capability_by_exact_technical_backend_key(self):
         capability = _FixtureBackend("test_backend")
         registry = TtsBackendRegistry((capability,))

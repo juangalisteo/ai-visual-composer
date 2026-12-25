@@ -12,23 +12,18 @@ from app.shared.profile_resolver import ProfileResolver
 
 
 class ProfileTreePhase2Test(unittest.TestCase):
-
     COMPONENT_PATHS = {
         "guion_vertical": Path(
-            "config/profiles/guion/vertical/"
-            "perfil_guion_vertical.json"
+            "config/profiles/guion/vertical/perfil_guion_vertical.json"
         ),
         "guion_horizontal": Path(
-            "config/profiles/guion/horizontal/"
-            "perfil_guion_horizontal.json"
+            "config/profiles/guion/horizontal/perfil_guion_horizontal.json"
         ),
         "studio_vertical": Path(
-            "config/profiles/studio/vertical/"
-            "perfil_studio_vertical.json"
+            "config/profiles/studio/vertical/perfil_studio_vertical.json"
         ),
         "studio_horizontal": Path(
-            "config/profiles/studio/horizontal/"
-            "perfil_studio_horizontal.json"
+            "config/profiles/studio/horizontal/perfil_studio_horizontal.json"
         ),
     }
 

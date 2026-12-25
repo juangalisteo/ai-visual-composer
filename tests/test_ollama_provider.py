@@ -22,28 +22,20 @@ REPOSITORY_PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 
 
 class FakeResponse:
-
     def __init__(
         self,
         payload=None,
     ):
-        self.payload = payload or {
-            "response": "ok"
-        }
+        self.payload = payload or {"response": "ok"}
 
-    def raise_for_status(
-        self
-    ):
+    def raise_for_status(self):
         return None
 
-    def json(
-        self
-    ):
+    def json(self):
         return self.payload
 
 
 class OllamaProviderTest(unittest.TestCase):
-
     def setUp(self):
         # El proveedor escribe logs/ en el directorio actual: se aísla en una carpeta temporal.
         previous_cwd = os.getcwd()
@@ -54,17 +46,11 @@ class OllamaProviderTest(unittest.TestCase):
 
     def test_generate_omits_request_timeout(self):
         with patch(
-            "app.providers.ollama_provider.requests.post",
-            return_value=FakeResponse()
+            "app.providers.ollama_provider.requests.post", return_value=FakeResponse()
         ) as post_mock:
-            response = OllamaProvider("fake-model").generate(
-                "prompt"
-            )
+            response = OllamaProvider("fake-model").generate("prompt")
 
-        self.assertEqual(
-            "ok",
-            response
-        )
+        self.assertEqual("ok", response)
         self.assertNotIn(
             "timeout",
             post_mock.call_args.kwargs,
@@ -79,8 +65,12 @@ class OllamaProviderTest(unittest.TestCase):
                 OllamaProvider("fake-model").generate("prompt")
 
         self.assertEqual("EXTERNAL_SERVICE", context.exception.context.family)
-        self.assertEqual("ollama", context.exception.context.technical_metadata["service"])
-        self.assertEqual("fake-model", context.exception.context.technical_metadata["model"])
+        self.assertEqual(
+            "ollama", context.exception.context.technical_metadata["service"]
+        )
+        self.assertEqual(
+            "fake-model", context.exception.context.technical_metadata["model"]
+        )
         self.assertIsInstance(context.exception.__cause__, OllamaRequestError)
         self.assertIsInstance(context.exception.__cause__.__cause__, requests.Timeout)
 
@@ -106,9 +96,7 @@ class OllamaProviderTest(unittest.TestCase):
             "app.providers.ollama_provider.requests.post",
             return_value=response,
         ):
-            result = OllamaProvider("fake-model").generate_result(
-                "prompt"
-            )
+            result = OllamaProvider("fake-model").generate_result("prompt")
 
         self.assertEqual("contenido", result.content)
         self.assertEqual("fake-model", result.metadata.requested_model)
@@ -290,7 +278,6 @@ class OllamaConfiguredCallsTest(unittest.TestCase):
 
 
 class _HttpErrorResponse(FakeResponse):
-
     def raise_for_status(self):
         raise requests.HTTPError("500 Server Error")
 

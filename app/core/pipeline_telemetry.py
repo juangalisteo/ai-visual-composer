@@ -53,14 +53,8 @@ class PipelineTelemetry:
         clock=None,
         media_probe=None,
     ):
-        self._clock = (
-            clock
-            or time.perf_counter
-        )
-        self._media_probe = (
-            media_probe
-            or MediaProbe
-        )
+        self._clock = clock or time.perf_counter
+        self._media_probe = media_probe or MediaProbe
 
     def measure_stage(
         self,
@@ -76,8 +70,7 @@ class PipelineTelemetry:
         )
         return (
             result,
-            self._clock()
-            - started_at,
+            self._clock() - started_at,
         )
 
     def complete(
@@ -101,16 +94,11 @@ class PipelineTelemetry:
                     stage_times[stage_name],
                 )
 
-        measured_total = (
-            self._clock()
-            - pipeline_start
-        )
+        measured_total = self._clock() - pipeline_start
         recorded_total = summary.total_time()
 
         if measured_total > recorded_total:
-            summary.set_total_time(
-                measured_total
-            )
+            summary.set_total_time(measured_total)
 
         summary.print()
 
@@ -146,19 +134,13 @@ class PipelineTelemetry:
         warnings=None,
         metric_name=None,
     ):
-        json_path = Path(
-            json_path
-        )
+        json_path = Path(json_path)
 
         if not json_path.exists():
             return 0
 
         try:
-            data = json.loads(
-                json_path.read_text(
-                    encoding="utf-8"
-                )
-            )
+            data = json.loads(json_path.read_text(encoding="utf-8"))
 
         except (
             json.JSONDecodeError,
@@ -184,9 +166,7 @@ class PipelineTelemetry:
             )
             return None
 
-        return len(
-            data
-        )
+        return len(data)
 
     def _resolve_media_duration(
         self,
@@ -201,9 +181,7 @@ class PipelineTelemetry:
         for media_path in candidate_paths:
             if media_path.exists():
                 try:
-                    return self._media_probe.get_duration(
-                        media_path
-                    )
+                    return self._media_probe.get_duration(media_path)
                 except (
                     OSError,
                     RuntimeError,

@@ -679,9 +679,7 @@ class StudioPhase1Test(unittest.TestCase):
             patch("builtins.input", side_effect=answers.input),
             patch("builtins.print", side_effect=answers.print) as print_mock,
         ):
-            selected = RunController()._select_profile_identity(
-                ProfileComponent.STUDIO
-            )
+            selected = RunController()._select_profile_identity(ProfileComponent.STUDIO)
 
         printed = "\n".join(
             str(call.args[0]) for call in print_mock.call_args_list if call.args

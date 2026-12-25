@@ -1,92 +1,50 @@
 import time
 
-from app.modules.video.ffmpeg.graphs.base_graph_builder import (
-    BaseGraphBuilder
-)
+from app.modules.video.ffmpeg.graphs.base_graph_builder import BaseGraphBuilder
 from app.modules.video.ffmpeg.graphs.graph_result import GraphResult
 from app.modules.video.media.timeline_builder import scene_spans
 from app.shared.progress_logger import ProgressLogger
 
 
-class MotionGraphBuilder(
-    BaseGraphBuilder
-):
-
-    def __init__(
-        self,
-        motion_builder
-    ):
+class MotionGraphBuilder(BaseGraphBuilder):
+    def __init__(self, motion_builder):
         self.motion_builder = motion_builder
 
-    def build(
-        self,
-        graph
-    ):
+    def build(self, graph):
         start = time.perf_counter()
 
-        ProgressLogger.detail_start(
-            "PREPARANDO MOVIMIENTOS"
-        )
+        ProgressLogger.detail_start("PREPARANDO MOVIMIENTOS")
 
         context = graph.context
         media = context.media
         timeline = context.timeline
         config = context.config
 
-        filter_parts = list(
-            graph.filter_parts
-        )
+        filter_parts = list(graph.filter_parts)
 
-        image_count = len(
-            media.image_paths
-        )
+        image_count = len(media.image_paths)
 
         if image_count <= 0:
-            raise ValueError(
-                "No hay imágenes para construir "
-                "los movimientos."
-            )
+            raise ValueError("No hay imágenes para construir los movimientos.")
 
         video_streams = []
-        spans = scene_spans(
-            timeline,
-            image_count
-        )
+        spans = scene_spans(timeline, image_count)
 
-        transitions_enabled = (
-            config.transitions.enabled
-            and image_count > 1
-        )
+        transitions_enabled = config.transitions.enabled and image_count > 1
 
         transition_duration = (
-            config.transitions.duration
-            if transitions_enabled
-            else 0.0
+            config.transitions.duration if transitions_enabled else 0.0
         )
 
-        for index, image_path in enumerate(
-            media.image_paths
-        ):
-            is_last_image = (
-                index
-                == image_count - 1
-            )
+        for index, image_path in enumerate(media.image_paths):
+            is_last_image = index == image_count - 1
 
-            _, motion_duration = spans[
-                index
-            ]
+            _, motion_duration = spans[index]
 
-            if (
-                transitions_enabled
-                and not is_last_image
-            ):
-                motion_duration += (
-                    transition_duration
-                )
+            if transitions_enabled and not is_last_image:
+                motion_duration += transition_duration
 
-            stream_name = (
-                f"v{index}"
-            )
+            stream_name = f"v{index}"
 
             filter_parts.append(
                 self._visual_filter(
@@ -98,25 +56,20 @@ class MotionGraphBuilder(
                     height=config.height,
                     fps=config.fps,
                     pixel_format=config.pixel_format,
-                    stream_name=stream_name
+                    stream_name=stream_name,
                 )
             )
 
-            video_streams.append(
-                f"[{stream_name}]"
-            )
+            video_streams.append(f"[{stream_name}]")
 
         ProgressLogger.detail_finish(
-            "MOVIMIENTOS PREPARADOS",
-            time.perf_counter() - start
+            "MOVIMIENTOS PREPARADOS", time.perf_counter() - start
         )
 
         return GraphResult(
             parts=filter_parts,
             current_stream=video_streams[0],
-            video_streams=tuple(
-                video_streams
-            )
+            video_streams=tuple(video_streams),
         )
 
     def _visual_filter(
@@ -129,7 +82,7 @@ class MotionGraphBuilder(
         height,
         fps,
         pixel_format,
-        stream_name
+        stream_name,
     ):
         motion = self.motion_builder.build(
             image_index=index,
@@ -138,7 +91,7 @@ class MotionGraphBuilder(
             duration=duration,
             width=width,
             height=height,
-            fps=fps
+            fps=fps,
         )
 
         return (

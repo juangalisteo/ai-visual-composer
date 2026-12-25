@@ -40,7 +40,6 @@ def build_prompts(profile_format):
 
 
 class PromptEngineFormatSectionTest(unittest.TestCase):
-
     def test_prompts_have_one_format_section_with_the_joined_text(self):
         for profile_format, sentences in FORMAT_SENTENCES.items():
             for kind, prompt in build_prompts(profile_format).items():

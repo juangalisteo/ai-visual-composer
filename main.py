@@ -75,9 +75,7 @@ def _run_main():
     request = RunController().run()
 
     studio_route = (
-        request.route
-        if isinstance(request.route, StudioExecutionRequest)
-        else None
+        request.route if isinstance(request.route, StudioExecutionRequest) else None
     )
     if request.overwrite_project:
         OutputManager().remove_project(request.project_name)
@@ -92,18 +90,11 @@ def _run_main():
         StudioVideoAudioSrtError,
         ValueError,
     ) as error:
-        if (
-            isinstance(error, ValueError)
-            and studio_route is None
-        ):
+        if isinstance(error, ValueError) and studio_route is None:
             raise
         raise to_studio_operational_error(
             error,
-            mode=(
-                studio_route.input_mode.value
-                if studio_route is not None
-                else None
-            ),
+            mode=(studio_route.input_mode.value if studio_route is not None else None),
         ) from error
 
     if studio_route is not None:
@@ -173,6 +164,4 @@ def _present_incident(presentation):
 
 
 if __name__ == "__main__":
-    raise SystemExit(
-        main()
-    )
+    raise SystemExit(main())

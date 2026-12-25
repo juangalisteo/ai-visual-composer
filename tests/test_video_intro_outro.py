@@ -29,7 +29,6 @@ from tests.test_menu_helpers import MenuAnswers
 
 
 class IntroOutroTest(unittest.TestCase):
-
     def make_info(
         self,
         duration=2.0,
@@ -174,20 +173,22 @@ class IntroOutroTest(unittest.TestCase):
     def test_menu_fails_fast_when_selected_position_is_empty(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             catalog = IntroOutroCatalog(temporary_directory)
-            controller = RunController(
-                intro_outro_catalog=catalog
-            )
+            controller = RunController(intro_outro_catalog=catalog)
 
             answers = MenuAnswers("SOLO INTRO")
-            with patch(
-                "builtins.input",
-                side_effect=answers.input,
-            ), patch(
-                "builtins.print",
-                side_effect=answers.print,
-            ), self.assertRaisesRegex(
-                OperationalError,
-                "vertical/intro/",
+            with (
+                patch(
+                    "builtins.input",
+                    side_effect=answers.input,
+                ),
+                patch(
+                    "builtins.print",
+                    side_effect=answers.print,
+                ),
+                self.assertRaisesRegex(
+                    OperationalError,
+                    "vertical/intro/",
+                ),
             ):
                 controller.select_intro_outro("vertical")
 
@@ -197,30 +198,31 @@ class IntroOutroTest(unittest.TestCase):
             intro_directory = root / "vertical" / "intro"
             intro_directory.mkdir(parents=True)
             (intro_directory / "intro.mp4").write_bytes(b"intro")
-            controller = RunController(
-                intro_outro_catalog=IntroOutroCatalog(root)
-            )
+            controller = RunController(intro_outro_catalog=IntroOutroCatalog(root))
 
             answers = MenuAnswers("SOLO OUTRO")
-            with patch("builtins.input", side_effect=answers.input), patch(
-                "builtins.print", side_effect=answers.print
-            ), self.assertRaisesRegex(
-                OperationalError,
-                "vertical/outro/",
+            with (
+                patch("builtins.input", side_effect=answers.input),
+                patch("builtins.print", side_effect=answers.print),
+                self.assertRaisesRegex(
+                    OperationalError,
+                    "vertical/outro/",
+                ),
             ):
                 controller.select_intro_outro("vertical")
 
     def test_menu_no_keeps_intro_outro_disabled(self):
         catalog = Mock()
-        controller = RunController(
-            intro_outro_catalog=catalog
-        )
+        controller = RunController(intro_outro_catalog=catalog)
 
         answers = MenuAnswers("NINGUNO")
-        with patch(
-            "builtins.input",
-            side_effect=answers.input,
-        ), patch.object(controller, "_print", side_effect=answers.write):
+        with (
+            patch(
+                "builtins.input",
+                side_effect=answers.input,
+            ),
+            patch.object(controller, "_print", side_effect=answers.write),
+        ):
             selection = controller.select_intro_outro("vertical")
 
         self.assertIsNone(selection)
@@ -239,19 +241,20 @@ class IntroOutroTest(unittest.TestCase):
             first.write_bytes(b"first")
             second.write_bytes(b"second")
             outro.write_bytes(b"outro")
-            controller = RunController(
-                intro_outro_catalog=IntroOutroCatalog(root)
-            )
+            controller = RunController(intro_outro_catalog=IntroOutroCatalog(root))
 
             answers = MenuAnswers(
                 "INTRO + OUTRO",
                 "second intro.mp4",
                 "closing reel.mp4",
             )
-            with patch(
-                "builtins.input",
-                side_effect=answers.input,
-            ), patch.object(controller, "_print", side_effect=answers.write):
+            with (
+                patch(
+                    "builtins.input",
+                    side_effect=answers.input,
+                ),
+                patch.object(controller, "_print", side_effect=answers.write),
+            ):
                 plan = controller.select_intro_outro("vertical")
 
         self.assertEqual(second, plan.intro.asset_path)
@@ -283,15 +286,15 @@ class IntroOutroTest(unittest.TestCase):
             ),
         )
 
-        with patch.dict(
-            "os.environ",
-            {},
-            clear=True,
-        ), patch(
-            "main.RunController"
-        ) as controller_class, patch(
-            "main.run_application"
-        ) as run_application_mock:
+        with (
+            patch.dict(
+                "os.environ",
+                {},
+                clear=True,
+            ),
+            patch("main.RunController") as controller_class,
+            patch("main.run_application") as run_application_mock,
+        ):
             controller_class.return_value.run.return_value = controller_request
             app_main.main()
 
@@ -438,10 +441,9 @@ class IntroOutroTest(unittest.TestCase):
         self.assertTrue(result.asset_was_normalized)
         self.assertEqual(2, runner.run.call_count)
         normalize_command = runner.run.call_args_list[0].args[0]
-        self.assertTrue(any(
-            argument.startswith("anullsrc=")
-            for argument in normalize_command
-        ))
+        self.assertTrue(
+            any(argument.startswith("anullsrc=") for argument in normalize_command)
+        )
 
     def test_mismatched_asset_audio_is_preserved_during_normalization(self):
         composer = IntroOutroComposer()
@@ -460,10 +462,7 @@ class IntroOutroTest(unittest.TestCase):
         filter_complex = command[command.index("-filter_complex") + 1]
 
         self.assertIn("[0:a:0]aresample=48000", filter_complex)
-        self.assertFalse(any(
-            argument.startswith("anullsrc=")
-            for argument in command
-        ))
+        self.assertFalse(any(argument.startswith("anullsrc=") for argument in command))
         self.assertIn("force_original_aspect_ratio=decrease", filter_complex)
         self.assertIn("pad=1080:1920", filter_complex)
 
@@ -473,23 +472,23 @@ class IntroOutroTest(unittest.TestCase):
             media_path.write_bytes(b"mp4")
             payload = {
                 "format": {"duration": "2.5"},
-                "streams": [{
-                    "codec_type": "video",
-                    "codec_name": "h264",
-                    "width": 1080,
-                    "height": 1920,
-                    "avg_frame_rate": "30/1",
-                    "time_base": "1/15360",
-                    "sample_aspect_ratio": "1:1",
-                    "pix_fmt": "yuv420p",
-                }],
+                "streams": [
+                    {
+                        "codec_type": "video",
+                        "codec_name": "h264",
+                        "width": 1080,
+                        "height": 1920,
+                        "avg_frame_rate": "30/1",
+                        "time_base": "1/15360",
+                        "sample_aspect_ratio": "1:1",
+                        "pix_fmt": "yuv420p",
+                    }
+                ],
             }
 
             with patch(
                 "app.modules.video.intro_outro.subprocess.run",
-                return_value=SimpleNamespace(
-                    stdout=json.dumps(payload)
-                ),
+                return_value=SimpleNamespace(stdout=json.dumps(payload)),
             ):
                 info = IntroOutroMediaProbe().inspect(media_path)
 
@@ -508,19 +507,20 @@ class IntroOutroTest(unittest.TestCase):
                 render_output_path=render_path,
             )
             composer = Mock()
-            service = VideoRenderService(
-                intro_outro_composer=composer
-            )
+            service = VideoRenderService(intro_outro_composer=composer)
 
             def render_main(command):
                 render_path.write_bytes(b"main")
                 return SimpleNamespace(stderr="")
 
-            with patch.object(
-                service,
-                "run",
-                side_effect=render_main,
-            ), patch.object(service, "validate"):
+            with (
+                patch.object(
+                    service,
+                    "run",
+                    side_effect=render_main,
+                ),
+                patch.object(service, "validate"),
+            ):
                 service.render_final(
                     build_context=context,
                     artifacts=artifacts,
@@ -563,13 +563,15 @@ class IntroOutroTest(unittest.TestCase):
                 render_path.write_bytes(b"new-main")
                 return SimpleNamespace(stderr="")
 
-            with patch.object(
-                service,
-                "run",
-                side_effect=render_main,
-            ), patch.object(service, "validate"), self.assertRaises(
-                OperationalError
-            ) as caught:
+            with (
+                patch.object(
+                    service,
+                    "run",
+                    side_effect=render_main,
+                ),
+                patch.object(service, "validate"),
+                self.assertRaises(OperationalError) as caught,
+            ):
                 service.render_final(
                     build_context=context,
                     artifacts=artifacts,
@@ -577,7 +579,9 @@ class IntroOutroTest(unittest.TestCase):
                 )
 
             self.assertEqual("FFMPEG", caught.exception.context.family)
-            self.assertIsInstance(caught.exception.__cause__, subprocess.CalledProcessError)
+            self.assertIsInstance(
+                caught.exception.__cause__, subprocess.CalledProcessError
+            )
 
             self.assertEqual(
                 b"previous-valid",
@@ -624,11 +628,14 @@ class IntroOutroTest(unittest.TestCase):
                 render_path.write_bytes(b"main")
                 return SimpleNamespace(stderr="")
 
-            with patch.object(
-                service,
-                "run",
-                side_effect=render_main,
-            ), patch.object(service, "validate"):
+            with (
+                patch.object(
+                    service,
+                    "run",
+                    side_effect=render_main,
+                ),
+                patch.object(service, "validate"),
+            ):
                 service.render_final(
                     build_context=context,
                     artifacts=artifacts,

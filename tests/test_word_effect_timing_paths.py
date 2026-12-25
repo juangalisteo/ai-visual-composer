@@ -68,8 +68,11 @@ def _subtitle_profile(component, effect, family="minimalista"):
 
 def _whisper_timing():
     words = (
-        ("uno", 0.1, 0.4), ("dos", 0.5, 0.9), ("tres", 1.0, 1.5),
-        ("hola", 2.0, 2.3), ("mundo", 2.6, 3.0),
+        ("uno", 0.1, 0.4),
+        ("dos", 0.5, 0.9),
+        ("tres", 1.0, 1.5),
+        ("hola", 2.0, 2.3),
+        ("mundo", 2.6, 3.0),
     )
     return SubtitleTiming(
         source="whisper",
@@ -103,19 +106,13 @@ def _assert_word_intervals_inside_cues(ass, words_per_cue=(3, 2)):
     intervals = _dialogue_intervals(ass)
     for (cue_start, cue_end, text), word_count in zip(CUES, words_per_cue):
         inside = [
-            interval for interval in intervals
-            if cue_start <= interval[0] < cue_end
+            interval for interval in intervals if cue_start <= interval[0] < cue_end
         ]
         assert len(inside) == word_count, text
         assert inside[0][0] == cue_start
         assert inside[-1][1] == cue_end
-        assert all(
-            cue_start <= start < end <= cue_end
-            for start, end, _ in inside
-        )
+        assert all(cue_start <= start < end <= cue_end for start, end, _ in inside)
     return intervals
-
-
 
 
 def _media_info(duration):
@@ -307,9 +304,7 @@ def test_approximate_word_timings_spreads_the_cue_by_characters():
     assert [word.text for word in words] == ["UNO", "DOS", "TRES"]
     assert words[0].start == 1.0
     assert words[-1].end == 2.0
-    assert [word.end for word in words[:-1]] == [
-        word.start for word in words[1:]
-    ]
+    assert [word.end for word in words[:-1]] == [word.start for word in words[1:]]
     assert words[0].end == pytest.approx(1.3)
     assert words[1].end == pytest.approx(1.6)
     assert all(word.source == "approximate" for word in words)
@@ -365,11 +360,12 @@ def test_guion_context_carries_the_whisper_times_saved_beside_the_srt(tmp_path):
     )
     module = "app.modules.video.video_build_context_factory"
 
-    with patch(f"{module}.AudioResolver"), patch(
-        f"{module}.VideoConfigLoader"
-    ) as config_loader, patch(f"{module}.MediaLoader") as media_loader, patch(
-        f"{module}.TimelineBuilder"
-    ) as timeline_builder:
+    with (
+        patch(f"{module}.AudioResolver"),
+        patch(f"{module}.VideoConfigLoader") as config_loader,
+        patch(f"{module}.MediaLoader") as media_loader,
+        patch(f"{module}.TimelineBuilder") as timeline_builder,
+    ):
         config_loader.return_value.load.return_value = config
         media_loader.return_value.load.return_value = media
         timeline_builder.return_value.build.return_value = SimpleNamespace(
@@ -399,11 +395,12 @@ def test_guion_context_without_whisper_times_carries_none(tmp_path):
         video_path=lambda: tmp_path / "out.mp4",
     )
 
-    with patch(f"{module}.AudioResolver"), patch(
-        f"{module}.VideoConfigLoader"
-    ) as config_loader, patch(f"{module}.MediaLoader") as media_loader, patch(
-        f"{module}.TimelineBuilder"
-    ) as timeline_builder:
+    with (
+        patch(f"{module}.AudioResolver"),
+        patch(f"{module}.VideoConfigLoader") as config_loader,
+        patch(f"{module}.MediaLoader") as media_loader,
+        patch(f"{module}.TimelineBuilder") as timeline_builder,
+    ):
         config_loader.return_value.load.return_value = SimpleNamespace(
             subtitle_offset=0.0,
             transitions=SimpleNamespace(duration=0.4),
@@ -436,11 +433,14 @@ def test_guion_renders_word_effects_with_the_whisper_times(tmp_path, component):
 
     intervals = _dialogue_intervals(ass)
     active = [
-        (start, end) for start, end, line in intervals
-        if r"{\1c&H0000FFFF}" in line
+        (start, end) for start, end, line in intervals if r"{\1c&H0000FFFF}" in line
     ]
     assert active == [
-        (100, 400), (500, 900), (1000, 1500), (2000, 2300), (2600, 3000),
+        (100, 400),
+        (500, 900),
+        (1000, 1500),
+        (2000, 2300),
+        (2600, 3000),
     ]
     _assert_word_intervals_inside_cues(ass, words_per_cue=(6, 3))
 
@@ -455,9 +455,7 @@ def test_guion_karaoke_uses_the_whisper_times(tmp_path, component):
     ass = _guion_ass(tmp_path, profile, _whisper_timing())
 
     # Leading gap of 0.1 s, then each word lasts what Whisper says.
-    assert (
-        r"{\k10}{\kf10}U{\kf20}NO{\k10} {\kf40}DOS{\k10} {\kf50}TRES" in ass
-    )
+    assert r"{\k10}{\kf10}U{\kf20}NO{\k10} {\kf40}DOS{\k10} {\kf50}TRES" in ass
     assert r"{\kf15}HO{\kf15}LA{\k30} {\kf24}MUN{\kf16}DO" in ass
 
 
@@ -477,10 +475,14 @@ def test_guion_cue_that_does_not_match_whisper_gets_approximate_times(tmp_path):
 
     intervals = _assert_word_intervals_inside_cues(ass, words_per_cue=(3, 3))
     assert [(start, end) for start, end, _ in intervals[:3]] == [
-        (0, 450), (450, 900), (900, 1500),
+        (0, 450),
+        (450, 900),
+        (900, 1500),
     ]
     assert [(start, end) for start, end, _ in intervals[3:]] == [
-        (2000, 2300), (2300, 2600), (2600, 3000),
+        (2000, 2300),
+        (2300, 2600),
+        (2600, 3000),
     ]
 
 
@@ -497,11 +499,18 @@ def test_guion_without_whisper_times_gets_approximate_times(tmp_path):
 
 SCRIPT = "Uno dos tres.\n\nHola mundo."
 WHISPER_WORDS = (
-    ("uno", 0.1, 0.4), ("dos", 0.5, 0.9), ("tres", 1.0, 1.5),
-    ("hola", 2.0, 2.3), ("mundo", 2.6, 3.0),
+    ("uno", 0.1, 0.4),
+    ("dos", 0.5, 0.9),
+    ("tres", 1.0, 1.5),
+    ("hola", 2.0, 2.3),
+    ("mundo", 2.6, 3.0),
 )
 WHISPER_INTERVALS = [
-    (100, 400), (500, 900), (1000, 1500), (2000, 2300), (2600, 3000),
+    (100, 400),
+    (500, 900),
+    (1000, 1500),
+    (2000, 2300),
+    (2600, 3000),
 ]
 
 
@@ -528,8 +537,7 @@ def _context_timing(tmp_path, whisper_words, script=SCRIPT, voice_pauses=None):
                     if voice_pauses is None
                     else {
                         "voice_pauses": [
-                            {"start": start, "end": end}
-                            for start, end in voice_pauses
+                            {"start": start, "end": end} for start, end in voice_pauses
                         ]
                     }
                 ),
@@ -550,11 +558,12 @@ def _context_timing(tmp_path, whisper_words, script=SCRIPT, voice_pauses=None):
     )
     module = "app.modules.video.video_build_context_factory"
 
-    with patch(f"{module}.AudioResolver"), patch(
-        f"{module}.VideoConfigLoader"
-    ) as config_loader, patch(f"{module}.MediaLoader") as media_loader, patch(
-        f"{module}.TimelineBuilder"
-    ) as timeline_builder:
+    with (
+        patch(f"{module}.AudioResolver"),
+        patch(f"{module}.VideoConfigLoader") as config_loader,
+        patch(f"{module}.MediaLoader") as media_loader,
+        patch(f"{module}.TimelineBuilder") as timeline_builder,
+    ):
         config_loader.return_value.load.return_value = SimpleNamespace(
             subtitle_offset=0.0,
             transitions=SimpleNamespace(duration=0.4),
@@ -576,12 +585,11 @@ def _context_timing(tmp_path, whisper_words, script=SCRIPT, voice_pauses=None):
 
 def _active_intervals(tmp_path, whisper_words, words_per_cue=(6, 3)):
     profile = _subtitle_profile(ProfileComponent.GUION, "highlight_in_sentence")
-    ass = _guion_ass(
-        tmp_path, profile, _context_timing(tmp_path, whisper_words)
-    )
+    ass = _guion_ass(tmp_path, profile, _context_timing(tmp_path, whisper_words))
     _assert_word_intervals_inside_cues(ass, words_per_cue=words_per_cue)
     return [
-        (start, end) for start, end, line in _dialogue_intervals(ass)
+        (start, end)
+        for start, end, line in _dialogue_intervals(ass)
         if r"{\1c&H0000FFFF}" in line
     ]
 
@@ -599,21 +607,24 @@ def _heard(*replacements):
 def test_guion_context_puts_the_script_words_on_the_whisper_times(tmp_path):
     timing = _context_timing(tmp_path, _heard((1, ("dios", 0.5, 0.9))))
 
-    assert [
-        (word.text, word.start, word.end) for word in timing.words
-    ] == [
-        ("Uno", 0.1, 0.4), ("dos", 0.5, 0.9), ("tres.", 1.0, 1.5),
-        ("Hola", 2.0, 2.3), ("mundo.", 2.6, 3.0),
+    assert [(word.text, word.start, word.end) for word in timing.words] == [
+        ("Uno", 0.1, 0.4),
+        ("dos", 0.5, 0.9),
+        ("tres.", 1.0, 1.5),
+        ("Hola", 2.0, 2.3),
+        ("mundo.", 2.6, 3.0),
     ]
 
 
 def test_guion_context_without_a_script_keeps_the_whisper_words(tmp_path):
-    timing = _context_timing(
-        tmp_path, _heard((1, ("dios", 0.5, 0.9))), script=None
-    )
+    timing = _context_timing(tmp_path, _heard((1, ("dios", 0.5, 0.9))), script=None)
 
     assert [word.text for word in timing.words] == [
-        "uno", "dios", "tres", "hola", "mundo",
+        "uno",
+        "dios",
+        "tres",
+        "hola",
+        "mundo",
     ]
 
 
@@ -636,11 +647,11 @@ def test_guion_line_that_matches_whisper_renders_as_before(tmp_path):
     ids=("first", "middle", "last"),
 )
 def test_guion_word_heard_differently_keeps_its_whisper_times(
-    tmp_path, index, heard,
+    tmp_path,
+    index,
+    heard,
 ):
-    assert _active_intervals(
-        tmp_path, _heard((index, heard))
-    ) == WHISPER_INTERVALS
+    assert _active_intervals(tmp_path, _heard((index, heard))) == WHISPER_INTERVALS
 
 
 def test_guion_extra_heard_word_is_left_out(tmp_path):
@@ -651,10 +662,12 @@ def test_guion_extra_heard_word_is_left_out(tmp_path):
 
 def test_guion_unheard_word_shares_its_neighbour_time_by_letters(tmp_path):
     # "dos" was not heard: it shares "uno"'s time, 3 letters each.
-    assert _active_intervals(
-        tmp_path, _heard((1, None)), words_per_cue=(5, 3)
-    ) == [
-        (100, 250), (250, 400), (1000, 1500), (2000, 2300), (2600, 3000),
+    assert _active_intervals(tmp_path, _heard((1, None)), words_per_cue=(5, 3)) == [
+        (100, 250),
+        (250, 400),
+        (1000, 1500),
+        (2000, 2300),
+        (2600, 3000),
     ]
 
 
@@ -666,7 +679,11 @@ def test_guion_unequal_run_is_spread_by_letters_between_its_neighbours(
     whisper_words = _heard((1, ("dostres", 0.5, 1.3)), (2, None))
 
     assert _active_intervals(tmp_path, whisper_words) == [
-        (100, 400), (500, 800), (800, 1300), (2000, 2300), (2600, 3000),
+        (100, 400),
+        (500, 800),
+        (800, 1300),
+        (2000, 2300),
+        (2600, 3000),
     ]
 
 
@@ -674,22 +691,23 @@ def test_guion_unequal_run_skips_the_voice_pause_inside_it(tmp_path):
     # Whisper heard "tre so la" for "tres. Hola" and the voice paused after
     # the sentence: "tres." ends where the pause starts, "Hola" starts
     # where it ends.
-    whisper_words = _heard(
-        (2, ("tre", 1.0, 1.3)), (3, ("so", 1.35, 1.5))
-    ) + (("la", 2.0, 2.3),)
+    whisper_words = _heard((2, ("tre", 1.0, 1.3)), (3, ("so", 1.35, 1.5))) + (
+        ("la", 2.0, 2.3),
+    )
     whisper_words = tuple(sorted(whisper_words, key=lambda word: word[1]))
 
-    timing = _context_timing(
-        tmp_path, whisper_words, voice_pauses=((1.6, 1.9),)
-    )
+    timing = _context_timing(tmp_path, whisper_words, voice_pauses=((1.6, 1.9),))
 
     assert [
-        (word.text, round(word.start, 6), round(word.end, 6))
-        for word in timing.words
+        (word.text, round(word.start, 6), round(word.end, 6)) for word in timing.words
     ] == [
-        ("Uno", 0.1, 0.4), ("dos", 0.5, 0.9), ("tres.", 1.0, 1.6),
-        ("Hola", 1.9, 2.3), ("mundo.", 2.6, 3.0),
+        ("Uno", 0.1, 0.4),
+        ("dos", 0.5, 0.9),
+        ("tres.", 1.0, 1.6),
+        ("Hola", 1.9, 2.3),
+        ("mundo.", 2.6, 3.0),
     ]
+
 
 # --- SRT + VIDEO ----------------------------------------------------------
 
@@ -706,7 +724,10 @@ def test_guion_unequal_run_skips_the_voice_pause_inside_it(tmp_path):
     ),
 )
 def test_srt_video_renders_word_effects_without_whisper(
-    tmp_path, effect, family, marker,
+    tmp_path,
+    effect,
+    family,
+    marker,
 ):
     profile = _subtitle_profile(ProfileComponent.STUDIO, effect, family)
 
@@ -716,11 +737,13 @@ def test_srt_video_renders_word_effects_without_whisper(
     intervals = _dialogue_intervals(ass)
     for cue_start, cue_end, _ in CUES:
         inside = [
-            (start, end) for start, end, line in intervals
+            (start, end)
+            for start, end, line in intervals
             if cue_start <= start < cue_end
         ]
         assert any(
-            marker in line for start, _, line in intervals
+            marker in line
+            for start, _, line in intervals
             if cue_start <= start < cue_end
         )
         assert min(start for start, _ in inside) == cue_start
@@ -735,13 +758,19 @@ def test_srt_video_highlight_gives_each_word_a_slot_inside_its_cue(tmp_path):
 
     intervals = _assert_word_intervals_inside_cues(runner.ass[0])
     assert [(start, end) for start, end, _ in intervals] == [
-        (0, 450), (450, 900), (900, 1500), (2000, 2440), (2440, 3000),
+        (0, 450),
+        (450, 900),
+        (900, 1500),
+        (2000, 2440),
+        (2440, 3000),
     ]
 
 
 def test_srt_video_karaoke_spreads_each_cue_over_its_words(tmp_path):
     profile = _subtitle_profile(
-        ProfileComponent.STUDIO, "continuous_karaoke", "karaoke",
+        ProfileComponent.STUDIO,
+        "continuous_karaoke",
+        "karaoke",
     )
 
     runner, _ = _run_srt_video(tmp_path, profile)
@@ -763,7 +792,8 @@ def test_srt_video_karaoke_spreads_each_cue_over_its_words(tmp_path):
 def test_srt_video_saved_srt_files_are_unchanged(tmp_path, effect, family):
     profile = _subtitle_profile(ProfileComponent.STUDIO, effect, family)
     srt = SRT.replace("UNO DOS TRES", "Uno, dos, tres.").replace(
-        "HOLA MUNDO", "Hola mundo",
+        "HOLA MUNDO",
+        "Hola mundo",
     )
 
     _, subtitles = _run_srt_video(tmp_path, profile, srt)
@@ -785,7 +815,9 @@ def test_srt_video_saved_srt_files_are_unchanged(tmp_path, effect, family):
 
 
 def test_srt_video_profile_without_word_effect_renders_as_before(tmp_path):
-    profile = _subtitle_profile(ProfileComponent.STUDIO, "palabra_por_palabra", "estandar")
+    profile = _subtitle_profile(
+        ProfileComponent.STUDIO, "palabra_por_palabra", "estandar"
+    )
 
     runner, subtitles = _run_srt_video(tmp_path, profile)
 
@@ -816,8 +848,7 @@ def test_video_audio_srt_renders_word_effects(tmp_path, effect, family, marker):
     assert all(marker in line for _, _, line in intervals)
     for cue_start, cue_end, _ in CUES:
         inside = [
-            (start, end) for start, end, _ in intervals
-            if cue_start <= start < cue_end
+            (start, end) for start, end, _ in intervals if cue_start <= start < cue_end
         ]
         assert min(start for start, _ in inside) == cue_start
         assert max(end for _, end in inside) == cue_end
@@ -840,7 +871,10 @@ def test_video_audio_srt_renders_word_effects(tmp_path, effect, family, marker):
     ),
 )
 def test_dynamic_profile_without_word_effect_ignores_word_times(
-    tmp_path, component, effect, family,
+    tmp_path,
+    component,
+    effect,
+    family,
 ):
     profile = _subtitle_profile(component, effect, family)
     source = tmp_path / "source.srt"
@@ -850,8 +884,13 @@ def test_dynamic_profile_without_word_effect_ignores_word_times(
     rendered = []
     for timing in (None, _whisper_timing()):
         prepared = SubtitleRenderPreparation().prepare(
-            source, style, 1080, 1920, profile.render_style,
-            timing=timing, cue_policy=profile.cue_policy,
+            source,
+            style,
+            1080,
+            1920,
+            profile.render_style,
+            timing=timing,
+            cue_policy=profile.cue_policy,
         )
         try:
             rendered.append(prepared.path.read_text(encoding="utf-8"))

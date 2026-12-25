@@ -102,16 +102,16 @@ class TtsVoiceConfiguration:
             raise TypeError("voice must be a ResolvedTtsVoice.")
         if self.pacing is not None and not isinstance(self.pacing, SpeechPacing):
             raise TypeError("pacing must be a SpeechPacing or None.")
-        if self.loudness is not None and not isinstance(
-            self.loudness, LoudnessTarget
-        ):
+        if self.loudness is not None and not isinstance(self.loudness, LoudnessTarget):
             raise TypeError("loudness must be a LoudnessTarget or None.")
         if not isinstance(self.display_name, str) or not self.display_name.strip():
             raise ValueError("display_name must be text.")
         object.__setattr__(self, "display_name", self.display_name.strip())
 
 
-def load_tts_voice_configuration(document: Mapping[str, object]) -> TtsVoiceConfiguration:
+def load_tts_voice_configuration(
+    document: Mapping[str, object],
+) -> TtsVoiceConfiguration:
     """Parse one neutral voice document without consulting its filename or labels."""
     if not isinstance(document, Mapping):
         raise TypeError("voice configuration must be a mapping.")
@@ -170,9 +170,7 @@ def _optional_pacing(document: Mapping[str, object]) -> SpeechPacing | None:
     pacing = document["pacing"]
     if not isinstance(pacing, Mapping):
         raise TtsVoiceConfigurationError(
-            "pacing debe ser un objeto con "
-            + " y ".join(_PACING_FIELDS)
-            + "."
+            "pacing debe ser un objeto con " + " y ".join(_PACING_FIELDS) + "."
         )
     unknown_fields = sorted(
         str(field_name) for field_name in pacing if field_name not in _PACING_FIELDS
@@ -255,9 +253,7 @@ def _optional_text(document: Mapping[str, object], name: str) -> str | None:
 
 def _reject_unknown_prosody_fields(prosody: Mapping[str, object]) -> None:
     unknown_fields = sorted(
-        str(field_name)
-        for field_name in prosody
-        if field_name not in _PROSODY_FIELDS
+        str(field_name) for field_name in prosody if field_name not in _PROSODY_FIELDS
     )
     if unknown_fields:
         raise TtsVoiceConfigurationError(
@@ -278,6 +274,5 @@ def _reject_unknown_fields(document: Mapping[str, object]) -> None:
             unknown_fields.append(field_name)
     if unknown_fields:
         raise ValueError(
-            "unknown tts_voice fields: "
-            + ", ".join(sorted(unknown_fields))
+            "unknown tts_voice fields: " + ", ".join(sorted(unknown_fields))
         )

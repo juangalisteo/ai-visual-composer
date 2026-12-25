@@ -24,7 +24,10 @@ def _menu_families(resolver, component):
     )
     return SubtitleProfileResolver.menu_ordered(
         families,
-        [resolver.family_menu_order(component, "vertical", family) for family in families],
+        [
+            resolver.family_menu_order(component, "vertical", family)
+            for family in families
+        ],
     )
 
 
@@ -43,7 +46,9 @@ def test_premium_is_the_last_vertical_family_with_its_two_profiles(component):
 
 @pytest.mark.parametrize("component", COMPONENTS)
 def test_premium_is_not_horizontal(component):
-    assert FAMILY not in SubtitleProfileResolver().discover_families(component, "horizontal")
+    assert FAMILY not in SubtitleProfileResolver().discover_families(
+        component, "horizontal"
+    )
 
 
 @pytest.mark.parametrize("component", COMPONENTS)
@@ -53,7 +58,9 @@ def test_premium_profiles_use_the_new_capabilities(component):
         profile.profile_id: SubtitleConfigLoader().load_render_style(
             resolver.load(profile.key).render_style
         )
-        for profile in resolver.discover_profiles_for_family(component, "vertical", FAMILY)
+        for profile in resolver.discover_profiles_for_family(
+            component, "vertical", FAMILY
+        )
     }
     bold, documentary = styles.values()
     assert bold.shadow_blur is not None and bold.rule is None
@@ -66,7 +73,9 @@ def test_premium_profiles_are_the_same_in_the_four_components():
     resolver = SubtitleProfileResolver()
     documents = {}
     for component in COMPONENTS:
-        for profile in resolver.discover_profiles_for_family(component, "vertical", FAMILY):
+        for profile in resolver.discover_profiles_for_family(
+            component, "vertical", FAMILY
+        ):
             loaded = resolver.load(profile.key)
             documents.setdefault(profile.profile_id, set()).add(
                 repr((loaded.cue_policy, loaded.render_style))
@@ -78,7 +87,7 @@ def test_premium_profiles_are_the_same_in_the_four_components():
 def _is_static_font(path):
     data = path.read_bytes()
     tables = {
-        data[12 + 16 * index:16 + 16 * index]
+        data[12 + 16 * index : 16 + 16 * index]
         for index in range(struct.unpack(">H", data[4:6])[0])
     }
     return b"fvar" not in tables and b"gvar" not in tables
@@ -88,7 +97,11 @@ def _is_static_font(path):
     ("alias", "name", "file_name"),
     (
         ("montserrat black", "Montserrat Black", "Montserrat-Black.ttf"),
-        ("playfair display semibold", "Playfair Display SemiBold", "PlayfairDisplay-SemiBoldItalic.ttf"),
+        (
+            "playfair display semibold",
+            "Playfair Display SemiBold",
+            "PlayfairDisplay-SemiBoldItalic.ttf",
+        ),
     ),
 )
 def test_premium_fonts_are_static_files_of_assets_fonts(alias, name, file_name):

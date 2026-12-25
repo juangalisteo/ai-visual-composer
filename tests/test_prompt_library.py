@@ -17,7 +17,6 @@ REAL_PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 
 
 class PromptLibraryTest(unittest.TestCase):
-
     def setUp(self):
         self._temp = tempfile.TemporaryDirectory()
         self.root = Path(self._temp.name) / "test_prompts"
@@ -76,7 +75,7 @@ class PromptLibraryTest(unittest.TestCase):
     def test_render_fills_every_marker_once_and_does_not_reread_values(self):
         self._write(
             "templates/test_template.txt",
-            "A: {primero}\nB: {segundo} y otra vez {primero}.\n{\n  \"json\": 1\n}",
+            'A: {primero}\nB: {segundo} y otra vez {primero}.\n{\n  "json": 1\n}',
         )
 
         rendered = self.library.render(
@@ -269,9 +268,7 @@ class PromptFilesInUseTest(unittest.TestCase):
         self.assertTrue(prompt.startswith("A quiet valley, test base, test light, "))
 
     def test_image_rules_without_a_text_are_a_config_error(self):
-        rules = json.loads(
-            (self.root / "image/rules.json").read_text(encoding="utf-8")
-        )
+        rules = json.loads((self.root / "image/rules.json").read_text(encoding="utf-8"))
         del rules["no_text"]
         self._write("image/rules.json", json.dumps(rules))
 
@@ -282,9 +279,7 @@ class PromptFilesInUseTest(unittest.TestCase):
         self.assertIn("image/rules.json", context.exception.context.user_message)
 
     def test_image_direction_without_cues_is_a_config_error(self):
-        rules = json.loads(
-            (self.root / "image/rules.json").read_text(encoding="utf-8")
-        )
+        rules = json.loads((self.root / "image/rules.json").read_text(encoding="utf-8"))
         rules["non_human_directions"] = [{"category": "test_family", "text": "x"}]
         self._write("image/rules.json", json.dumps(rules))
 

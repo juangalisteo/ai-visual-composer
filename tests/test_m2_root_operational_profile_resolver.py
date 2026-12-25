@@ -110,12 +110,7 @@ def _write_root_profile(
     display_name=None,
     filename=None,
 ):
-    path = (
-        Path(root)
-        / component
-        / profile_format
-        / (filename or f"{profile_id}.json")
-    )
+    path = Path(root) / component / profile_format / (filename or f"{profile_id}.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "component": component,
@@ -126,14 +121,10 @@ def _write_root_profile(
         payload["display_name"] = display_name
     path.write_text(json.dumps(payload), encoding="utf-8")
     return path
+
+
 def _write_legacy_profile(root, component, profile_format, family, profile_id):
-    path = (
-        Path(root)
-        / component
-        / profile_format
-        / family
-        / f"{profile_id}.json"
-    )
+    path = Path(root) / component / profile_format / family / f"{profile_id}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(

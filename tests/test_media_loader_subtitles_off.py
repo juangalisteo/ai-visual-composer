@@ -7,7 +7,6 @@ from app.modules.video.media.media_loader import MediaLoader
 
 
 class ImagesManifestMediaLoaderTest(unittest.TestCase):
-
     def test_allows_missing_subtitle_path_only_when_subtitles_are_disabled(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

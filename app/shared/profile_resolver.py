@@ -30,9 +30,7 @@ class ProfileResolver:
         profiles_root=Path("config/profiles"),
         format_catalog=None,
     ):
-        self.profiles_root = Path(
-            profiles_root
-        )
+        self.profiles_root = Path(profiles_root)
         # The format catalog sits next to the profiles root (config/formats.json).
         self.format_catalog = format_catalog or FormatCatalog(
             self.profiles_root.parent / "formats.json"
@@ -48,13 +46,15 @@ class ProfileResolver:
         profile_format = coerce_profile_format(profile_format)
         descriptors = self._operational_candidates(component, profile_format)
         self._raise_if_duplicate_operational_ids(descriptors)
-        return tuple(sorted(
-            descriptors,
-            key=lambda descriptor: (
-                descriptor.display_name.casefold(),
-                descriptor.key.profile_id,
-            ),
-        ))
+        return tuple(
+            sorted(
+                descriptors,
+                key=lambda descriptor: (
+                    descriptor.display_name.casefold(),
+                    descriptor.key.profile_id,
+                ),
+            )
+        )
 
     def resolve_operational(self, profile_key):
         """Resolve one operational document from its canonical identity."""
@@ -75,8 +75,7 @@ class ProfileResolver:
                 family="PROFILE",
                 user_message="No se encontró el perfil operacional solicitado.",
                 recommended_action=(
-                    "Revise la identidad seleccionada y la configuración de "
-                    "perfiles."
+                    "Revise la identidad seleccionada y la configuración de perfiles."
                 ),
                 operation="Resolver perfil operacional",
                 resource=self._operational_resource(profile_key),
@@ -123,8 +122,7 @@ class ProfileResolver:
             return
 
         error = ValueError(
-            f"format={profile_format} contradice video_style "
-            f"{width}x{height}."
+            f"format={profile_format} contradice video_style {width}x{height}."
         )
         raise create_operational_error(
             family="CONFIG",
@@ -133,8 +131,7 @@ class ProfileResolver:
                 f"video_style mide {width}x{height} ({shape})."
             ),
             recommended_action=(
-                "Corrige format o video_style.width/height para que "
-                "cuadren."
+                "Corrige format o video_style.width/height para que cuadren."
             ),
             operation="Validar perfil operacional",
             resource=str(path),
@@ -149,7 +146,9 @@ class ProfileResolver:
         if not directory.is_dir():
             return ()
         discovered = []
-        for path in sorted(directory.glob("*.json"), key=lambda item: item.name.casefold()):
+        for path in sorted(
+            directory.glob("*.json"), key=lambda item: item.name.casefold()
+        ):
             self._ensure_within_profiles_root(path)
             data = self._load_profile_json(path)
             if not self._is_operational_document(data):
@@ -160,11 +159,13 @@ class ProfileResolver:
                 data.get("profile_id", ""),
             )
             self._validate_operational_identity(data, key, path)
-            discovered.append(OperationalProfileDescriptor(
-                key=key,
-                path=path,
-                display_name=self._display_name(data, key),
-            ))
+            discovered.append(
+                OperationalProfileDescriptor(
+                    key=key,
+                    path=path,
+                    display_name=self._display_name(data, key),
+                )
+            )
         return tuple(discovered)
 
     @staticmethod
@@ -179,8 +180,7 @@ class ProfileResolver:
             "profile_id": key.profile_id,
         }
         if not isinstance(data, dict) or any(
-            data.get(field) != value
-            for field, value in expected.items()
+            data.get(field) != value for field, value in expected.items()
         ):
             error = ValueError(f"Identidad operacional inválida: {path}")
             raise create_operational_error(
@@ -221,9 +221,7 @@ class ProfileResolver:
         error = ValueError(f"profile_id operacional duplicado: {profile_id}")
         raise create_operational_error(
             family="AMBIGUITY",
-            user_message=(
-                "La identidad operacional coincide con varios perfiles."
-            ),
+            user_message=("La identidad operacional coincide con varios perfiles."),
             recommended_action=(
                 "Elimine o corrija los perfiles duplicados antes de continuar."
             ),
@@ -297,9 +295,7 @@ class ProfileResolver:
         root = self.profiles_root.resolve()
         candidate = Path(path).resolve()
         if candidate != root and root not in candidate.parents:
-            raise ValueError(
-                "La ruta de perfil queda fuera de config/profiles."
-            )
+            raise ValueError("La ruta de perfil queda fuera de config/profiles.")
         return candidate
 
     @staticmethod
@@ -307,8 +303,7 @@ class ProfileResolver:
         if isinstance(profile_key, OperationalProfileKey):
             return profile_key
         raise TypeError(
-            "La resolución operacional canónica requiere una "
-            "OperationalProfileKey."
+            "La resolución operacional canónica requiere una OperationalProfileKey."
         )
 
     @staticmethod

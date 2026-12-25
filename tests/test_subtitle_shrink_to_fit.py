@@ -110,6 +110,7 @@ def _events(document):
 
 # --- loader ---------------------------------------------------------------
 
+
 def test_absent_key_leaves_the_capability_off():
     assert _load().shrink_to_fit is None
 
@@ -126,29 +127,68 @@ def test_shrink_to_fit_is_read_with_its_areas():
         ),
     )
     assert _load(shrink_to_fit={**SHRINK, "keep_out": []}).shrink_to_fit.keep_out == ()
-    assert _load(shrink_to_fit={**SHRINK, "min_font_size": 14.5}).shrink_to_fit.min_font_size == 14.5
+    assert (
+        _load(
+            shrink_to_fit={**SHRINK, "min_font_size": 14.5}
+        ).shrink_to_fit.min_font_size
+        == 14.5
+    )
 
 
 @pytest.mark.parametrize(
     ("value", "detail"),
     (
         pytest.param([], "shrink_to_fit debe ser un objeto", id="no_objeto"),
-        pytest.param({**SHRINK, "test_extra": 1}, "sobran test_extra", id="clave_de_mas"),
         pytest.param(
-            {"min_font_size": 5, "keep_out": []}, "faltan max_lines", id="falta_max_lines"
+            {**SHRINK, "test_extra": 1}, "sobran test_extra", id="clave_de_mas"
         ),
-        pytest.param({**SHRINK, "min_font_size": 0}, "min_font_size debe ser", id="minimo_0"),
-        pytest.param({**SHRINK, "min_font_size": -1}, "min_font_size debe ser", id="minimo_negativo"),
-        pytest.param({**SHRINK, "min_font_size": 15}, "menor que render_style.font_size (15)", id="minimo_igual"),
-        pytest.param({**SHRINK, "min_font_size": 16}, "min_font_size", id="minimo_mayor"),
-        pytest.param({**SHRINK, "min_font_size": math.nan}, "min_font_size", id="minimo_nan"),
-        pytest.param({**SHRINK, "min_font_size": True}, "min_font_size", id="minimo_booleano"),
-        pytest.param({**SHRINK, "min_font_size": "5"}, "min_font_size", id="minimo_texto"),
-        pytest.param({**SHRINK, "max_lines": 0}, "max_lines debe ser un entero mayor o igual que 1", id="lineas_0"),
+        pytest.param(
+            {"min_font_size": 5, "keep_out": []},
+            "faltan max_lines",
+            id="falta_max_lines",
+        ),
+        pytest.param(
+            {**SHRINK, "min_font_size": 0}, "min_font_size debe ser", id="minimo_0"
+        ),
+        pytest.param(
+            {**SHRINK, "min_font_size": -1},
+            "min_font_size debe ser",
+            id="minimo_negativo",
+        ),
+        pytest.param(
+            {**SHRINK, "min_font_size": 15},
+            "menor que render_style.font_size (15)",
+            id="minimo_igual",
+        ),
+        pytest.param(
+            {**SHRINK, "min_font_size": 16}, "min_font_size", id="minimo_mayor"
+        ),
+        pytest.param(
+            {**SHRINK, "min_font_size": math.nan}, "min_font_size", id="minimo_nan"
+        ),
+        pytest.param(
+            {**SHRINK, "min_font_size": True}, "min_font_size", id="minimo_booleano"
+        ),
+        pytest.param(
+            {**SHRINK, "min_font_size": "5"}, "min_font_size", id="minimo_texto"
+        ),
+        pytest.param(
+            {**SHRINK, "max_lines": 0},
+            "max_lines debe ser un entero mayor o igual que 1",
+            id="lineas_0",
+        ),
         pytest.param({**SHRINK, "max_lines": 2.0}, "max_lines", id="lineas_decimal"),
         pytest.param({**SHRINK, "max_lines": True}, "max_lines", id="lineas_booleano"),
-        pytest.param({**SHRINK, "keep_out": {}}, "keep_out debe ser una lista", id="zonas_no_lista"),
-        pytest.param({**SHRINK, "keep_out": ["top"]}, "keep_out[0] debe ser un objeto", id="zona_no_objeto"),
+        pytest.param(
+            {**SHRINK, "keep_out": {}},
+            "keep_out debe ser una lista",
+            id="zonas_no_lista",
+        ),
+        pytest.param(
+            {**SHRINK, "keep_out": ["top"]},
+            "keep_out[0] debe ser un objeto",
+            id="zona_no_objeto",
+        ),
         pytest.param(
             {**SHRINK, "keep_out": [{"left": 0, "top": 0, "right": 1}]},
             "keep_out[0] debe declarar exactamente left, top, right, bottom (faltan bottom)",
@@ -194,7 +234,9 @@ def test_shrink_to_fit_requires_dynamic_and_both_side_margins():
     for field in ("margin_l", "margin_r"):
         with pytest.raises(SubtitleStyleConfigError) as captured:
             _load(shrink_to_fit=SHRINK, **{field: None})
-        assert f"shrink_to_fit requiere los márgenes laterales: falta {field}." in str(captured.value)
+        assert f"shrink_to_fit requiere los márgenes laterales: falta {field}." in str(
+            captured.value
+        )
 
 
 def test_shrink_to_fit_cannot_be_combined_with_boxes_measured_at_the_profile_size():
@@ -209,22 +251,24 @@ def test_a_bad_value_in_a_profile_is_a_config_error(tmp_path):
     directory.mkdir(parents=True)
     path = directory / "dummy_profile.json"
     path.write_text(
-        json.dumps({
-            "component": "studio",
-            "format": "vertical",
-            "family": "test_family",
-            "profile_id": "dummy_profile",
-            "display_name": "Dummy",
-            "cue_policy": {
-                "mode": "single_line",
-                "max_chars_per_line": 20,
-                "min_duration": 1.0,
-                "max_duration": 3.0,
-                "significant_gap_threshold": 0.35,
-                "text_case": "original",
-            },
-            "render_style": _style(shrink_to_fit={**SHRINK, "max_lines": 0}),
-        }),
+        json.dumps(
+            {
+                "component": "studio",
+                "format": "vertical",
+                "family": "test_family",
+                "profile_id": "dummy_profile",
+                "display_name": "Dummy",
+                "cue_policy": {
+                    "mode": "single_line",
+                    "max_chars_per_line": 20,
+                    "min_duration": 1.0,
+                    "max_duration": 3.0,
+                    "significant_gap_threshold": 0.35,
+                    "text_case": "original",
+                },
+                "render_style": _style(shrink_to_fit={**SHRINK, "max_lines": 0}),
+            }
+        ),
         encoding="utf-8",
     )
     resolver = SubtitleProfileResolver(tmp_path)
@@ -240,15 +284,20 @@ def test_a_bad_value_in_a_profile_is_a_config_error(tmp_path):
 
 # --- scaling --------------------------------------------------------------
 
+
 def test_scaling_turns_the_smallest_size_into_pixels_like_font_size():
     style = _scaled(shrink_to_fit={**SHRINK, "min_font_size": 7})
     assert style.font_size == 100
     assert style.shrink_to_fit.min_font_size == round(7 * HEIGHT / 288) == 47
-    assert style.shrink_to_fit.keep_out == _load(shrink_to_fit=SHRINK).shrink_to_fit.keep_out
+    assert (
+        style.shrink_to_fit.keep_out
+        == _load(shrink_to_fit=SHRINK).shrink_to_fit.keep_out
+    )
     assert _scaled().shrink_to_fit is None
 
 
 # --- layout ---------------------------------------------------------------
+
 
 def test_a_line_that_fits_keeps_the_profile_size():
     style = _scaled(shrink_to_fit=SHRINK)
@@ -347,12 +396,16 @@ def test_when_nothing_fits_the_smallest_size_is_used():
     style = _scaled(shrink_to_fit={**SHRINK, "max_lines": 1})
     text = " ".join(["PALABRA"] * 40)
     assert _size(text, style) == style.shrink_to_fit.min_font_size == 33
-    same = replace(style, shrink_to_fit=replace(style.shrink_to_fit, min_font_size=style.font_size))
+    same = replace(
+        style, shrink_to_fit=replace(style.shrink_to_fit, min_font_size=style.font_size)
+    )
     assert _size(text, same) is None
 
 
 def test_a_line_outside_the_video_gets_smaller_even_without_zones():
-    style = _scaled(shrink_to_fit={**SHRINK, "keep_out": [], "max_lines": 9}, margin_l=0, margin_r=0)
+    style = _scaled(
+        shrink_to_fit={**SHRINK, "keep_out": [], "max_lines": 9}, margin_l=0, margin_r=0
+    )
     word = WIDE + WIDE
     size = _size(word, style)
     assert size is not None and _fits(word, style, size)
@@ -360,12 +413,15 @@ def test_a_line_outside_the_video_gets_smaller_even_without_zones():
 
 # --- ASS ------------------------------------------------------------------
 
+
 def test_without_the_key_or_when_every_line_fits_the_document_does_not_change():
     cues = ((0, 1000, "UNO DOS"), (1000, 2000, "TRES"))
     for effect in (None, "highlight_in_sentence"):
         extra = {"word_effect": effect} if effect else {}
         style = _scaled(shrink_to_fit=SHRINK, **extra)
-        assert _document(style, cues) == _document(replace(style, shrink_to_fit=None), cues)
+        assert _document(style, cues) == _document(
+            replace(style, shrink_to_fit=None), cues
+        )
 
 
 def test_only_the_line_that_does_not_fit_is_drawn_smaller():
@@ -421,7 +477,9 @@ def test_the_rule_is_not_made_smaller():
 
 def test_an_unexpected_dialogue_is_an_error():
     with pytest.raises(ValueError, match="Diálogo ASS inesperado al encoger"):
-        AssSubtitleBuilder(font_manager=_Fonts())._with_font_size("texto", 50, _scaled())
+        AssSubtitleBuilder(font_manager=_Fonts())._with_font_size(
+            "texto", 50, _scaled()
+        )
 
 
 # --- PREMIUM profiles -----------------------------------------------------
@@ -467,7 +525,11 @@ def test_the_extremes_of_j3a_now_fit_and_ordinary_lines_keep_their_size(profile_
         rows = [text(extreme).split()]
         assert layout._fits(rows, style, size, WIDTH, HEIGHT), extreme
     assert layout.font_size(text(LONG_LINE), style, WIDTH, HEIGHT) is not None
-    for ordinary in ("que se expresa", "¿Qué pasó? Pingüino", "a través de las parábolas."):
+    for ordinary in (
+        "que se expresa",
+        "¿Qué pasó? Pingüino",
+        "a través de las parábolas.",
+    ):
         assert layout.font_size(text(ordinary), style, WIDTH, HEIGHT) is None
 
 

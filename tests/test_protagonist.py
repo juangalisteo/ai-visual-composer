@@ -37,9 +37,7 @@ from app.shared.operational_error import OperationalError
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 SETTINGS = REPOSITORY_ROOT / "config" / "protagonist.json"
-KONTEXT_WORKFLOW = (
-    REPOSITORY_ROOT / "config" / "comfyui_flux_kontext_workflow_api.json"
-)
+KONTEXT_WORKFLOW = REPOSITORY_ROOT / "config" / "comfyui_flux_kontext_workflow_api.json"
 
 
 def _document(tmp_path):
@@ -69,7 +67,10 @@ def _document(tmp_path):
         "new_per_video": {
             "id": "dummy_new_character",
             "max_attempts": 2,
-            "casting": {"people": ["persona a", "persona b"], "ages": ["edad 1", "edad 2", "edad 3"]},
+            "casting": {
+                "people": ["persona a", "persona b"],
+                "ages": ["edad 1", "edad 2", "edad 3"],
+            },
         },
         "characters": [
             {
@@ -195,38 +196,107 @@ def test_missing_file_and_bad_json_are_config_errors(tmp_path):
         (lambda d: d.__setitem__("characters", "x"), "«characters» debe ser una lista"),
         (lambda d: d.pop("characters"), "no declara «characters»"),
         (lambda d: d.pop("kontext"), "no declara «kontext»"),
-        (lambda d: d["kontext"].__setitem__("steps", 0), "«kontext.steps» debe ser un entero"),
-        (lambda d: d["kontext"].__setitem__("steps", True), "«kontext.steps» debe ser un entero"),
-        (lambda d: d["kontext"].__setitem__("guidance", "2"), "«kontext.guidance» debe ser un número"),
-        (lambda d: d["kontext"].__setitem__("guidance", 0), "«kontext.guidance» debe ser un número"),
-        (lambda d: d["kontext"].__setitem__("model", " "), "«kontext.model» debe ser un texto"),
-        (lambda d: d["characters"][0].__setitem__("reference_seed", -1), "reference_seed» debe ser un entero"),
-        (lambda d: d["characters"][0].__setitem__("reference_seed", 1.5), "reference_seed» debe ser un entero"),
-        (lambda d: d["characters"][0].__setitem__("reference_image", ""), "reference_image» debe ser null"),
-        (lambda d: d["characters"][0].pop("identity"), "no declara «characters[0].identity»"),
-        (lambda d: d["characters"].append(deepcopy(d["characters"][0])), "el mismo «id»"),
-        (lambda d: d["characters"].__setitem__(0, "dummy"), "«characters[0]» debe ser un objeto"),
+        (
+            lambda d: d["kontext"].__setitem__("steps", 0),
+            "«kontext.steps» debe ser un entero",
+        ),
+        (
+            lambda d: d["kontext"].__setitem__("steps", True),
+            "«kontext.steps» debe ser un entero",
+        ),
+        (
+            lambda d: d["kontext"].__setitem__("guidance", "2"),
+            "«kontext.guidance» debe ser un número",
+        ),
+        (
+            lambda d: d["kontext"].__setitem__("guidance", 0),
+            "«kontext.guidance» debe ser un número",
+        ),
+        (
+            lambda d: d["kontext"].__setitem__("model", " "),
+            "«kontext.model» debe ser un texto",
+        ),
+        (
+            lambda d: d["characters"][0].__setitem__("reference_seed", -1),
+            "reference_seed» debe ser un entero",
+        ),
+        (
+            lambda d: d["characters"][0].__setitem__("reference_seed", 1.5),
+            "reference_seed» debe ser un entero",
+        ),
+        (
+            lambda d: d["characters"][0].__setitem__("reference_image", ""),
+            "reference_image» debe ser null",
+        ),
+        (
+            lambda d: d["characters"][0].pop("identity"),
+            "no declara «characters[0].identity»",
+        ),
+        (
+            lambda d: d["characters"].append(deepcopy(d["characters"][0])),
+            "el mismo «id»",
+        ),
+        (
+            lambda d: d["characters"].__setitem__(0, "dummy"),
+            "«characters[0]» debe ser un objeto",
+        ),
         (lambda d: d.pop("menu"), "no declara «menu»"),
         (lambda d: d.__setitem__("menu", []), "«menu» debe ser una lista"),
         (lambda d: d["menu"].__setitem__(0, "dummy"), "«menu[0]» debe ser un objeto"),
-        (lambda d: d["menu"][0].__setitem__("option", "dummy"), "«menu[0].option» debe ser"),
-        (lambda d: d["menu"].append({"option": "characters"}), "«characters» está repetida"),
+        (
+            lambda d: d["menu"][0].__setitem__("option", "dummy"),
+            "«menu[0].option» debe ser",
+        ),
+        (
+            lambda d: d["menu"].append({"option": "characters"}),
+            "«characters» está repetida",
+        ),
         (lambda d: d["menu"].pop(1), "le falta la opción «new_per_video»"),
         (lambda d: d["menu"][0].pop("label"), "no declara «menu[0].label»"),
         (lambda d: d["menu"][2].pop("label"), "no declara «menu[2].label»"),
         (lambda d: d["menu"][2].pop("title"), "no declara «menu[2].title»"),
-        (lambda d: d["menu"][2].__setitem__("empty_message", " "), "«menu[2].empty_message» debe ser un texto"),
+        (
+            lambda d: d["menu"][2].__setitem__("empty_message", " "),
+            "«menu[2].empty_message» debe ser un texto",
+        ),
         (lambda d: d.pop("new_per_video"), "no declara «new_per_video»"),
-        (lambda d: d["new_per_video"].__setitem__("max_attempts", 0), "«new_per_video.max_attempts» debe ser"),
-        (lambda d: d["new_per_video"].__setitem__("max_attempts", True), "«new_per_video.max_attempts» debe ser"),
+        (
+            lambda d: d["new_per_video"].__setitem__("max_attempts", 0),
+            "«new_per_video.max_attempts» debe ser",
+        ),
+        (
+            lambda d: d["new_per_video"].__setitem__("max_attempts", True),
+            "«new_per_video.max_attempts» debe ser",
+        ),
         (lambda d: d["new_per_video"].pop("id"), "no declara «new_per_video.id»"),
-        (lambda d: d["new_per_video"].__setitem__("id", "dummy_character"), "«new_per_video.id» no puede ser"),
-        (lambda d: d["new_per_video"].pop("casting"), "no declara «new_per_video.casting»"),
-        (lambda d: d["new_per_video"].__setitem__("casting", []), "«new_per_video.casting» debe ser un objeto"),
-        (lambda d: d["new_per_video"]["casting"].pop("ages"), "no declara «new_per_video.casting.ages»"),
-        (lambda d: d["new_per_video"]["casting"].__setitem__("people", []), "«new_per_video.casting.people» debe ser una lista"),
-        (lambda d: d["new_per_video"]["casting"].__setitem__("ages", ["x", " "]), "«new_per_video.casting.ages» debe ser una lista"),
-        (lambda d: d["new_per_video"]["casting"].__setitem__("people", "x"), "«new_per_video.casting.people» debe ser una lista"),
+        (
+            lambda d: d["new_per_video"].__setitem__("id", "dummy_character"),
+            "«new_per_video.id» no puede ser",
+        ),
+        (
+            lambda d: d["new_per_video"].pop("casting"),
+            "no declara «new_per_video.casting»",
+        ),
+        (
+            lambda d: d["new_per_video"].__setitem__("casting", []),
+            "«new_per_video.casting» debe ser un objeto",
+        ),
+        (
+            lambda d: d["new_per_video"]["casting"].pop("ages"),
+            "no declara «new_per_video.casting.ages»",
+        ),
+        (
+            lambda d: d["new_per_video"]["casting"].__setitem__("people", []),
+            "«new_per_video.casting.people» debe ser una lista",
+        ),
+        (
+            lambda d: d["new_per_video"]["casting"].__setitem__("ages", ["x", " "]),
+            "«new_per_video.casting.ages» debe ser una lista",
+        ),
+        (
+            lambda d: d["new_per_video"]["casting"].__setitem__("people", "x"),
+            "«new_per_video.casting.people» debe ser una lista",
+        ),
     ],
 )
 def test_each_wrong_value_is_a_spanish_config_error(tmp_path, change, message):
@@ -300,7 +370,9 @@ def test_a_workflow_with_two_guidance_nodes_is_a_config_error(tmp_path):
     workflow = json.loads(settings.workflow.read_text(encoding="utf-8"))
     workflow["99"] = {"class_type": "FluxGuidance", "inputs": {"guidance": 1.0}}
 
-    with pytest.raises(OperationalError, match="un solo nodo con «guidance» \\(tiene 2\\)"):
+    with pytest.raises(
+        OperationalError, match="un solo nodo con «guidance» \\(tiene 2\\)"
+    ):
         backend.inject_prompt(workflow, "dummy instruction")
 
 
@@ -331,7 +403,12 @@ def test_the_portrait_is_in_the_comfyui_input_only_while_generating(tmp_path, cl
 
     with patch.object(ComfyUIBackend, "_generate", fake_generate):
         result = backend.generate(
-            prompt="dummy", scene_number=3, output_dir=tmp_path, width=8, height=16, seed=5
+            prompt="dummy",
+            scene_number=3,
+            output_dir=tmp_path,
+            width=8,
+            height=16,
+            seed=5,
         )
 
     reference_input, content, seed = staged[0]
@@ -347,7 +424,9 @@ def test_kontext_without_portrait_refuses_to_generate(tmp_path):
     backend = KontextBackend(_kontext_settings(tmp_path), comfyui_url="http://dummy")
 
     with pytest.raises(RuntimeError, match="retrato de referencia"):
-        backend.generate(prompt="dummy", scene_number=1, output_dir=tmp_path, width=8, height=16)
+        backend.generate(
+            prompt="dummy", scene_number=1, output_dir=tmp_path, width=8, height=16
+        )
 
 
 # --- portrait and instruction ------------------------------------------------
@@ -363,7 +442,9 @@ def test_the_portrait_is_generated_once_with_flux_and_the_character_seed(tmp_pat
 
     flux.generate.side_effect = generate
     kontext = Mock()
-    images = ProtagonistImages(_choice(tmp_path), flux_backend=flux, kontext_backend=kontext)
+    images = ProtagonistImages(
+        _choice(tmp_path), flux_backend=flux, kontext_backend=kontext
+    )
 
     reference = images.prepare(output_dir=tmp_path, width=8, height=16)
 
@@ -379,7 +460,9 @@ def test_the_portrait_is_generated_once_with_flux_and_the_character_seed(tmp_pat
 def test_the_seed_of_the_run_replaces_the_reference_seed_of_the_portrait(tmp_path):
     flux = Mock(comfyui_url="http://dummy")
     flux.generate.side_effect = lambda **kwargs: _write_png(Path(kwargs["output_dir"]))
-    images = ProtagonistImages(_choice(tmp_path), flux_backend=flux, kontext_backend=Mock())
+    images = ProtagonistImages(
+        _choice(tmp_path), flux_backend=flux, kontext_backend=Mock()
+    )
 
     images.prepare(output_dir=tmp_path, width=8, height=16, seed=500)
 
@@ -453,16 +536,24 @@ def _visual_scene(number, **extra):
 
 
 def test_the_validator_keeps_the_mark_only_with_protagonist():
-    scenes = [_visual_scene(1, uses_protagonist=True), _visual_scene(2, uses_protagonist=False)]
+    scenes = [
+        _visual_scene(1, uses_protagonist=True),
+        _visual_scene(2, uses_protagonist=False),
+    ]
 
     plain = StoryboardValidator().validate(scenes, 2)
     marked = StoryboardValidator().validate(scenes, 2, protagonist=True)
 
     assert all("uses_protagonist" not in scene for scene in plain)
     assert [scene["uses_protagonist"] for scene in marked] == [True, False]
-    with pytest.raises(ValueError, match="La escena 2 no indica si sale el protagonista"):
+    with pytest.raises(
+        ValueError, match="La escena 2 no indica si sale el protagonista"
+    ):
         StoryboardValidator().validate(
-            [_visual_scene(1, uses_protagonist=True), _visual_scene(2, uses_protagonist="no")],
+            [
+                _visual_scene(1, uses_protagonist=True),
+                _visual_scene(2, uses_protagonist="no"),
+            ],
             2,
             protagonist=True,
         )
@@ -471,7 +562,10 @@ def test_the_validator_keeps_the_mark_only_with_protagonist():
 def test_the_composer_passes_the_mark_to_the_storyboard():
     base = [{"scene": 1, "text": "uno"}, {"scene": 2, "text": "dos"}]
     visual = StoryboardValidator().validate(
-        [_visual_scene(1, uses_protagonist=True), _visual_scene(2, uses_protagonist=False)],
+        [
+            _visual_scene(1, uses_protagonist=True),
+            _visual_scene(2, uses_protagonist=False),
+        ],
         2,
         protagonist=True,
     )
@@ -581,7 +675,9 @@ def test_the_menu_order_is_the_one_of_the_config(tmp_path):
     options = CommonOptions(
         Mock(),
         on_cancel=Mock(),
-        protagonist_loader=Mock(return_value=load_protagonist(_write(tmp_path, document))),
+        protagonist_loader=Mock(
+            return_value=load_protagonist(_write(tmp_path, document))
+        ),
     )
     lines = []
 
@@ -665,9 +761,12 @@ def test_the_request_keeps_the_character_id_and_rejects_other_text():
     )
 
     assert request.protagonist == "dummy_character"
-    assert StandardExecutionRequest(
-        pipeline_mode="full",
-    ).protagonist is None
+    assert (
+        StandardExecutionRequest(
+            pipeline_mode="full",
+        ).protagonist
+        is None
+    )
     with pytest.raises(ValueError):
         StandardExecutionRequest(
             pipeline_mode="full",
@@ -688,7 +787,12 @@ def test_marked_scenes_go_to_kontext_and_the_rest_to_flux():
     builder._generate_image("flux prompt", 2, "out", 8, 16, seed=12)
 
     backend.generate.assert_called_once_with(
-        prompt="flux prompt", scene_number=1, output_dir="out", width=8, height=16, seed=11
+        prompt="flux prompt",
+        scene_number=1,
+        output_dir="out",
+        width=8,
+        height=16,
+        seed=11,
     )
     builder.protagonist_images.generate.assert_called_once_with(
         instruction="dummy instruction",
@@ -778,11 +882,25 @@ def _build_storyboard(tmp_path, protagonist):
     from app.shared.format_catalog import FormatCatalog
 
     catalog_path = tmp_path / "formats.json"
-    catalog_path.write_text(json.dumps({"formats": {"vertical": {
-        "display_name": "Formato técnico",
-        "order": 1,
-        "scene_seconds": {"min": 1, "target_min": 2, "target_max": 8, "max": 9},
-    }}}), encoding="utf-8")
+    catalog_path.write_text(
+        json.dumps(
+            {
+                "formats": {
+                    "vertical": {
+                        "display_name": "Formato técnico",
+                        "order": 1,
+                        "scene_seconds": {
+                            "min": 1,
+                            "target_min": 2,
+                            "target_max": 8,
+                            "max": 9,
+                        },
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
     script_path = tmp_path / "guion.txt"
     script_path.write_text("Una frase de prueba.", encoding="utf-8")
     audio_path = tmp_path / "voz.mp3"
@@ -801,13 +919,17 @@ def _build_storyboard(tmp_path, protagonist):
     _RecordingStoryboardAI.calls = []
     _RecordingStoryboardAI.prompts = []
     options = {} if protagonist is None else {"protagonist": protagonist}
-    with patch(
-        "app.modules.storyboard.storyboard_builder.MediaProbe.get_duration",
-        return_value=3.0,
-    ), patch(
-        "app.modules.storyboard.storyboard_builder.StoryboardAIBuilder",
-        _RecordingStoryboardAI,
-    ), patch("app.modules.storyboard.storyboard_builder.ProgressLogger"):
+    with (
+        patch(
+            "app.modules.storyboard.storyboard_builder.MediaProbe.get_duration",
+            return_value=3.0,
+        ),
+        patch(
+            "app.modules.storyboard.storyboard_builder.StoryboardAIBuilder",
+            _RecordingStoryboardAI,
+        ),
+        patch("app.modules.storyboard.storyboard_builder.ProgressLogger"),
+    ):
         StoryboardBuilder(
             config_manager=config,
             project=project,
@@ -839,10 +961,14 @@ def test_the_storyboard_without_protagonist_is_the_one_of_always(tmp_path):
 def test_only_marked_scenes_get_a_kontext_instruction():
     builder = ImageBuilder(backend=Mock())
     builder.protagonist_images = Mock()
-    builder.protagonist_images.instruction.side_effect = lambda scene: f"instruction {scene['scene']}"
+    builder.protagonist_images.instruction.side_effect = lambda scene: (
+        f"instruction {scene['scene']}"
+    )
 
     marked = builder._register_kontext_scene({"scene": 1, "uses_protagonist": True}, 1)
-    unmarked = builder._register_kontext_scene({"scene": 2, "uses_protagonist": False}, 2)
+    unmarked = builder._register_kontext_scene(
+        {"scene": 2, "uses_protagonist": False}, 2
+    )
 
     assert (marked, unmarked) == ("instruction 1", None)
     assert builder._kontext_instructions == {1: "instruction 1"}
@@ -851,7 +977,10 @@ def test_only_marked_scenes_get_a_kontext_instruction():
 def test_without_protagonist_a_marked_scene_goes_to_flux():
     builder = ImageBuilder(backend=Mock())
 
-    assert builder._register_kontext_scene({"scene": 1, "uses_protagonist": True}, 1) is None
+    assert (
+        builder._register_kontext_scene({"scene": 1, "uses_protagonist": True}, 1)
+        is None
+    )
     assert builder._kontext_instructions == {}
 
 
@@ -882,10 +1011,14 @@ def test_the_menu_answer_reaches_the_request():
     controller = RunController()
     controller.select_visual_pipeline = Mock(return_value="script")
     controller.select_pipeline_mode = Mock(return_value="full")
-    controller.select_profile = Mock(return_value={
-        "profile_key": OperationalProfileKey(ProfileComponent.GUION, "vertical", "dummy_profile"),
-        "subtitle_profile_key": None,
-    })
+    controller.select_profile = Mock(
+        return_value={
+            "profile_key": OperationalProfileKey(
+                ProfileComponent.GUION, "vertical", "dummy_profile"
+            ),
+            "subtitle_profile_key": None,
+        }
+    )
     controller.select_voice_config = Mock(return_value="dummy_voice")
     controller.select_music_category = Mock(return_value=None)
     controller.select_image_source = Mock(
@@ -923,10 +1056,14 @@ def test_routes_without_a_final_video_do_not_ask_the_protagonist():
     controller = RunController()
     controller.select_visual_pipeline = Mock(return_value="script")
     controller.select_pipeline_mode = Mock(return_value="storyboard")
-    controller.select_profile = Mock(return_value={
-        "profile_key": OperationalProfileKey(ProfileComponent.GUION, "vertical", "dummy_profile"),
-        "subtitle_profile_key": None,
-    })
+    controller.select_profile = Mock(
+        return_value={
+            "profile_key": OperationalProfileKey(
+                ProfileComponent.GUION, "vertical", "dummy_profile"
+            ),
+            "subtitle_profile_key": None,
+        }
+    )
     controller.select_voice_config = Mock(return_value="dummy_voice")
     controller.select_music_category = Mock(return_value=None)
     controller.select_protagonist = Mock(return_value="dummy_character")

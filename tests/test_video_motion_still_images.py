@@ -14,6 +14,8 @@ from app.shared.profile_resolver import ProfileResolver
 
 
 FORMATS = ("vertical", "horizontal")
+
+
 def _profile(component, profile_format):
     return ProfileResolver().load_operational(
         OperationalProfileKey(
@@ -54,9 +56,7 @@ def test_the_profiles_keep_their_motion(profile_format):
 
 
 def test_with_motion_settings_the_motion_builder_uses_them():
-    motion = MotionConfigLoader().load(
-        _profile(ProfileComponent.GUION, "vertical")
-    )
+    motion = MotionConfigLoader().load(_profile(ProfileComponent.GUION, "vertical"))
 
     components = VideoComponentFactory().create(
         SimpleNamespace(

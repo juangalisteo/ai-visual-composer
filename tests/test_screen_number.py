@@ -37,7 +37,9 @@ def test_elapsed_time_on_screen_and_in_the_record(seconds, screen, record):
     assert TimeFormatter.format(seconds, screen=False) == record
 
 
-def test_finished_step_on_screen_has_a_comma_and_in_the_record_a_point(capsys, run_log_text):
+def test_finished_step_on_screen_has_a_comma_and_in_the_record_a_point(
+    capsys, run_log_text
+):
     ProgressLogger.finish("Finalizado", 1.5)
     ProgressLogger.detail_finish("FFMPEG PREPARADO", 1.5)
 

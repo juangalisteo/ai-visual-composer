@@ -42,9 +42,9 @@ def test_the_script_of_the_owner_is_saved_in_the_project_and_nowhere_else(tmp_pa
     assert prepared.path == output_script
     assert prepared.word_count == 3
     assert output_script.read_text(encoding="utf-8") == "Guion manual preparado."
-    assert [
-        path for path in (tmp_path / "output").rglob("*") if path.is_file()
-    ] == [output_script]
+    assert [path for path in (tmp_path / "output").rglob("*") if path.is_file()] == [
+        output_script
+    ]
 
 
 def test_a_missing_script_is_an_input_error_and_never_falls_back_to_the_topic(tmp_path):
@@ -107,9 +107,9 @@ def test_the_script_operation_returns_what_the_preparation_service_prepares(tmp_
         "output_script_path": tmp_path / "guion.txt",
     }
 
-    result = ScriptOperation(
-        preparation_service=FakePreparationService()
-    ).execute(**options)
+    result = ScriptOperation(preparation_service=FakePreparationService()).execute(
+        **options
+    )
 
     assert result is prepared
     assert calls == [options]

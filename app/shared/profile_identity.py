@@ -9,42 +9,28 @@ class ProfileComponent(str, Enum):
 
 
 def coerce_profile_component(value):
-    return _coerce_enum(
-        ProfileComponent,
-        value,
-        "Componente"
-    )
+    return _coerce_enum(ProfileComponent, value, "Componente")
 
 
 def coerce_profile_format(value):
     if not isinstance(value, str):
-        raise ValueError(
-            f"Formato de perfil no soportado: {value}"
-        )
+        raise ValueError(f"Formato de perfil no soportado: {value}")
     normalized = value.strip().lower()
     if not re.fullmatch(r"[a-z0-9]+(?:_[a-z0-9]+)*", normalized):
-        raise ValueError(
-            f"Formato de perfil no soportado: {value}"
-        )
+        raise ValueError(f"Formato de perfil no soportado: {value}")
     return normalized
 
 
 def coerce_profile_family(value):
     if not isinstance(value, str):
-        raise ValueError(
-            f"Familia de perfil no soportada: {value}"
-        )
+        raise ValueError(f"Familia de perfil no soportada: {value}")
     normalized = value.strip().lower()
     if not re.fullmatch(r"[a-z0-9]+(?:_[a-z0-9]+)*", normalized):
         raise ValueError(f"Familia de perfil no soportada: {value}")
     return normalized
 
 
-def _coerce_enum(
-    enum_type,
-    value,
-    label
-):
+def _coerce_enum(enum_type, value, label):
     if isinstance(value, enum_type):
         return value
 
@@ -52,9 +38,7 @@ def _coerce_enum(
     try:
         return enum_type(normalized)
     except ValueError as error:
-        raise ValueError(
-            f"{label} de perfil no soportado: {value}"
-        ) from error
+        raise ValueError(f"{label} de perfil no soportado: {value}") from error
 
 
 @dataclass(frozen=True)

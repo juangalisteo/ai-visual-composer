@@ -56,9 +56,7 @@ def _operational_key(profile_key):
 
 
 class ProfileCharacterizationTest(unittest.TestCase):
-    RUNTIME_COMPONENTS = (
-        ProfileComponent.GUION,
-    )
+    RUNTIME_COMPONENTS = (ProfileComponent.GUION,)
 
     FORMAT_EXPECTATIONS = {
         "vertical": {

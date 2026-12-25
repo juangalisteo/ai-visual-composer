@@ -283,9 +283,7 @@ class RunController:
         route = StandardExecutionRequest(
             pipeline_mode=pipeline_mode,
             voice_config_id=(
-                None
-                if isinstance(voice_config, ClonedVoiceChoice)
-                else voice_config
+                None if isinstance(voice_config, ClonedVoiceChoice) else voice_config
             ),
             cloned_voice=(
                 voice_config.name

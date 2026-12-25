@@ -172,7 +172,11 @@ def test_each_key_is_required(tmp_path, remove):
 @pytest.mark.parametrize(
     ("path", "value", "fragment"),
     (
-        (("default",), "test_missing", "no declara la calidad de imagen «test_missing»"),
+        (
+            ("default",),
+            "test_missing",
+            "no declara la calidad de imagen «test_missing»",
+        ),
         (("default",), " ", "«image_quality.default» debe ser un texto no vacío"),
         (("modes",), [], "debe ser una lista con al menos un modo"),
         (("modes", 0, "steps"), 0, "debe ser un entero mayor que cero"),
@@ -196,9 +200,7 @@ def test_wrong_values_are_config_errors(tmp_path, path, value, fragment):
 
 
 def test_a_missing_lora_file_is_a_config_error(tmp_path):
-    catalog = load_image_quality(
-        _write(tmp_path, _document(str(tmp_path / "loras")))
-    )
+    catalog = load_image_quality(_write(tmp_path, _document(str(tmp_path / "loras"))))
 
     assert catalog.require_lora_file(catalog.mode("test_normal")) is None
     with pytest.raises(OperationalError) as caught:
@@ -249,9 +251,7 @@ def test_rapida_puts_the_lora_between_the_model_and_its_users():
     assert workflow["30"]["inputs"]["model"] == ["31", 0]
     assert workflow["17"]["inputs"]["steps"] == 8
     changed = {
-        node_id
-        for node_id in original
-        if workflow[node_id] != original[node_id]
+        node_id for node_id in original if workflow[node_id] != original[node_id]
     }
     assert changed == {"17", "30"}
 
@@ -273,7 +273,10 @@ def test_every_user_of_the_model_takes_the_lora():
 @pytest.mark.parametrize(
     ("workflow", "fragment"),
     (
-        ({"1": {"class_type": "UNETLoader", "inputs": {}}}, "un solo nodo con «steps» (tiene 0)"),
+        (
+            {"1": {"class_type": "UNETLoader", "inputs": {}}},
+            "un solo nodo con «steps» (tiene 0)",
+        ),
         (
             {
                 "1": {"class_type": "test_a", "inputs": {"steps": 1}},
@@ -288,12 +291,13 @@ def test_every_user_of_the_model_takes_the_lora():
     ),
 )
 def test_a_workflow_it_cannot_change_is_an_error(workflow, fragment):
-    with pytest.raises(ValueError, match=fragment.replace("(", r"\(").replace(")", r"\)")):
+    with pytest.raises(
+        ValueError, match=fragment.replace("(", r"\(").replace(")", r"\)")
+    ):
         apply_image_quality(workflow, FAST)
 
 
 class _CapturingBackend(ComfyUIBackend):
-
     def __init__(self, **kwargs):
         super().__init__(
             workflow_path=FLUX_WORKFLOW,
@@ -345,9 +349,7 @@ def test_rapida_keeps_the_seed_prompt_and_size():
     assert workflow["6"]["inputs"]["text"] == "test prompt"
     assert workflow["27"]["inputs"]["width"] == 1080
     assert workflow["17"]["inputs"]["steps"] == 8
-    assert workflow["31"]["inputs"]["lora_name"] == (
-        "FLUX.1-Turbo-Alpha.safetensors"
-    )
+    assert workflow["31"]["inputs"]["lora_name"] == ("FLUX.1-Turbo-Alpha.safetensors")
     assert workflow["31"]["inputs"]["strength_model"] == 1.0
 
 

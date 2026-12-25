@@ -31,11 +31,16 @@ def test_guion_uses_video_style_dimensions_without_resolution():
 
     for component in (ProfileComponent.GUION,):
         for profile_format, dimensions in expected_dimensions.items():
-            key = OperationalProfileKey(component, profile_format, f"{component.value}_{profile_format}")
+            key = OperationalProfileKey(
+                component, profile_format, f"{component.value}_{profile_format}"
+            )
             profile = resolver.load_operational(key)
 
             assert "resolution" not in profile
-            assert (profile["video_style"]["width"], profile["video_style"]["height"]) == dimensions
+            assert (
+                profile["video_style"]["width"],
+                profile["video_style"]["height"],
+            ) == dimensions
             video_config = _video_config(profile)
             assert (video_config.width, video_config.height) == dimensions
 
@@ -50,7 +55,10 @@ def test_legacy_resolution_and_format_do_not_determine_runtime_pixels():
     variant["format"] = "horizontal"
 
     assert (_video_config(variant).width, _video_config(variant).height) == (1080, 1920)
-    assert ImageBuilder.__new__(ImageBuilder)._get_image_dimensions(variant) == (1080, 1920)
+    assert ImageBuilder.__new__(ImageBuilder)._get_image_dimensions(variant) == (
+        1080,
+        1920,
+    )
 
 
 def test_studio_output_dimensions_are_the_only_geometry_authority():
@@ -61,7 +69,9 @@ def test_studio_output_dimensions_are_the_only_geometry_authority():
     }
 
     for profile_format, dimensions in expected_dimensions.items():
-        key = OperationalProfileKey("studio", profile_format, f"studio_{profile_format}")
+        key = OperationalProfileKey(
+            "studio", profile_format, f"studio_{profile_format}"
+        )
         profile = resolver.load_operational(key)
         variant = deepcopy(profile)
         variant["resolution"] = "1x1"

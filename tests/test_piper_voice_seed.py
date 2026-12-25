@@ -41,8 +41,7 @@ from tests.test_piper_backend import (
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 VOICE_CONFIGS_PATH = REPOSITORY_ROOT / "config" / "voice_configs"
 DAVEFX_MODEL = (
-    REPOSITORY_ROOT
-    / "models/audio/piper/es_ES_davefx/es_ES-davefx-medium.onnx"
+    REPOSITORY_ROOT / "models/audio/piper/es_ES_davefx/es_ES-davefx-medium.onnx"
 )
 SEED_MESSAGE = (
     f"seed debe ser un número entero entre 0 y {TTS_SEED_MAX} "
@@ -62,9 +61,7 @@ def _document(**changes):
 def _write_voice_config(root, stem, document):
     voice_configs = root / "config" / "voice_configs"
     voice_configs.mkdir(parents=True, exist_ok=True)
-    (voice_configs / f"{stem}.json").write_text(
-        json.dumps(document), encoding="utf-8"
-    )
+    (voice_configs / f"{stem}.json").write_text(json.dumps(document), encoding="utf-8")
     return voice_configs
 
 
@@ -105,7 +102,9 @@ def test_resolved_voice_has_no_seed_by_default():
     assert voice.seed is None
 
 
-@pytest.mark.parametrize("seed", tuple(seed for seed in INVALID_SEEDS if seed is not None))
+@pytest.mark.parametrize(
+    "seed", tuple(seed for seed in INVALID_SEEDS if seed is not None)
+)
 def test_resolved_voice_rejects_an_invalid_seed(seed):
     with pytest.raises(TtsVoiceConfigurationError) as error:
         ResolvedTtsVoice(
@@ -132,8 +131,7 @@ def test_config_manager_names_the_relative_document_with_the_invalid_seed(
         ConfigManager(voice_config_id="test_voice_seed").get_tts_voice_configuration()
 
     assert str(error.value) == (
-        "en «config/voice_configs/test_voice_seed.json», "
-        f"{SEED_MESSAGE}'1234'."
+        f"en «config/voice_configs/test_voice_seed.json», {SEED_MESSAGE}'1234'."
     )
 
 

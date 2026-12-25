@@ -72,8 +72,7 @@ def _foreign_files(settings):
 
 def _tree(directory):
     return sorted(
-        path.relative_to(directory).as_posix()
-        for path in Path(directory).rglob("*")
+        path.relative_to(directory).as_posix() for path in Path(directory).rglob("*")
     )
 
 
@@ -205,17 +204,57 @@ _MISSING = object()
     [
         (("cleanup",), _MISSING, "no declara «cleanup»"),
         (("cleanup",), [], "«cleanup» debe ser un objeto"),
-        (("cleanup", "retry_attempts"), _MISSING, "no declara «cleanup.retry_attempts»"),
-        (("cleanup", "retry_attempts"), 0, "«cleanup.retry_attempts» debe ser un entero de 1 o más"),
-        (("cleanup", "retry_attempts"), True, "«cleanup.retry_attempts» debe ser un entero de 1 o más"),
-        (("cleanup", "retry_attempts"), 2.0, "«cleanup.retry_attempts» debe ser un entero de 1 o más"),
-        (("cleanup", "retry_wait_seconds"), _MISSING, "no declara «cleanup.retry_wait_seconds»"),
-        (("cleanup", "retry_wait_seconds"), -1, "«cleanup.retry_wait_seconds» debe ser un número de 0 o más"),
-        (("cleanup", "retry_wait_seconds"), "1", "«cleanup.retry_wait_seconds» debe ser un número de 0 o más"),
+        (
+            ("cleanup", "retry_attempts"),
+            _MISSING,
+            "no declara «cleanup.retry_attempts»",
+        ),
+        (
+            ("cleanup", "retry_attempts"),
+            0,
+            "«cleanup.retry_attempts» debe ser un entero de 1 o más",
+        ),
+        (
+            ("cleanup", "retry_attempts"),
+            True,
+            "«cleanup.retry_attempts» debe ser un entero de 1 o más",
+        ),
+        (
+            ("cleanup", "retry_attempts"),
+            2.0,
+            "«cleanup.retry_attempts» debe ser un entero de 1 o más",
+        ),
+        (
+            ("cleanup", "retry_wait_seconds"),
+            _MISSING,
+            "no declara «cleanup.retry_wait_seconds»",
+        ),
+        (
+            ("cleanup", "retry_wait_seconds"),
+            -1,
+            "«cleanup.retry_wait_seconds» debe ser un número de 0 o más",
+        ),
+        (
+            ("cleanup", "retry_wait_seconds"),
+            "1",
+            "«cleanup.retry_wait_seconds» debe ser un número de 0 o más",
+        ),
         (("cleanup", "pending_file"), _MISSING, "no declara «cleanup.pending_file»"),
-        (("cleanup", "pending_file"), " ", "«cleanup.pending_file» debe ser un texto no vacío"),
-        (("cleanup", "program_folders"), _MISSING, "no declara «cleanup.program_folders»"),
-        (("cleanup", "program_folders"), [], "«cleanup.program_folders» debe ser un objeto"),
+        (
+            ("cleanup", "pending_file"),
+            " ",
+            "«cleanup.pending_file» debe ser un texto no vacío",
+        ),
+        (
+            ("cleanup", "program_folders"),
+            _MISSING,
+            "no declara «cleanup.program_folders»",
+        ),
+        (
+            ("cleanup", "program_folders"),
+            [],
+            "«cleanup.program_folders» debe ser un objeto",
+        ),
         (
             ("cleanup", "program_folders", "input_directory"),
             _MISSING,
@@ -607,9 +646,7 @@ class _FakeComfyUIImages(ComfyUIBackend):
 
     def _save_node(self, workflow):
         (node,) = [
-            node
-            for node in workflow.values()
-            if node.get("class_type") == "SaveImage"
+            node for node in workflow.values() if node.get("class_type") == "SaveImage"
         ]
         return node
 
@@ -763,8 +800,7 @@ def test_a_failed_image_deletion_is_noted_and_keeps_the_image(
 @pytest.mark.parametrize("count", [0, 2])
 def test_the_workflow_needs_exactly_one_save_node(count):
     workflow = {
-        str(index): {"class_type": "SaveImage", "inputs": {}}
-        for index in range(count)
+        str(index): {"class_type": "SaveImage", "inputs": {}} for index in range(count)
     }
 
     with pytest.raises(ValueError, match="un solo nodo SaveImage"):
@@ -820,18 +856,21 @@ def test_main_cleans_what_was_noted_before_running_the_request():
 
     request = Mock(project_name="test_project", overwrite_project=False)
     events = []
-    with patch.object(main, "FormatCatalog"), patch.object(
-        main, "FontManager"
-    ), patch.object(main, "RunController") as controller, patch.object(
-        main, "_start_run_log"
-    ), patch.object(
-        main,
-        "_clean_pending_comfyui_files",
-        side_effect=lambda given: events.append(("limpieza", given)),
-    ), patch.object(
-        main,
-        "run_application",
-        side_effect=lambda request: events.append(("ejecución", request)),
+    with (
+        patch.object(main, "FormatCatalog"),
+        patch.object(main, "FontManager"),
+        patch.object(main, "RunController") as controller,
+        patch.object(main, "_start_run_log"),
+        patch.object(
+            main,
+            "_clean_pending_comfyui_files",
+            side_effect=lambda given: events.append(("limpieza", given)),
+        ),
+        patch.object(
+            main,
+            "run_application",
+            side_effect=lambda request: events.append(("ejecución", request)),
+        ),
     ):
         controller.return_value.run.return_value = request
         assert main.main() == 0

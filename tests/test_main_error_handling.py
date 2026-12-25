@@ -33,7 +33,6 @@ from app.shared.profile_identity import OperationalProfileKey
 
 
 class MainErrorHandlingTest(unittest.TestCase):
-
     def guion_request(self, project_name="error test", overwrite_project=False):
         return ApplicationExecutionRequest(
             project_name=project_name,
@@ -74,26 +73,17 @@ class MainErrorHandlingTest(unittest.TestCase):
             )
         )
 
-        with patch.dict(
-            os.environ,
-            {},
-            clear=True
-        ), patch(
-            "main.RunController"
-        ) as controller_mock, patch(
-            "main.run_application",
-            side_effect=error
-        ), patch(
-            "builtins.print"
-        ) as print_mock:
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("main.RunController") as controller_mock,
+            patch("main.run_application", side_effect=error),
+            patch("builtins.print") as print_mock,
+        ):
             controller_mock.return_value.run.return_value = request
 
             result = main.main()
 
-        self.assertEqual(
-            1,
-            result
-        )
+        self.assertEqual(1, result)
         print_mock.assert_called_once_with(
             "ERROR\n"
             "El servicio externo no pudo completarse.\n"
@@ -114,12 +104,15 @@ class MainErrorHandlingTest(unittest.TestCase):
             technical_metadata={"stderr": "private stderr"},
         )
 
-        with patch.dict(os.environ, {}, clear=True), patch(
-            "main.RunController"
-        ) as controller_mock, patch(
-            "main.run_application",
-            side_effect=OperationalError(context),
-        ), patch("builtins.print") as print_mock:
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("main.RunController") as controller_mock,
+            patch(
+                "main.run_application",
+                side_effect=OperationalError(context),
+            ),
+            patch("builtins.print") as print_mock,
+        ):
             controller_mock.return_value.run.return_value = self.guion_request()
 
             result = main.main()
@@ -143,8 +136,7 @@ class MainErrorHandlingTest(unittest.TestCase):
                 family="VALIDATION",
                 severity=ErrorSeverity.FATAL_OPERATIONAL,
                 user_message=(
-                    "La imagen candidata requiere revisión manual "
-                    "antes de continuar."
+                    "La imagen candidata requiere revisión manual antes de continuar."
                 ),
                 exit_kind=ExitKind.OPERATIONAL_ERROR,
                 operation="Validar calidad visual de scene_001",
@@ -154,17 +146,17 @@ class MainErrorHandlingTest(unittest.TestCase):
                     "validación; no se ha aprobado como asset final."
                 ),
                 diagnostic_reference=(
-                    "output/images/evidence/scene_001/"
-                    "visual_quality_result.json"
+                    "output/images/evidence/scene_001/visual_quality_result.json"
                 ),
             )
         )
 
-        with patch.dict(os.environ, {}, clear=True), patch(
-            "main.RunController"
-        ) as controller_mock, patch(
-            "main.run_application", side_effect=error
-        ), patch("builtins.print") as print_mock:
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("main.RunController") as controller_mock,
+            patch("main.run_application", side_effect=error),
+            patch("builtins.print") as print_mock,
+        ):
             controller_mock.return_value.run.return_value = request
 
             result = main.main()
@@ -188,9 +180,10 @@ class MainErrorHandlingTest(unittest.TestCase):
                 operation="Selección de opciones",
             )
         )
-        with patch("main.RunController") as controller_mock, patch(
-            "builtins.print"
-        ) as print_mock:
+        with (
+            patch("main.RunController") as controller_mock,
+            patch("builtins.print") as print_mock,
+        ):
             controller_mock.return_value.run.side_effect = error
 
             result = main.main()
@@ -202,18 +195,25 @@ class MainErrorHandlingTest(unittest.TestCase):
         self.assertNotIn("ERROR INTERNO", output)
 
     def test_keyboard_interrupt_is_clean_and_preserves_existing_artifacts(self):
-        with patch.dict(
-            os.environ,
-            {},
-            clear=True,
-        ), tempfile.TemporaryDirectory() as directory:
+        with (
+            patch.dict(
+                os.environ,
+                {},
+                clear=True,
+            ),
+            tempfile.TemporaryDirectory() as directory,
+        ):
             artifact = os.path.join(directory, "partial.png")
             with open(artifact, "wb") as handle:
                 handle.write(b"partial")
 
-            with patch("main.RunController") as controller_mock, patch(
-                "main.run_application", side_effect=KeyboardInterrupt
-            ) as run_application_mock, patch("builtins.print") as print_mock:
+            with (
+                patch("main.RunController") as controller_mock,
+                patch(
+                    "main.run_application", side_effect=KeyboardInterrupt
+                ) as run_application_mock,
+                patch("builtins.print") as print_mock,
+            ):
                 controller_mock.return_value.run.return_value = self.guion_request()
 
                 result = main.main()
@@ -231,9 +231,11 @@ class MainErrorHandlingTest(unittest.TestCase):
             self.assertNotIn("ERROR INTERNO", output)
 
     def test_eof_is_clean_input_cancellation_without_runtime(self):
-        with patch("main.RunController") as controller_mock, patch(
-            "main.run_application"
-        ) as run_application_mock, patch("builtins.print") as print_mock:
+        with (
+            patch("main.RunController") as controller_mock,
+            patch("main.run_application") as run_application_mock,
+            patch("builtins.print") as print_mock,
+        ):
             controller_mock.return_value.run.side_effect = EOFError()
 
             result = main.main()
@@ -264,17 +266,19 @@ class MainErrorHandlingTest(unittest.TestCase):
                         resource=resource,
                         diagnostic_reference=(
                             "output/studio/ffmpeg_diagnostics.json"
-                            if family == "FFMPEG" else None
+                            if family == "FFMPEG"
+                            else None
                         ),
                     )
                 )
-                with patch.dict(os.environ, {}, clear=True), patch(
-                    "main.RunController"
-                ) as controller_mock, patch(
-                    "main.run_application", side_effect=error
-                ), patch("builtins.print") as print_mock:
-                    controller_mock.return_value.run.return_value = (
-                        self.studio_request("srt_video")
+                with (
+                    patch.dict(os.environ, {}, clear=True),
+                    patch("main.RunController") as controller_mock,
+                    patch("main.run_application", side_effect=error),
+                    patch("builtins.print") as print_mock,
+                ):
+                    controller_mock.return_value.run.return_value = self.studio_request(
+                        "srt_video"
                     )
                     result = main.main()
 
@@ -288,17 +292,20 @@ class MainErrorHandlingTest(unittest.TestCase):
     def test_unexpected_error_is_presented_as_internal_with_evidence_kept(self):
         unexpected = RuntimeError("private failure")
 
-        with patch.dict(os.environ, {}, clear=True), patch(
-            "main.RunController"
-        ) as controller_mock, patch(
-            "main.run_application",
-            side_effect=unexpected,
-        ), patch("main.ErrorPresenter") as presenter_mock, patch(
-            "main.write_internal_error_log",
-            return_value=None,
-        ), patch(
-            "builtins.print"
-        ) as print_mock:
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("main.RunController") as controller_mock,
+            patch(
+                "main.run_application",
+                side_effect=unexpected,
+            ),
+            patch("main.ErrorPresenter") as presenter_mock,
+            patch(
+                "main.write_internal_error_log",
+                return_value=None,
+            ),
+            patch("builtins.print") as print_mock,
+        ):
             controller_mock.return_value.run.return_value = self.guion_request()
             presenter_mock.return_value.present_context.return_value.text = (
                 "ERROR INTERNO\nSe produjo un error interno inesperado."
@@ -318,15 +325,19 @@ class MainErrorHandlingTest(unittest.TestCase):
         )
 
     def test_non_studio_value_error_reaches_internal_boundary(self):
-        with patch.dict(os.environ, {}, clear=True), patch(
-            "main.RunController"
-        ) as controller_mock, patch(
-            "main.run_application",
-            side_effect=ValueError("internal validation detail"),
-        ), patch(
-            "main.write_internal_error_log",
-            return_value=None,
-        ), patch("builtins.print") as print_mock:
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("main.RunController") as controller_mock,
+            patch(
+                "main.run_application",
+                side_effect=ValueError("internal validation detail"),
+            ),
+            patch(
+                "main.write_internal_error_log",
+                return_value=None,
+            ),
+            patch("builtins.print") as print_mock,
+        ):
             controller_mock.return_value.run.return_value = self.guion_request()
 
             result = main.main()
@@ -342,22 +353,22 @@ class MainErrorHandlingTest(unittest.TestCase):
 
     def run_main_failing_with(self, error):
         """Run main() until run_application raises; return (code, terminal)."""
-        with patch("main.FormatCatalog"), patch(
-            "main.RunController"
-        ) as controller_mock, patch(
-            "main.run_application",
-            side_effect=error,
-        ), patch("main._clean_pending_comfyui_files"), patch(
-            "builtins.print"
-        ) as print_mock:
+        with (
+            patch("main.FormatCatalog"),
+            patch("main.RunController") as controller_mock,
+            patch(
+                "main.run_application",
+                side_effect=error,
+            ),
+            patch("main._clean_pending_comfyui_files"),
+            patch("builtins.print") as print_mock,
+        ):
             controller_mock.return_value.run.return_value = self.guion_request()
             result = main.main()
         return result, print_mock.call_args.args[0]
 
     def test_internal_error_saves_its_detail_and_shows_the_relative_path(self):
-        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(
-            directory
-        ):
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
             result, output = self.run_main_failing_with(
                 RuntimeError("private failure ñ")
             )
@@ -390,14 +401,11 @@ class MainErrorHandlingTest(unittest.TestCase):
         self.assertTrue(content.endswith("RuntimeError: private failure ñ\n"))
 
     def test_each_internal_error_gets_its_own_log_file(self):
-        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(
-            directory
-        ):
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
             self.run_main_failing_with(RuntimeError("first failure"))
             self.run_main_failing_with(RuntimeError("second failure"))
             contents = sorted(
-                path.read_text(encoding="utf-8")
-                for path in Path("logs").iterdir()
+                path.read_text(encoding="utf-8") for path in Path("logs").iterdir()
             )
 
         self.assertEqual(2, len(contents))
@@ -405,12 +413,8 @@ class MainErrorHandlingTest(unittest.TestCase):
         self.assertIn("second failure", contents[1])
 
     def test_internal_error_log_escapes_text_utf8_cannot_encode(self):
-        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(
-            directory
-        ):
-            _, output = self.run_main_failing_with(
-                RuntimeError("bad name \udc80")
-            )
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
+            _, output = self.run_main_failing_with(RuntimeError("bad name \udc80"))
             (log_file,) = Path("logs").iterdir()
             content = log_file.read_text(encoding="utf-8")
 
@@ -423,11 +427,15 @@ class MainErrorHandlingTest(unittest.TestCase):
             ("no permission", PermissionError("denied")),
             ("unexpected failure", ValueError("broken")),
         ):
-            with self.subTest(name), tempfile.TemporaryDirectory(
-            ) as directory, contextlib.chdir(directory), patch(
-                "main.write_internal_error_log",
-                wraps=main.write_internal_error_log,
-            ) as write_log:
+            with (
+                self.subTest(name),
+                tempfile.TemporaryDirectory() as directory,
+                contextlib.chdir(directory),
+                patch(
+                    "main.write_internal_error_log",
+                    wraps=main.write_internal_error_log,
+                ) as write_log,
+            ):
                 if open_failure is None:
                     Path("logs").write_text("not a folder", encoding="utf-8")
                     failing_open = contextlib.nullcontext()
@@ -464,8 +472,11 @@ class MainErrorHandlingTest(unittest.TestCase):
             KeyboardInterrupt(),
             EOFError(),
         ):
-            with self.subTest(type(error).__name__), tempfile.TemporaryDirectory(
-            ) as directory, contextlib.chdir(directory):
+            with (
+                self.subTest(type(error).__name__),
+                tempfile.TemporaryDirectory() as directory,
+                contextlib.chdir(directory),
+            ):
                 self.run_main_failing_with(error)
 
                 self.assertFalse(Path("logs").exists())
@@ -475,16 +486,22 @@ class MainErrorHandlingTest(unittest.TestCase):
             StudioMontageError("No se pudo montar los clips."),
             StudioVideoAudioSrtError("No se pudo renderizar el vídeo."),
         ):
-            with self.subTest(error_type=type(error).__name__), patch.dict(
-                os.environ,
-                {},
-                clear=True,
-            ), patch("main.RunController") as controller_mock, patch(
-                "main.run_application",
-                side_effect=error,
-            ), patch("builtins.print") as print_mock:
-                controller_mock.return_value.run.return_value = (
-                    self.studio_request("srt_video")
+            with (
+                self.subTest(error_type=type(error).__name__),
+                patch.dict(
+                    os.environ,
+                    {},
+                    clear=True,
+                ),
+                patch("main.RunController") as controller_mock,
+                patch(
+                    "main.run_application",
+                    side_effect=error,
+                ),
+                patch("builtins.print") as print_mock,
+            ):
+                controller_mock.return_value.run.return_value = self.studio_request(
+                    "srt_video"
                 )
 
                 result = main.main()
@@ -516,11 +533,13 @@ class MainErrorHandlingTest(unittest.TestCase):
                     StudioSubtitleExportInputService(directory)
                 )
             )
-            with patch("main.RunController") as controller_mock, patch(
-                "main.run_application"
-            ) as run_application_mock, patch("builtins.print") as print_mock:
-                controller_mock.return_value.run.side_effect = (
-                    lambda: controller.select_studio_subtitle_export_plan(
+            with (
+                patch("main.RunController") as controller_mock,
+                patch("main.run_application") as run_application_mock,
+                patch("builtins.print") as print_mock,
+            ):
+                controller_mock.return_value.run.side_effect = lambda: (
+                    controller.select_studio_subtitle_export_plan(
                         StudioSubtitleExportMode.TRANSCRIBIR
                     )
                 )
@@ -551,9 +570,7 @@ class MainErrorHandlingTest(unittest.TestCase):
         def intro_outro_without_folder(root):
             folder = root / "intro_outro"
             controller = RunController(
-                studio_intro_outro_input_service=StudioIntroOutroInputService(
-                    folder
-                )
+                studio_intro_outro_input_service=StudioIntroOutroInputService(folder)
             )
             return (
                 lambda: controller.select_studio_intro_outro_plan(
@@ -628,9 +645,11 @@ class MainErrorHandlingTest(unittest.TestCase):
         for name, build in cases.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as directory:
                 run, expected = build(Path(directory))
-                with patch("main.RunController") as controller_mock, patch(
-                    "main.run_application"
-                ) as run_application_mock, patch("builtins.print") as print_mock:
+                with (
+                    patch("main.RunController") as controller_mock,
+                    patch("main.run_application") as run_application_mock,
+                    patch("builtins.print") as print_mock,
+                ):
                     controller_mock.return_value.run.side_effect = run
 
                     result = main.main()
@@ -645,15 +664,18 @@ class MainErrorHandlingTest(unittest.TestCase):
             project_name="studio silent video",
         )
 
-        with patch.dict(os.environ, {}, clear=True), patch(
-            "main.RunController"
-        ) as controller_mock, patch(
-            "main.run_application",
-            side_effect=ValueError(
-                "El video seleccionado no contiene una pista de audio. "
-                "SOLO VIDEO necesita audio para generar los subtítulos."
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("main.RunController") as controller_mock,
+            patch(
+                "main.run_application",
+                side_effect=ValueError(
+                    "El video seleccionado no contiene una pista de audio. "
+                    "SOLO VIDEO necesita audio para generar los subtítulos."
+                ),
             ),
-        ), patch("builtins.print") as print_mock:
+            patch("builtins.print") as print_mock,
+        ):
             controller_mock.return_value.run.return_value = request
 
             result = main.main()
@@ -678,11 +700,13 @@ class MainErrorHandlingTest(unittest.TestCase):
                     directory
                 )
             )
-            with patch("main.RunController") as controller_mock, patch(
-                "main.run_application"
-            ) as run_application_mock, patch("builtins.print") as print_mock:
-                controller_mock.return_value.run.side_effect = (
-                    lambda: controller.select_studio_input_files(profile, "video")
+            with (
+                patch("main.RunController") as controller_mock,
+                patch("main.run_application") as run_application_mock,
+                patch("builtins.print") as print_mock,
+            ):
+                controller_mock.return_value.run.side_effect = lambda: (
+                    controller.select_studio_input_files(profile, "video")
                 )
 
                 result = main.main()
@@ -709,12 +733,15 @@ class MainErrorHandlingTest(unittest.TestCase):
                     output_script_path=Path(directory) / "salida.txt",
                 )
 
-            with patch.dict(os.environ, {}, clear=True), patch(
-                "main.RunController"
-            ) as controller_mock, patch(
-                "main.run_application",
-                side_effect=prepare_empty_script,
-            ), patch("builtins.print") as print_mock:
+            with (
+                patch.dict(os.environ, {}, clear=True),
+                patch("main.RunController") as controller_mock,
+                patch(
+                    "main.run_application",
+                    side_effect=prepare_empty_script,
+                ),
+                patch("builtins.print") as print_mock,
+            ):
                 controller_mock.return_value.run.return_value = self.guion_request()
 
                 result = main.main()
@@ -734,13 +761,14 @@ class MainErrorHandlingTest(unittest.TestCase):
             overwrite_project=True,
         )
 
-        with patch.dict(os.environ, {}, clear=True), patch(
-            "main.RunController"
-        ) as controller_mock, patch("main.OutputManager") as output_manager, patch(
-            "main.run_application"
-        ) as run_application_mock, patch(
-            "builtins.print"
-        ) as print_mock, tempfile.TemporaryDirectory() as directory:
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("main.RunController") as controller_mock,
+            patch("main.OutputManager") as output_manager,
+            patch("main.run_application") as run_application_mock,
+            patch("builtins.print") as print_mock,
+            tempfile.TemporaryDirectory() as directory,
+        ):
             controller_mock.return_value.run.return_value = request
             manager = OutputManager(Path(directory) / "output")
             (manager.output_path / "blocked output").mkdir(parents=True)
@@ -771,11 +799,12 @@ class MainErrorHandlingTest(unittest.TestCase):
             overwrite_project=True,
         )
 
-        with patch.dict(os.environ, {}, clear=True), patch(
-            "main.RunController"
-        ) as controller_mock, patch("main.OutputManager") as output_manager, patch(
-            "main.run_application"
-        ) as run_application_mock:
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("main.RunController") as controller_mock,
+            patch("main.OutputManager") as output_manager,
+            patch("main.run_application") as run_application_mock,
+        ):
             controller_mock.return_value.run.return_value = request
 
             result = main.main()

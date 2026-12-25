@@ -2,26 +2,15 @@ import time
 
 from app.shared.progress_logger import ProgressLogger
 
-from app.modules.video.video_build_context_factory import (
-    VideoBuildContextFactory
-)
-from app.modules.video.video_component_factory import (
-    VideoComponentFactory
-)
-from app.modules.video.video_filter_context_factory import (
-    VideoFilterContextFactory
-)
-from app.modules.video.video_render_service import (
-    VideoRenderService
-)
-from app.modules.video.ffmpeg.diagnostics import (
-    FFmpegDiagnostics
-)
+from app.modules.video.video_build_context_factory import VideoBuildContextFactory
+from app.modules.video.video_component_factory import VideoComponentFactory
+from app.modules.video.video_filter_context_factory import VideoFilterContextFactory
+from app.modules.video.video_render_service import VideoRenderService
+from app.modules.video.ffmpeg.diagnostics import FFmpegDiagnostics
 from app.shared.operational_error import OperationalError, create_operational_error
 
 
 class VideoBuilder:
-
     def __init__(
         self,
         subtitle_profile=None,
@@ -32,9 +21,7 @@ class VideoBuilder:
         overlays_mode=None,
     ):
         self.subtitle_profile = subtitle_profile
-        self.intro_outro_selection = (
-            intro_outro_selection
-        )
+        self.intro_outro_selection = intro_outro_selection
         self.render_subtitles = bool(render_subtitles)
         self.config_manager = config_manager
         self.project = project
@@ -45,13 +32,11 @@ class VideoBuilder:
         audio_path=None,
         subtitle_path=None,
         images_manifest_path=None,
-        output_path=None
+        output_path=None,
     ):
         total_start = time.perf_counter()
 
-        ProgressLogger.start(
-            "GENERANDO VÍDEO FINAL"
-        )
+        ProgressLogger.start("GENERANDO VÍDEO FINAL")
 
         context_options = {
             "audio_path": audio_path,
@@ -78,53 +63,37 @@ class VideoBuilder:
             render_service = VideoRenderService()
         else:
             render_service = VideoRenderService(
-                intro_outro_selection=(
-                    self.intro_outro_selection
-                )
+                intro_outro_selection=(self.intro_outro_selection)
             )
         diagnostics = FFmpegDiagnostics(
             output_path=build_context.media.output_path,
-            scene_count=len(
-                build_context.media.image_paths
-            ),
+            scene_count=len(build_context.media.image_paths),
             config_manager=self.config_manager,
         )
 
         filter_context = None
         try:
-            components = (
-                VideoComponentFactory().create(
-                    build_context.config
-                )
+            components = VideoComponentFactory().create(build_context.config)
+
+            filter_context = VideoFilterContextFactory().build(
+                build_context=build_context, components=components
             )
 
-            filter_context = (
-                VideoFilterContextFactory().build(
-                    build_context=build_context,
-                    components=components
-                )
-            )
-
-            ProgressLogger.detail_start(
-                "PREPARANDO FFMPEG"
-            )
+            ProgressLogger.detail_start("PREPARANDO FFMPEG")
 
             prepare_start = time.perf_counter()
 
             artifacts = render_service.build_artifacts(
                 build_context=build_context,
                 filter_context=filter_context,
-                components=components
+                components=components,
             )
 
             ProgressLogger.detail_finish(
-                "FFMPEG PREPARADO",
-                time.perf_counter() - prepare_start
+                "FFMPEG PREPARADO", time.perf_counter() - prepare_start
             )
 
-            ProgressLogger.start(
-                "RENDERIZANDO VÍDEO"
-            )
+            ProgressLogger.start("RENDERIZANDO VÍDEO")
 
             render_start = time.perf_counter()
 
@@ -134,10 +103,7 @@ class VideoBuilder:
                 diagnostics=diagnostics,
             )
 
-            render_elapsed = (
-                time.perf_counter()
-                - render_start
-            )
+            render_elapsed = time.perf_counter() - render_start
 
             diagnostics.finish("SUCCESS")
         except Exception as error:
@@ -162,23 +128,12 @@ class VideoBuilder:
             if filter_context is not None:
                 filter_context.cleanup_temporary_subtitle()
 
-        total_elapsed = (
-            time.perf_counter()
-            - total_start
-        )
+        total_elapsed = time.perf_counter() - total_start
 
-        ProgressLogger.finish(
-            "RENDER COMPLETADO",
-            render_elapsed
-        )
+        ProgressLogger.finish("RENDER COMPLETADO", render_elapsed)
 
-        ProgressLogger.info(
-            f"Ruta: {build_context.media.output_path}"
-        )
+        ProgressLogger.info(f"Ruta: {build_context.media.output_path}")
 
-        ProgressLogger.finish(
-            "VÍDEO FINALIZADO",
-            total_elapsed
-        )
+        ProgressLogger.finish("VÍDEO FINALIZADO", total_elapsed)
 
         return build_context.media.output_path

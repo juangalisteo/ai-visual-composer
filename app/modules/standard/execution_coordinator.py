@@ -83,10 +83,7 @@ class StandardExecutionCoordinator:
         pipeline_telemetry=None,
         own_photos_menus=None,
     ):
-        self._pipeline_telemetry = (
-            pipeline_telemetry
-            or PipelineTelemetry()
-        )
+        self._pipeline_telemetry = pipeline_telemetry or PipelineTelemetry()
         # IMÁGENES «Mis fotos» (FOTOS): the menu that waits for the photos
         # (``wait(request, check)``); app/core/start.py gives the terminal's.
         self._own_photos_menus = own_photos_menus
@@ -105,9 +102,7 @@ class StandardExecutionCoordinator:
         voice_config_id = route.voice_config_id
         overlays_mode = route.overlays_mode
         intro_outro_selection = route.intro_outro_plan
-        stages = _stages_for(
-            pipeline_mode
-        )
+        stages = _stages_for(pipeline_mode)
         # IMÁGENES «Mis fotos» (FOTOS): its settings, checked before anything
         # is generated. With «Generar con IA» nothing changes.
         own_photos = None
@@ -127,9 +122,7 @@ class StandardExecutionCoordinator:
             new_protagonist_catalog = load_protagonist()
             new_protagonist_catalog.require_kontext()
         protagonist_options = (
-            {}
-            if protagonist is None
-            else {"protagonist": protagonist}
+            {} if protagonist is None else {"protagonist": protagonist}
         )
         # VOZ, checked before anything is generated: a cloned voice (CV1a)
         # stops here if its recording is missing, unreadable or too short.
@@ -141,9 +134,7 @@ class StandardExecutionCoordinator:
         ai_config = config_manager.get_ai_config()
         profile = config_manager.get_profile_config()
 
-        builders = _required_builders(
-            profile
-        )
+        builders = _required_builders(profile)
         own_photos_size = None
         own_photos_shape = None
         if own_photos is not None:
@@ -154,54 +145,38 @@ class StandardExecutionCoordinator:
 
         if (
             render_subtitles
-            and
-            pipeline_mode in {
+            and pipeline_mode
+            in {
                 "full",
                 "subtitles",
                 "storyboard",
             }
-            and builders.get(
-                "subtitles",
-                False
-            )
+            and builders.get("subtitles", False)
         ):
-                subtitle_profile = config_manager.get_subtitle_profile_by_key(
-                    require_subtitle_profile_key(
-                        subtitle_profile_key
-                    )
-                )
+            subtitle_profile = config_manager.get_subtitle_profile_by_key(
+                require_subtitle_profile_key(subtitle_profile_key)
+            )
 
-        input_script_path = Path(
-            "input/guion.txt"
-        )
+        input_script_path = Path("input/guion.txt")
 
-        output_script_path = (
-            project.script_path()
-        )
+        output_script_path = project.script_path()
         storyboard_path = None
         images_manifest_path = None
 
         summary = PipelineSummary(
             project.project_name,
             include_visual_metrics=(
-                pipeline_mode in {
+                pipeline_mode
+                in {
                     "storyboard",
                     "full",
                     "full_without_subtitles",
                 }
-                and builders.get(
-                    "storyboard",
-                    False
-                )
+                and builders.get("storyboard", False)
             ),
-            include_media_duration=builders.get(
-                "voice",
-                False
-            ),
+            include_media_duration=builders.get("voice", False),
         )
-        telemetry_artifacts = _pipeline_telemetry_artifacts(
-            project
-        )
+        telemetry_artifacts = _pipeline_telemetry_artifacts(project)
         if not render_subtitles:
             summary.add_detail(
                 "Modo",
@@ -215,12 +190,7 @@ class StandardExecutionCoordinator:
         # «Mis fotos» generates nothing: no seed.
         run_seeds = None
         if route.new_protagonist or (
-            "images" in stages
-            and builders.get(
-                "images",
-                False
-            )
-            and own_photos is None
+            "images" in stages and builders.get("images", False) and own_photos is None
         ):
             run_seeds = _draw_seeds(
                 profile,
@@ -234,40 +204,26 @@ class StandardExecutionCoordinator:
             output_script_path=output_script_path,
         )
 
-        stage_times["Guion"] = (
-            script_elapsed
-        )
+        stage_times["Guion"] = script_elapsed
         script_text = prepared_script.text
 
         if new_protagonist_catalog is not None:
-            protagonist, protagonist_elapsed = (
-                self._pipeline_telemetry.measure_stage(
-                    _invent_protagonist,
-                    catalog=new_protagonist_catalog,
-                    ai_config=ai_config,
-                    script_text=script_text,
-                    seed=run_seeds.image_base,
-                    images_dir=project.images_dir(),
-                )
+            protagonist, protagonist_elapsed = self._pipeline_telemetry.measure_stage(
+                _invent_protagonist,
+                catalog=new_protagonist_catalog,
+                ai_config=ai_config,
+                script_text=script_text,
+                seed=run_seeds.image_base,
+                images_dir=project.images_dir(),
             )
             protagonist_options = {"protagonist": protagonist}
-            stage_times["Protagonista"] = (
-                protagonist_elapsed
-            )
+            stage_times["Protagonista"] = protagonist_elapsed
 
-        final_result = (
-            output_script_path
-        )
+        final_result = output_script_path
         voice_pauses = ()
         whisper_subtitle_path = None
 
-        if (
-            "voice_and_audio" in stages
-            and builders.get(
-                "voice",
-                False
-            )
-        ):
+        if "voice_and_audio" in stages and builders.get("voice", False):
             if voice_config_id is None and route.cloned_voice is None:
                 raise ValueError(
                     "Generar la voz requiere voice_config_id o cloned_voice."
@@ -279,15 +235,11 @@ class StandardExecutionCoordinator:
                 output_path=project.audio_path(),
             )
 
-            stage_times["Voz"] = (
-                voice_elapsed
-            )
+            stage_times["Voz"] = voice_elapsed
             voice_name = getattr(voice_builder, "last_voice_name", None)
             if voice_name is not None:
                 summary.add_detail("Voz", voice_name)
-            voice_pauses = _voice_pauses(
-                voice_builder
-            )
+            voice_pauses = _voice_pauses(voice_builder)
 
             final_result = voice_path
 
@@ -295,9 +247,7 @@ class StandardExecutionCoordinator:
 
             if music_category:
                 try:
-                    music_path = MusicSelector().select(
-                        music_category
-                    )
+                    music_path = MusicSelector().select(music_category)
                 except (FileNotFoundError, NotADirectoryError) as error:
                     raise create_missing_asset_error(
                         error, operation="Seleccionar música"
@@ -312,24 +262,16 @@ class StandardExecutionCoordinator:
                 project=project,
             )
 
-            stage_times["Audio"] = (
-                time.perf_counter()
-                - audio_start
-            )
+            stage_times["Audio"] = time.perf_counter() - audio_start
 
             final_result = final_audio_path
 
         if (
             "subtitles" in stages
             and render_subtitles
-            and builders.get(
-            "subtitles",
-            False
-            )
+            and builders.get("subtitles", False)
         ):
-            subtitles_start = (
-                time.perf_counter()
-            )
+            subtitles_start = time.perf_counter()
 
             subtitle_path = SubtitleBuilder().build(
                 audio_path=project.audio_path(),
@@ -343,29 +285,15 @@ class StandardExecutionCoordinator:
                 "render_fps": _required_render_fps(profile),
                 "project": project,
             }
-            optimized_subtitle_path = (
-                SrtOptimizer(**optimizer_options).optimize(
-                    canonical_content=script_text,
-                )
+            optimized_subtitle_path = SrtOptimizer(**optimizer_options).optimize(
+                canonical_content=script_text,
             )
 
-            stage_times["Subtítulos"] = (
-                time.perf_counter()
-                - subtitles_start
-            )
+            stage_times["Subtítulos"] = time.perf_counter() - subtitles_start
 
-            final_result = (
-                optimized_subtitle_path
-                or subtitle_path
-            )
+            final_result = optimized_subtitle_path or subtitle_path
 
-        if (
-            "storyboard" in stages
-            and builders.get(
-                "storyboard",
-                False
-            )
-        ):
+        if "storyboard" in stages and builders.get("storyboard", False):
             storyboard_builder = StoryboardBuilder(
                 config_manager=config_manager,
                 project=project,
@@ -386,19 +314,11 @@ class StandardExecutionCoordinator:
                 )
             )
 
-            stage_times["Storyboard"] = (
-                storyboard_elapsed
-            )
+            stage_times["Storyboard"] = storyboard_elapsed
 
             final_result = storyboard_path
 
-        if (
-            "images" in stages
-            and builders.get(
-                "images",
-                False
-            )
-        ):
+        if "images" in stages and builders.get("images", False):
             image_quality = route.image_quality
             new_protagonist = route.new_protagonist
             decision = None
@@ -407,10 +327,7 @@ class StandardExecutionCoordinator:
                     settings=own_photos,
                     shape=own_photos_shape,
                     project=project,
-                    storyboard_path=(
-                        storyboard_path
-                        or project.storyboard_path()
-                    ),
+                    storyboard_path=(storyboard_path or project.storyboard_path()),
                     summary=summary,
                 )
 
@@ -421,8 +338,7 @@ class StandardExecutionCoordinator:
                         build_own_photos_images,
                         photos=decision.photos,
                         scenes=read_scenes(
-                            storyboard_path
-                            or project.storyboard_path()
+                            storyboard_path or project.storyboard_path()
                         ),
                         project=project,
                         width=width,
@@ -430,9 +346,7 @@ class StandardExecutionCoordinator:
                         settings=own_photos,
                     )
                 )
-                summary.set_image_count_text(
-                    own_photos.texts["summary_images"]
-                )
+                summary.set_image_count_text(own_photos.texts["summary_images"])
             else:
                 if decision is not None:
                     # «Volver» and «Generar con IA» in the waiting menu: the
@@ -452,9 +366,7 @@ class StandardExecutionCoordinator:
                         stage_times=stage_times,
                     )
                     protagonist_options = (
-                        {}
-                        if protagonist is None
-                        else {"protagonist": protagonist}
+                        {} if protagonist is None else {"protagonist": protagonist}
                     )
                     storyboard_path, storyboard_elapsed = (
                         self._pipeline_telemetry.measure_stage(
@@ -468,8 +380,7 @@ class StandardExecutionCoordinator:
                         )
                     )
                     stage_times["Storyboard"] = (
-                        stage_times.get("Storyboard", 0.0)
-                        + storyboard_elapsed
+                        stage_times.get("Storyboard", 0.0) + storyboard_elapsed
                     )
 
                 image_builder = ImageBuilder(
@@ -480,9 +391,7 @@ class StandardExecutionCoordinator:
                     **protagonist_options,
                 )
                 images_manifest_path, images_elapsed = (
-                    self._pipeline_telemetry.measure_stage(
-                        image_builder.build
-                    )
+                    self._pipeline_telemetry.measure_stage(image_builder.build)
                 )
                 add_image_quality_detail(summary, image_builder)
                 summary.add_detail(
@@ -490,13 +399,9 @@ class StandardExecutionCoordinator:
                     _protagonist_detail(new_protagonist, protagonist),
                 )
 
-            stage_times["Imágenes"] = (
-                images_elapsed
-            )
+            stage_times["Imágenes"] = images_elapsed
 
-            final_result = (
-                images_manifest_path
-            )
+            final_result = images_manifest_path
 
         if "video" in stages:
             video_builder_options = {
@@ -506,27 +411,18 @@ class StandardExecutionCoordinator:
             if not render_subtitles:
                 video_builder_options["render_subtitles"] = False
             if intro_outro_selection is not None:
-                video_builder_options[
-                    "intro_outro_selection"
-                ] = intro_outro_selection
+                video_builder_options["intro_outro_selection"] = intro_outro_selection
 
-            if builders.get(
-                "video",
-                False
-            ):
-                video_path, video_elapsed = (
-                    self._pipeline_telemetry.measure_stage(
-                        VideoBuilder(
-                            **video_builder_options,
-                            config_manager=config_manager,
-                            project=project,
-                        ).build
-                    )
+            if builders.get("video", False):
+                video_path, video_elapsed = self._pipeline_telemetry.measure_stage(
+                    VideoBuilder(
+                        **video_builder_options,
+                        config_manager=config_manager,
+                        project=project,
+                    ).build
                 )
 
-                stage_times["Vídeo final"] = (
-                    video_elapsed
-                )
+                stage_times["Vídeo final"] = video_elapsed
 
                 final_result = video_path
 
@@ -554,22 +450,15 @@ class StandardExecutionCoordinator:
         the owner. The wait is not a stage of the video: the summary gives it
         as a detail (the total time includes it).
         """
-        scenes = read_scenes(
-            storyboard_path
-        )
-        folder = (
-            project.base_path
-            / settings.folder
-        )
+        scenes = read_scenes(storyboard_path)
+        folder = project.base_path / settings.folder
         write_scenes_file(
             folder,
             scenes,
             settings,
         )
         if self._own_photos_menus is None:
-            raise RuntimeError(
-                "«Mis fotos» necesita el menú que espera las fotos."
-            )
+            raise RuntimeError("«Mis fotos» necesita el menú que espera las fotos.")
         wait_start = time.perf_counter()
         decision = self._own_photos_menus.wait(
             PhotosRequest(
@@ -586,10 +475,7 @@ class StandardExecutionCoordinator:
         )
         summary.add_detail(
             settings.text("wait_time"),
-            TimeFormatter.format(
-                time.perf_counter()
-                - wait_start
-            ),
+            TimeFormatter.format(time.perf_counter() - wait_start),
         )
         return decision
 
@@ -637,12 +523,8 @@ def _protagonist_detail(new_protagonist, protagonist):
 
 def _draw_seeds(profile, summary):
     """The seeds of the run (PRV), in the record and in the summary."""
-    run_seeds = resolve_run_seeds(
-        profile
-    )
-    ProgressLogger.info(
-        f"Semilla del vídeo: {run_seeds.describe()}"
-    )
+    run_seeds = resolve_run_seeds(profile)
+    ProgressLogger.info(f"Semilla del vídeo: {run_seeds.describe()}")
     summary.add_detail(
         "Semilla",
         run_seeds.describe(),
@@ -652,11 +534,7 @@ def _draw_seeds(profile, summary):
 
 def _final_image_size(profile):
     """Width and height of the images of the video (``video_style``)."""
-    video_style = require_mapping(
-        profile,
-        "video_style",
-        "video_style"
-    )
+    video_style = require_mapping(profile, "video_style", "video_style")
     return (
         require_int(video_style, "width", "video_style.width"),
         require_int(video_style, "height", "video_style.height"),
@@ -665,11 +543,7 @@ def _final_image_size(profile):
 
 def _photo_shape(settings, profile):
     """Words of «Mete N fotos …» for the orientation of the profile's format."""
-    profile_format = require_text(
-        profile,
-        "format",
-        "format"
-    ).lower()
+    profile_format = require_text(profile, "format", "format").lower()
     orientation = FormatCatalog().orientation(profile_format)
     if orientation is None:
         raise create_operational_error(
@@ -691,9 +565,7 @@ def _photo_shape(settings, profile):
 def _invent_protagonist(*, catalog, ai_config, script_text, seed, images_dir):
     """«Personaje aleatorio»: the character Ollama invents, saved."""
     start = time.perf_counter()
-    ProgressLogger.start(
-        "INVENTANDO EL PERSONAJE"
-    )
+    ProgressLogger.start("INVENTANDO EL PERSONAJE")
     character = NewProtagonistWriter(
         ai_config,
         catalog,
@@ -701,9 +573,7 @@ def _invent_protagonist(*, catalog, ai_config, script_text, seed, images_dir):
         script_text,
         seed=seed,
     )
-    choice = catalog.choose_new(
-        character
-    )
+    choice = catalog.choose_new(character)
     card_path = save_card(
         character,
         images_dir,
@@ -711,12 +581,8 @@ def _invent_protagonist(*, catalog, ai_config, script_text, seed, images_dir):
     ProgressLogger.info(
         f"{catalog.label(MENU_NEW_PER_VIDEO)}: {character.display_name}"
     )
-    ProgressLogger.detail(
-        f"Ficha: {character.description}"
-    )
-    ProgressLogger.detail(
-        f"Ficha guardada: {card_path}"
-    )
+    ProgressLogger.detail(f"Ficha: {character.description}")
+    ProgressLogger.detail(f"Ficha guardada: {card_path}")
     ProgressLogger.finish(
         "Finalizado",
         time.perf_counter() - start,
@@ -735,7 +601,7 @@ def _voice_pauses(voice_builder):
 def _stages_for(pipeline_mode):
     """Return the stages one pipeline mode runs, in execution order."""
     last_stage = _LAST_STAGE_BY_PIPELINE_MODE[pipeline_mode]
-    return _STAGES[:_STAGES.index(last_stage) + 1]
+    return _STAGES[: _STAGES.index(last_stage) + 1]
 
 
 def _check_voice(config_manager):
@@ -754,11 +620,7 @@ def _check_voice(config_manager):
 
 
 def _required_builders(profile):
-    builders = require_mapping(
-        profile,
-        "builders",
-        "builders"
-    )
+    builders = require_mapping(profile, "builders", "builders")
     required_names = (
         "script",
         "voice",
@@ -768,31 +630,16 @@ def _required_builders(profile):
         "video",
     )
     return {
-        name: require_bool(
-            builders,
-            name,
-            f"builders.{name}"
-        )
+        name: require_bool(builders, name, f"builders.{name}")
         for name in required_names
     }
 
 
 def _required_render_fps(profile):
-    video_style = require_mapping(
-        profile,
-        "video_style",
-        "video_style"
-    )
-    fps = require_int(
-        video_style,
-        "fps",
-        "video_style.fps"
-    )
+    video_style = require_mapping(profile, "video_style", "video_style")
+    fps = require_int(video_style, "fps", "video_style.fps")
     if fps <= 0:
-        raise ValueError(
-            "La configuración video_style.fps debe ser "
-            "superior a cero."
-        )
+        raise ValueError("La configuración video_style.fps debe ser superior a cero.")
     return fps
 
 

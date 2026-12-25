@@ -6,131 +6,76 @@ from unittest.mock import Mock, patch
 from app.modules.video.video_build_context import (
     VideoBuildArtifacts,
     VideoBuildComponents,
-    VideoBuildContext
+    VideoBuildContext,
 )
 from app.modules.video.video_builder import VideoBuilder
 
 
-class VideoBuilderOrchestrationTest(
-    unittest.TestCase
-):
-
-    def make_context(
-        self,
-        output_path="out.mp4"
-    ):
+class VideoBuilderOrchestrationTest(unittest.TestCase):
+    def make_context(self, output_path="out.mp4"):
         return VideoBuildContext(
             config=SimpleNamespace(),
             media=SimpleNamespace(
                 output_path=Path(output_path),
                 image_paths=(),
             ),
-            timeline=SimpleNamespace()
+            timeline=SimpleNamespace(),
         )
 
-    def make_components(
-        self
-    ):
+    def make_components(self):
         return VideoBuildComponents(
             motion_builder=object(),
             transition_builder=object(),
             overlay_builder=object(),
-            visual_effect_builder=object()
+            visual_effect_builder=object(),
         )
 
-    def make_filter_context(
-        self
-    ):
-        return SimpleNamespace(
-            cleanup_temporary_subtitle=Mock()
-        )
+    def make_filter_context(self):
+        return SimpleNamespace(cleanup_temporary_subtitle=Mock())
 
-    def test_build_keeps_public_api_and_returns_output_path(
-        self
-    ):
+    def test_build_keeps_public_api_and_returns_output_path(self):
         order = []
-        context = self.make_context(
-            "final.mp4"
-        )
+        context = self.make_context("final.mp4")
         components = self.make_components()
         filter_context = self.make_filter_context()
-        artifacts = VideoBuildArtifacts(
-            filter_complex="[vout]",
-            command=[
-                "ffmpeg"
-            ]
-        )
+        artifacts = VideoBuildArtifacts(filter_complex="[vout]", command=["ffmpeg"])
 
-        with patch(
-            "app.modules.video.video_builder"
-            ".VideoBuildContextFactory"
-        ) as context_factory_class, patch(
-            "app.modules.video.video_builder"
-            ".VideoComponentFactory"
-        ) as component_factory_class, patch(
-            "app.modules.video.video_builder"
-            ".VideoFilterContextFactory"
-        ) as filter_context_factory_class, patch(
-            "app.modules.video.video_builder"
-            ".VideoRenderService"
-        ) as render_service_class, patch(
-            "app.modules.video.video_builder"
-            ".FFmpegDiagnostics"
+        with (
+            patch(
+                "app.modules.video.video_builder.VideoBuildContextFactory"
+            ) as context_factory_class,
+            patch(
+                "app.modules.video.video_builder.VideoComponentFactory"
+            ) as component_factory_class,
+            patch(
+                "app.modules.video.video_builder.VideoFilterContextFactory"
+            ) as filter_context_factory_class,
+            patch(
+                "app.modules.video.video_builder.VideoRenderService"
+            ) as render_service_class,
+            patch("app.modules.video.video_builder.FFmpegDiagnostics"),
         ):
-            context_factory = (
-                context_factory_class.return_value
-            )
-            component_factory = (
-                component_factory_class.return_value
-            )
-            filter_context_factory = (
-                filter_context_factory_class.return_value
-            )
-            render_service = (
-                render_service_class.return_value
-            )
+            context_factory = context_factory_class.return_value
+            component_factory = component_factory_class.return_value
+            filter_context_factory = filter_context_factory_class.return_value
+            render_service = render_service_class.return_value
 
-            def build_context(
-                **kwargs
-            ):
-                order.append(
-                    "context"
-                )
+            def build_context(**kwargs):
+                order.append("context")
                 return context
 
-            def create_components(
-                video_config
-            ):
-                order.append(
-                    "components"
-                )
-                self.assertIs(
-                    video_config,
-                    context.config
-                )
+            def create_components(video_config):
+                order.append("components")
+                self.assertIs(video_config, context.config)
                 return components
 
-            def build_filter_context(
-                build_context,
-                components
-            ):
-                order.append(
-                    "filter_context"
-                )
-                self.assertIs(
-                    build_context,
-                    context
-                )
+            def build_filter_context(build_context, components):
+                order.append("filter_context")
+                self.assertIs(build_context, context)
                 return filter_context
 
-            def build_artifacts(
-                build_context,
-                filter_context,
-                components
-            ):
-                order.append(
-                    "artifacts"
-                )
+            def build_artifacts(build_context, filter_context, components):
+                order.append("artifacts")
                 return artifacts
 
             def render_final(
@@ -139,53 +84,31 @@ class VideoBuilderOrchestrationTest(
                 diagnostics,
             ):
                 order.append("render_final")
-                self.assertIs(
-                    build_context,
-                    context
-                )
+                self.assertIs(build_context, context)
 
-            context_factory.build.side_effect = (
-                build_context
-            )
-            component_factory.create.side_effect = (
-                create_components
-            )
-            filter_context_factory.build.side_effect = (
-                build_filter_context
-            )
-            render_service.build_artifacts.side_effect = (
-                build_artifacts
-            )
-            render_service.render_final.side_effect = (
-                render_final
-            )
+            context_factory.build.side_effect = build_context
+            component_factory.create.side_effect = create_components
+            filter_context_factory.build.side_effect = build_filter_context
+            render_service.build_artifacts.side_effect = build_artifacts
+            render_service.render_final.side_effect = render_final
 
             output = VideoBuilder().build(
                 audio_path="audio.mp3",
                 subtitle_path="subtitles.srt",
                 images_manifest_path="images.json",
-                output_path="final.mp4"
+                output_path="final.mp4",
             )
 
-        self.assertEqual(
-            output,
-            Path("final.mp4")
-        )
+        self.assertEqual(output, Path("final.mp4"))
         self.assertEqual(
             order,
-            [
-                "context",
-                "components",
-                "filter_context",
-                "artifacts",
-                "render_final"
-            ]
+            ["context", "components", "filter_context", "artifacts", "render_final"],
         )
         context_factory.build.assert_called_once_with(
             audio_path="audio.mp3",
             subtitle_path="subtitles.srt",
             images_manifest_path="images.json",
-            output_path="final.mp4"
+            output_path="final.mp4",
         )
         self.assertNotIn(
             "overlays_mode",
@@ -196,16 +119,18 @@ class VideoBuilderOrchestrationTest(
     def test_build_transports_explicit_overlay_mode_to_context_factory(self):
         context = self.make_context("final.mp4")
 
-        with patch(
-            "app.modules.video.video_builder.VideoBuildContextFactory"
-        ) as context_factory_class, patch(
-            "app.modules.video.video_builder.VideoComponentFactory"
-        ) as component_factory_class, patch(
-            "app.modules.video.video_builder.VideoFilterContextFactory"
-        ), patch(
-            "app.modules.video.video_builder.VideoRenderService"
-        ) as render_service_class, patch(
-            "app.modules.video.video_builder.FFmpegDiagnostics"
+        with (
+            patch(
+                "app.modules.video.video_builder.VideoBuildContextFactory"
+            ) as context_factory_class,
+            patch(
+                "app.modules.video.video_builder.VideoComponentFactory"
+            ) as component_factory_class,
+            patch("app.modules.video.video_builder.VideoFilterContextFactory"),
+            patch(
+                "app.modules.video.video_builder.VideoRenderService"
+            ) as render_service_class,
+            patch("app.modules.video.video_builder.FFmpegDiagnostics"),
         ):
             context_factory_class.return_value.build.return_value = context
             component_factory_class.return_value.create.return_value = (
@@ -226,16 +151,18 @@ class VideoBuilderOrchestrationTest(
         context = self.make_context("final.mp4")
         components = self.make_components()
 
-        with patch(
-            "app.modules.video.video_builder.VideoBuildContextFactory"
-        ) as context_factory_class, patch(
-            "app.modules.video.video_builder.VideoComponentFactory"
-        ) as component_factory_class, patch(
-            "app.modules.video.video_builder.VideoFilterContextFactory"
-        ), patch(
-            "app.modules.video.video_builder.VideoRenderService"
-        ) as render_service_class, patch(
-            "app.modules.video.video_builder.FFmpegDiagnostics"
+        with (
+            patch(
+                "app.modules.video.video_builder.VideoBuildContextFactory"
+            ) as context_factory_class,
+            patch(
+                "app.modules.video.video_builder.VideoComponentFactory"
+            ) as component_factory_class,
+            patch("app.modules.video.video_builder.VideoFilterContextFactory"),
+            patch(
+                "app.modules.video.video_builder.VideoRenderService"
+            ) as render_service_class,
+            patch("app.modules.video.video_builder.FFmpegDiagnostics"),
         ):
             context_factory_class.return_value.build.return_value = context
             component_factory_class.return_value.create.return_value = components
@@ -262,16 +189,18 @@ class VideoBuilderOrchestrationTest(
         context = self.make_context("final.mp4")
         selection = object()
 
-        with patch(
-            "app.modules.video.video_builder.VideoBuildContextFactory"
-        ) as context_factory_class, patch(
-            "app.modules.video.video_builder.VideoComponentFactory"
-        ) as component_factory_class, patch(
-            "app.modules.video.video_builder.VideoFilterContextFactory"
-        ), patch(
-            "app.modules.video.video_builder.VideoRenderService"
-        ) as render_service_class, patch(
-            "app.modules.video.video_builder.FFmpegDiagnostics"
+        with (
+            patch(
+                "app.modules.video.video_builder.VideoBuildContextFactory"
+            ) as context_factory_class,
+            patch(
+                "app.modules.video.video_builder.VideoComponentFactory"
+            ) as component_factory_class,
+            patch("app.modules.video.video_builder.VideoFilterContextFactory"),
+            patch(
+                "app.modules.video.video_builder.VideoRenderService"
+            ) as render_service_class,
+            patch("app.modules.video.video_builder.FFmpegDiagnostics"),
         ):
             context_factory_class.return_value.build.return_value = context
             component_factory_class.return_value.create.return_value = (
@@ -284,99 +213,57 @@ class VideoBuilderOrchestrationTest(
                 )
             )
 
-            VideoBuilder(
-                intro_outro_selection=selection
-            ).build()
+            VideoBuilder(intro_outro_selection=selection).build()
 
-        render_service_class.assert_called_once_with(
-            intro_outro_selection=selection
-        )
+        render_service_class.assert_called_once_with(intro_outro_selection=selection)
 
-    def test_exception_from_context_preparation_propagates(
-        self
-    ):
+    def test_exception_from_context_preparation_propagates(self):
         with patch(
-            "app.modules.video.video_builder"
-            ".VideoBuildContextFactory"
+            "app.modules.video.video_builder.VideoBuildContextFactory"
         ) as context_factory_class:
-            context_factory_class.return_value.build.side_effect = (
-                RuntimeError(
-                    "boom"
-                )
-            )
+            context_factory_class.return_value.build.side_effect = RuntimeError("boom")
 
-            with self.assertRaisesRegex(
-                RuntimeError,
-                "boom"
-            ):
+            with self.assertRaisesRegex(RuntimeError, "boom"):
                 VideoBuilder().build()
 
-    def test_same_video_builder_instance_does_not_share_state(
-        self
-    ):
-        contexts = [
-            self.make_context(
-                "first.mp4"
-            ),
-            self.make_context(
-                "second.mp4"
-            )
-        ]
-        components = [
-            self.make_components(),
-            self.make_components()
-        ]
+    def test_same_video_builder_instance_does_not_share_state(self):
+        contexts = [self.make_context("first.mp4"), self.make_context("second.mp4")]
+        components = [self.make_components(), self.make_components()]
         filter_contexts = [
             self.make_filter_context(),
             self.make_filter_context(),
         ]
         artifacts = [
-            VideoBuildArtifacts(
-                filter_complex="[first]",
-                command=[
-                    "first"
-                ]
-            ),
-            VideoBuildArtifacts(
-                filter_complex="[second]",
-                command=[
-                    "second"
-                ]
-            )
+            VideoBuildArtifacts(filter_complex="[first]", command=["first"]),
+            VideoBuildArtifacts(filter_complex="[second]", command=["second"]),
         ]
         seen_commands = []
 
-        with patch(
-            "app.modules.video.video_builder"
-            ".VideoBuildContextFactory"
-        ) as context_factory_class, patch(
-            "app.modules.video.video_builder"
-            ".VideoComponentFactory"
-        ) as component_factory_class, patch(
-            "app.modules.video.video_builder"
-            ".VideoFilterContextFactory"
-        ) as filter_context_factory_class, patch(
-            "app.modules.video.video_builder"
-            ".VideoRenderService"
-        ) as render_service_class, patch(
-            "app.modules.video.video_builder"
-            ".FFmpegDiagnostics"
+        with (
+            patch(
+                "app.modules.video.video_builder.VideoBuildContextFactory"
+            ) as context_factory_class,
+            patch(
+                "app.modules.video.video_builder.VideoComponentFactory"
+            ) as component_factory_class,
+            patch(
+                "app.modules.video.video_builder.VideoFilterContextFactory"
+            ) as filter_context_factory_class,
+            patch(
+                "app.modules.video.video_builder.VideoRenderService"
+            ) as render_service_class,
+            patch("app.modules.video.video_builder.FFmpegDiagnostics"),
         ):
-            context_factory_class.return_value.build.side_effect = (
-                contexts
-            )
-            component_factory_class.return_value.create.side_effect = (
-                components
-            )
+            context_factory_class.return_value.build.side_effect = contexts
+            component_factory_class.return_value.create.side_effect = components
             filter_context_factory_class.return_value.build.side_effect = (
                 filter_contexts
             )
-            render_service_class.return_value.build_artifacts.side_effect = (
-                artifacts
-            )
+            render_service_class.return_value.build_artifacts.side_effect = artifacts
             render_service_class.return_value.render_final.side_effect = (
-                lambda build_context, artifacts, diagnostics:
-                seen_commands.append(list(artifacts.command))
+                lambda build_context, artifacts, diagnostics: seen_commands.append(
+                    list(artifacts.command)
+                )
             )
 
             builder = VideoBuilder()
@@ -384,32 +271,12 @@ class VideoBuilderOrchestrationTest(
             first_output = builder.build()
             second_output = builder.build()
 
-        self.assertEqual(
-            first_output,
-            Path("first.mp4")
-        )
-        self.assertEqual(
-            second_output,
-            Path("second.mp4")
-        )
-        self.assertEqual(
-            seen_commands,
-            [
-                [
-                    "first"
-                ],
-                [
-                    "second"
-                ]
-            ]
-        )
+        self.assertEqual(first_output, Path("first.mp4"))
+        self.assertEqual(second_output, Path("second.mp4"))
+        self.assertEqual(seen_commands, [["first"], ["second"]])
+        self.assertIsNot(components[0].overlay_builder, components[1].overlay_builder)
         self.assertIsNot(
-            components[0].overlay_builder,
-            components[1].overlay_builder
-        )
-        self.assertIsNot(
-            components[0].visual_effect_builder,
-            components[1].visual_effect_builder
+            components[0].visual_effect_builder, components[1].visual_effect_builder
         )
         for filter_context in filter_contexts:
             filter_context.cleanup_temporary_subtitle.assert_called_once_with()

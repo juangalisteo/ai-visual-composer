@@ -127,9 +127,8 @@ class StandardExecutionRequest:
                 "PROTAGONISTA admite una sola opción: un personaje de «Mis "
                 "personajes» o «Personaje aleatorio»."
             )
-        if (
-            self.intro_outro_plan is not None
-            and not isinstance(self.intro_outro_plan, IntroOutroPlan)
+        if self.intro_outro_plan is not None and not isinstance(
+            self.intro_outro_plan, IntroOutroPlan
         ):
             raise TypeError("intro_outro_plan debe ser IntroOutroPlan o None.")
         _validate_own_photos(self)
@@ -145,9 +144,7 @@ def _validate_own_photos(route):
         "full",
         "full_without_subtitles",
     }:
-        raise ValueError(
-            "«Mis fotos» solo vale para el proyecto completo."
-        )
+        raise ValueError("«Mis fotos» solo vale para el proyecto completo.")
     if (
         route.image_quality is not None
         or route.protagonist is not None
@@ -183,9 +180,8 @@ class StudioExecutionRequest:
         _require_optional_path(self.music_path, "music_path")
         if not isinstance(self.subtitle_original, bool):
             raise TypeError("subtitle_original debe ser booleano.")
-        if (
-            self.intro_outro_plan is not None
-            and not isinstance(self.intro_outro_plan, IntroOutroPlan)
+        if self.intro_outro_plan is not None and not isinstance(
+            self.intro_outro_plan, IntroOutroPlan
         ):
             raise TypeError("intro_outro_plan debe ser IntroOutroPlan o None.")
         object.__setattr__(self, "input_mode", input_mode)
@@ -236,9 +232,7 @@ class TranslatorExecutionRequest:
 
 
 ExecutionRoute: TypeAlias = (
-    StandardExecutionRequest
-    | StudioExecutionRequest
-    | TranslatorExecutionRequest
+    StandardExecutionRequest | StudioExecutionRequest | TranslatorExecutionRequest
 )
 
 
@@ -260,20 +254,16 @@ class ApplicationExecutionRequest:
         )
         if not isinstance(self.overwrite_project, bool):
             raise TypeError("overwrite_project debe ser booleano.")
-        if (
-            self.operational_profile_key is not None
-            and not isinstance(self.operational_profile_key, OperationalProfileKey)
+        if self.operational_profile_key is not None and not isinstance(
+            self.operational_profile_key, OperationalProfileKey
         ):
             raise TypeError(
                 "operational_profile_key debe ser OperationalProfileKey o None."
             )
-        if (
-            self.subtitle_profile_key is not None
-            and not isinstance(self.subtitle_profile_key, SubtitleProfileKey)
+        if self.subtitle_profile_key is not None and not isinstance(
+            self.subtitle_profile_key, SubtitleProfileKey
         ):
-            raise TypeError(
-                "subtitle_profile_key debe ser SubtitleProfileKey o None."
-            )
+            raise TypeError("subtitle_profile_key debe ser SubtitleProfileKey o None.")
         if not isinstance(
             self.route,
             (

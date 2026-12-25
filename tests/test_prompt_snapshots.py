@@ -29,8 +29,7 @@ UPDATE_ENVIRONMENT = "AIVC_UPDATE_PROMPT_SNAPSHOTS"
 TONES = ("modo_conciencia", "test_tone")
 FORMATS = ("vertical", "horizontal")
 TEST_TONE_TEXT = (
-    "Tono de prueba: sereno, directo y sin adornos.\n\n"
-    "Cada frase aporta una sola idea."
+    "Tono de prueba: sereno, directo y sin adornos.\n\nCada frase aporta una sola idea."
 )
 
 STORYBOARD_SCENES = (
@@ -178,6 +177,7 @@ IMAGE_SCENES = (
     },
 )
 
+
 @contextmanager
 def _working_directory(path):
     previous = Path.cwd()
@@ -221,11 +221,11 @@ def _storyboard_prompts():
                         start=1,
                     )
                 ]
-                snapshots[
-                    f"storyboard__{tone}__{profile_format}__{count}_scenes"
-                ] = PromptEngine().build_storyboard_prompt(
-                    scenes=scenes,
-                    profile={"tone": tone, "format": profile_format},
+                snapshots[f"storyboard__{tone}__{profile_format}__{count}_scenes"] = (
+                    PromptEngine().build_storyboard_prompt(
+                        scenes=scenes,
+                        profile={"tone": tone, "format": profile_format},
+                    )
                 )
     return snapshots
 
@@ -251,9 +251,9 @@ def _image_prompts():
                 storyboard_scene=storyboard_scene,
                 profile=profile,
             )
-            snapshots[
-                f"image__{profile_format}__scene_{scene['scene']}"
-            ] = metadata["operational_prompt"]
+            snapshots[f"image__{profile_format}__scene_{scene['scene']}"] = metadata[
+                "operational_prompt"
+            ]
     return snapshots
 
 
@@ -279,21 +279,16 @@ def write_prompt_snapshots(snapshots, directory=SNAPSHOT_DIR):
 
 
 class PromptSnapshotTest(unittest.TestCase):
-
     def test_assembled_prompts_match_their_snapshots(self):
         snapshots = assemble_prompt_snapshots()
         if os.environ.get(UPDATE_ENVIRONMENT) == "1":
             write_prompt_snapshots(snapshots)
 
-        expected_names = sorted(
-            path.stem for path in SNAPSHOT_DIR.glob("*.txt")
-        )
+        expected_names = sorted(path.stem for path in SNAPSHOT_DIR.glob("*.txt"))
         self.assertEqual(expected_names, sorted(snapshots))
         for name, text in snapshots.items():
             with self.subTest(case=name):
-                expected = (SNAPSHOT_DIR / f"{name}.txt").read_text(
-                    encoding="utf-8"
-                )
+                expected = (SNAPSHOT_DIR / f"{name}.txt").read_text(encoding="utf-8")
                 self.assertEqual(expected, text)
 
     def test_cases_cover_every_stage_tone_and_format(self):
@@ -303,15 +298,11 @@ class PromptSnapshotTest(unittest.TestCase):
             "image__",
         ):
             with self.subTest(stage=stage):
-                self.assertTrue(
-                    any(name.startswith(stage) for name in names)
-                )
+                self.assertTrue(any(name.startswith(stage) for name in names))
         for tone in TONES:
             self.assertTrue(any(f"__{tone}__" in name for name in names))
         for profile_format in FORMATS:
-            self.assertTrue(
-                any(f"__{profile_format}__" in name for name in names)
-            )
+            self.assertTrue(any(f"__{profile_format}__" in name for name in names))
 
 
 if __name__ == "__main__":

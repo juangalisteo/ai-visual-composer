@@ -74,13 +74,16 @@ def _factory_messages(**build_options):
         scene_durations=(6.6, 7.4),
     )
     messages = []
-    with patch(f"{FACTORY}.ProjectManager", return_value=project), patch(
-        f"{FACTORY}.AudioResolver"
-    ) as audio_resolver, patch(f"{FACTORY}.VideoConfigLoader") as config_loader, patch(
-        f"{FACTORY}.MediaLoader"
-    ) as media_loader, patch(f"{FACTORY}.TimelineBuilder") as timeline_builder, patch(
-        f"{FACTORY}.ProgressLogger.detail",
-        side_effect=lambda message, **_: messages.append(message),
+    with (
+        patch(f"{FACTORY}.ProjectManager", return_value=project),
+        patch(f"{FACTORY}.AudioResolver") as audio_resolver,
+        patch(f"{FACTORY}.VideoConfigLoader") as config_loader,
+        patch(f"{FACTORY}.MediaLoader") as media_loader,
+        patch(f"{FACTORY}.TimelineBuilder") as timeline_builder,
+        patch(
+            f"{FACTORY}.ProgressLogger.detail",
+            side_effect=lambda message, **_: messages.append(message),
+        ),
     ):
         audio_resolver.return_value.resolve.return_value = Path("audio.mp3")
         config_loader.return_value.load.return_value = config
