@@ -356,7 +356,9 @@ def test_invalid_explicit_voice_override_preserves_the_configuration_error():
     assert isinstance(error.value.__cause__, FileNotFoundError)
 
 
-@pytest.mark.parametrize("legacy_stem", ("femenina", "masculina", "masculina_santa", "retired_voice"))
+@pytest.mark.parametrize(
+    "legacy_stem", ("femenina", "masculina", "masculina_santa", "retired_voice")
+)
 def test_removed_voice_override_preserves_the_configuration_error(legacy_stem):
     with pytest.raises(OperationalError) as error:
         ConfigManager(voice_config_id=legacy_stem).get_tts_voice_configuration()

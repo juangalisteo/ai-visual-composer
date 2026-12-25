@@ -141,7 +141,9 @@ class ClonedVoiceSettings:
                     path=path,
                 )
             )
-        return tuple(sorted(voices, key=lambda voice: (voice.name.casefold(), voice.name)))
+        return tuple(
+            sorted(voices, key=lambda voice: (voice.name.casefold(), voice.name))
+        )
 
     def find(self, name):
         """The cloned voice called ``name``; a Spanish error if there is none."""
@@ -205,8 +207,7 @@ def load_cloned_voice_settings(
         if key not in document:
             raise _config_error(
                 f"«{_display(path)}» no declara «{key}».",
-                f"Añada «{key}» al archivo (lea docs/VOICEOVER.md, «Voces "
-                "clonadas»).",
+                f"Añada «{key}» al archivo (lea docs/VOICEOVER.md, «Voces clonadas»).",
                 path,
                 key=key,
             )
@@ -400,7 +401,7 @@ def probe_audio_duration(path):
         # FFprobe starts the line with the path, already in the message.
         prefix = f"{path}: "
         if reason.startswith(prefix):
-            reason = reason[len(prefix):]
+            reason = reason[len(prefix) :]
         return None, f"no es un audio válido ({reason})."
     try:
         document = json.loads(result.stdout or "{}")

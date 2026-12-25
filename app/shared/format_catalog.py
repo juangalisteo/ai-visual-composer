@@ -95,9 +95,7 @@ class FormatCatalog:
         declaration = self._load().get(profile_format)
         if declaration is not None and declaration.scene_seconds is not None:
             return declaration.scene_seconds
-        error = ValueError(
-            f"Sin formats.{profile_format}.scene_seconds."
-        )
+        error = ValueError(f"Sin formats.{profile_format}.scene_seconds.")
         raise create_operational_error(
             family="CONFIG",
             user_message=(
@@ -168,9 +166,7 @@ class FormatCatalog:
         except (OSError, TypeError, ValueError) as error:
             raise create_operational_error(
                 family="CONFIG",
-                user_message=(
-                    f"El catálogo de formatos no es válido: {error}"
-                ),
+                user_message=(f"El catálogo de formatos no es válido: {error}"),
                 recommended_action=(
                     "Corrija el archivo: cada formato necesita display_name "
                     "(texto) y order (entero)."
@@ -215,10 +211,7 @@ def _scene_seconds(declaration, path):
             for key in ("min", "target_min", "target_max", "max")
         }
     )
-    if not (
-        0 < seconds.min <= seconds.target_min
-        <= seconds.target_max <= seconds.max
-    ):
+    if not (0 < seconds.min <= seconds.target_min <= seconds.target_max <= seconds.max):
         raise ValueError(
             f"La configuración {path} debe cumplir "
             "0 < min <= target_min <= target_max <= max."

@@ -6,7 +6,6 @@ from app.modules.storyboard.storyboard_validator import StoryboardValidator
 
 
 class StoryboardVisualTruthSourceTest(unittest.TestCase):
-
     def test_storyboard_prompt_requests_visual_truth_2_contract(self):
         prompt = PromptEngine().build_storyboard_prompt(
             scenes=[
@@ -52,9 +51,7 @@ class StoryboardVisualTruthSourceTest(unittest.TestCase):
                         "",
                         None,
                     ],
-                    "spatial_relationships": (
-                        "la llave queda entre ambas manos",
-                    ),
+                    "spatial_relationships": ("la llave queda entre ambas manos",),
                     "continuity_links": [
                         "misma llave de la escena anterior",
                     ],
@@ -74,15 +71,11 @@ class StoryboardVisualTruthSourceTest(unittest.TestCase):
             validated[0],
         )
         self.assertEqual(
-            (
-                "llave antigua",
-            ),
+            ("llave antigua",),
             validated[0]["key_objects"],
         )
         self.assertEqual(
-            (
-                "sin texto legible",
-            ),
+            ("sin texto legible",),
             validated[0]["visual_constraints"],
         )
         self.assertEqual(
@@ -119,22 +112,14 @@ class StoryboardVisualTruthSourceTest(unittest.TestCase):
                     "visible_action": "entrega una llave antigua",
                     "visible_environment": "biblioteca privada",
                     "time_context": "amanecer",
-                    "key_objects": (
-                        "llave antigua",
-                    ),
-                    "spatial_relationships": (
-                        "las manos se encuentran sobre la mesa",
-                    ),
-                    "continuity_links": (
-                        "misma persona",
-                    ),
+                    "key_objects": ("llave antigua",),
+                    "spatial_relationships": ("las manos se encuentran sobre la mesa",),
+                    "continuity_links": ("misma persona",),
                     "abstract_source": "umbral de responsabilidad",
                     "filmable_interpretation": (
                         "una llave antigua se entrega con solemnidad"
                     ),
-                    "visual_constraints": (
-                        "sin texto legible",
-                    ),
+                    "visual_constraints": ("sin texto legible",),
                     "visual_truth_status": "structured",
                 }
             ],
@@ -150,9 +135,7 @@ class StoryboardVisualTruthSourceTest(unittest.TestCase):
             scenes[0]["visible_environment"],
         )
         self.assertEqual(
-            (
-                "llave antigua",
-            ),
+            ("llave antigua",),
             scenes[0]["key_objects"],
         )
         self.assertNotIn(

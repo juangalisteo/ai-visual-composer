@@ -126,7 +126,9 @@ def test_default_product_registry_registers_the_piper_and_chatterbox_capabilitie
         registry.resolve("dummy_backend")
 
 
-def test_product_registry_resolves_piper_lazily_with_the_injected_project_root(tmp_path):
+def test_product_registry_resolves_piper_lazily_with_the_injected_project_root(
+    tmp_path,
+):
     registry = build_default_tts_backend_registry(project_root=tmp_path)
 
     backend = registry.resolve("piper_onnx")

@@ -47,8 +47,7 @@ class CommonOptions:
         configs = sorted(self._voice_configs_path.glob("*.json"))
         if not configs:
             raise FileNotFoundError(
-                "No se encontraron configuraciones en "
-                "config/voice_configs."
+                "No se encontraron configuraciones en config/voice_configs."
             )
 
         # Declared menu_order first (presentation only); the rest after, in
@@ -61,8 +60,7 @@ class CommonOptions:
             ),
         )
         options = tuple(
-            (config, configuration.display_name)
-            for config, configuration in entries
+            (config, configuration.display_name) for config, configuration in entries
         )
         settings = self._cloned_voice_loader()
         cloned = tuple(

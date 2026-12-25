@@ -58,7 +58,6 @@ def _audio(**overrides):
 
 
 class TtsContractsTest(unittest.TestCase):
-
     def test_valid_contracts_are_pure_immutable_data(self):
         voice = _voice()
         workspace = _workspace()
@@ -204,7 +203,9 @@ class TtsContractsTest(unittest.TestCase):
         )
         self.assertEqual((TtsPause(0.5, 1.0), TtsPause(1.0, 2.5)), result.pauses)
         with self.assertRaisesRegex(ValueError, "non-overlapping"):
-            TtsSynthesisResult(audio, None, pauses=(TtsPause(0.5, 1.5), TtsPause(1.0, 2.0)))
+            TtsSynthesisResult(
+                audio, None, pauses=(TtsPause(0.5, 1.5), TtsPause(1.0, 2.0))
+            )
         with self.assertRaisesRegex(TypeError, "TtsPause"):
             TtsSynthesisResult(audio, None, pauses=((0.5, 1.0),))
 

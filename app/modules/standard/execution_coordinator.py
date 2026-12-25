@@ -268,14 +268,16 @@ class StandardExecutionCoordinator:
                 summary=summary,
             )
             width, height = own_photos_size
-            images_manifest_path, images_elapsed = self._pipeline_telemetry.measure_stage(
-                build_own_photos_images,
-                photos=photos,
-                scenes=read_scenes(storyboard_path),
-                project=project,
-                width=width,
-                height=height,
-                settings=own_photos,
+            images_manifest_path, images_elapsed = (
+                self._pipeline_telemetry.measure_stage(
+                    build_own_photos_images,
+                    photos=photos,
+                    scenes=read_scenes(storyboard_path),
+                    project=project,
+                    width=width,
+                    height=height,
+                    settings=own_photos,
+                )
             )
             summary.set_image_count_text(own_photos.texts["summary_images"])
 

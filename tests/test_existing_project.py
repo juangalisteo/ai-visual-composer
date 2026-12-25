@@ -110,14 +110,29 @@ def _config_error(tmp_path, document):
         (lambda d: d.__setitem__("title", "{project}"), "«title» usa un campo"),
         (lambda d: d.__setitem__("confirm", "¿{name}?"), "«confirm» usa un campo"),
         (lambda d: d.__setitem__("kept", "Nada {name}"), "«kept» usa un campo"),
-        (lambda d: d.__setitem__("deleting_folder", "{name}"), "«deleting_folder» debe dar un nombre"),
-        (lambda d: d.__setitem__("deleting_folder", "x/{name}"), "«deleting_folder» debe dar un nombre"),
+        (
+            lambda d: d.__setitem__("deleting_folder", "{name}"),
+            "«deleting_folder» debe dar un nombre",
+        ),
+        (
+            lambda d: d.__setitem__("deleting_folder", "x/{name}"),
+            "«deleting_folder» debe dar un nombre",
+        ),
         (lambda d: d.__setitem__("menu", {}), "«menu» debe ser una lista"),
         (lambda d: d["menu"].__setitem__(0, "x"), "«menu[0]» debe ser un objeto"),
-        (lambda d: d["menu"][0].__setitem__("action", "x"), "«menu[0].action» debe ser"),
-        (lambda d: d["menu"].append({"action": "rename", "label": "X"}), "«rename» está repetida"),
+        (
+            lambda d: d["menu"][0].__setitem__("action", "x"),
+            "«menu[0].action» debe ser",
+        ),
+        (
+            lambda d: d["menu"].append({"action": "rename", "label": "X"}),
+            "«rename» está repetida",
+        ),
         (lambda d: d["menu"].pop(2), "le falta la opción «delete_output»"),
-        (lambda d: d["menu"][1].__setitem__("label", ""), "«menu[1].label» debe ser un texto"),
+        (
+            lambda d: d["menu"][1].__setitem__("label", ""),
+            "«menu[1].label» debe ser un texto",
+        ),
     ],
 )
 def test_each_wrong_value_is_a_spanish_config_error(tmp_path, change, message):
@@ -142,7 +157,10 @@ def test_a_missing_or_broken_file_is_a_config_error(tmp_path):
 def test_the_list_has_every_project_but_default_project_in_natural_order(output_root):
     projects = OutputProjects(output_root).projects()
 
-    assert [project.name for project in projects] == ["test_project_2", "test_project_10"]
+    assert [project.name for project in projects] == [
+        "test_project_2",
+        "test_project_10",
+    ]
 
 
 def test_default_project_is_not_listed_whatever_its_case(tmp_path):
@@ -446,9 +464,7 @@ def test_no_goes_back_to_the_three_options(project_root):
 
 
 def test_a_file_open_goes_back_to_the_three_options(project_root, monkeypatch):
-    controller, shown, typed = _controller(
-        "test_project_2", "3", "1", "2", "test_new"
-    )
+    controller, shown, typed = _controller("test_project_2", "3", "1", "2", "test_new")
     before = _tree(project_root)
     _refuse_rename_of(monkeypatch, "test_project_10")
 
@@ -475,7 +491,9 @@ def test_default_project_stays_and_the_three_options_come_back(project_root):
 
 def test_the_main_menu_has_only_the_components():
     answers = MenuAnswers("Traductor", Typed("0"))
-    controller = RunController(terminal=Terminal(reader=answers.read, writer=answers.write))
+    controller = RunController(
+        terminal=Terminal(reader=answers.read, writer=answers.write)
+    )
 
     with pytest.raises(OperationalError, match="cancelada"):
         controller.run()

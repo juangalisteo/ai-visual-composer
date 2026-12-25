@@ -98,9 +98,7 @@ def assemble_prompt_snapshots(code_root=REPOSITORY_ROOT):
     """Every prompt case, assembled inside a temporary project root."""
     with snapshot_project(code_root):
         snapshots = {}
-        for assemble in (
-            _storyboard_prompts,
-        ):
+        for assemble in (_storyboard_prompts,):
             snapshots.update(assemble())
         return snapshots
 
@@ -129,9 +127,7 @@ class PromptSnapshotTest(unittest.TestCase):
 
     def test_cases_cover_every_stage_tone_and_format(self):
         names = assemble_prompt_snapshots().keys()
-        for stage in (
-            "storyboard__",
-        ):
+        for stage in ("storyboard__",):
             with self.subTest(stage=stage):
                 self.assertTrue(any(name.startswith(stage) for name in names))
         for tone in TONES:

@@ -17,7 +17,6 @@ from app.shared.config_manager import ConfigManager
 
 
 class StoryboardPromptCompactionTest(unittest.TestCase):
-
     REQUIRED_FIELDS = (
         '"scene"',
         '"visible_subject"',
@@ -44,8 +43,7 @@ class StoryboardPromptCompactionTest(unittest.TestCase):
         self.assertEqual(1, example.count('"scene"'))
         self.assertIn("Devuelve exactamente 9 objetos.", prompt)
         self.assertIn(
-            'Numera los objetos consecutivamente con "scene" '
-            "desde 1 hasta 9.",
+            'Numera los objetos consecutivamente con "scene" desde 1 hasta 9.',
             prompt,
         )
         self.assertIn(
@@ -91,8 +89,7 @@ class StoryboardPromptCompactionTest(unittest.TestCase):
             audio_path = root / "audio.mp3"
             output_path = root / "storyboard.json"
             script_path.write_text(
-                "Primera frase del guion de prueba. "
-                "Segunda frase del guion de prueba.",
+                "Primera frase del guion de prueba. Segunda frase del guion de prueba.",
                 encoding="utf-8",
             )
             audio_path.write_bytes(b"audio")
@@ -101,23 +98,29 @@ class StoryboardPromptCompactionTest(unittest.TestCase):
                 audio_path=lambda: audio_path,
             )
 
-            with patch(
-                "app.modules.storyboard.storyboard_builder.ProjectManager",
-                return_value=project,
-            ), patch.object(
-                ConfigManager,
-                "get_ai_config",
-                return_value={"model": "fake-storyboard-model"},
-            ), patch.object(
-                ConfigManager,
-                "get_profile_config",
-                return_value=self._profile(),
-            ), patch(
-                "app.modules.storyboard.storyboard_builder.MediaProbe.get_duration",
-                return_value=14.0,
-            ), patch(
-                "app.modules.storyboard.storyboard_ai_builder.OllamaProvider",
-            ) as provider:
+            with (
+                patch(
+                    "app.modules.storyboard.storyboard_builder.ProjectManager",
+                    return_value=project,
+                ),
+                patch.object(
+                    ConfigManager,
+                    "get_ai_config",
+                    return_value={"model": "fake-storyboard-model"},
+                ),
+                patch.object(
+                    ConfigManager,
+                    "get_profile_config",
+                    return_value=self._profile(),
+                ),
+                patch(
+                    "app.modules.storyboard.storyboard_builder.MediaProbe.get_duration",
+                    return_value=14.0,
+                ),
+                patch(
+                    "app.modules.storyboard.storyboard_ai_builder.OllamaProvider",
+                ) as provider,
+            ):
                 provider.return_value.generate_result.return_value = (
                     OllamaProviderResult(
                         content=response,
@@ -149,9 +152,7 @@ class StoryboardPromptCompactionTest(unittest.TestCase):
                     output_path=output_path,
                 )
 
-                generated_scenes = json.loads(
-                    output_path.read_text(encoding="utf-8")
-                )
+                generated_scenes = json.loads(output_path.read_text(encoding="utf-8"))
 
         self.assertEqual(output_path, result)
         self.assertEqual(

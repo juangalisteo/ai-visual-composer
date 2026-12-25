@@ -29,11 +29,7 @@ class StoryboardRequestPolicy:
         return cls(
             OllamaRequestPolicy(
                 format=storyboard_response_schema(),
-                think=(
-                    False
-                    if settings.think is None
-                    else settings.think
-                ),
+                think=(False if settings.think is None else settings.think),
                 options=settings.options,
             )
         )
@@ -97,7 +93,6 @@ def storyboard_response_schema():
 
 
 class StoryboardAIBuilder:
-
     def __init__(
         self,
         ai_config,
@@ -112,22 +107,14 @@ class StoryboardAIBuilder:
             settings.model,
             keep_alive=settings.keep_alive,
         )
-        self.request_policy = (
-            request_policy
-            or StoryboardRequestPolicy.from_settings(
-                settings,
-            )
+        self.request_policy = request_policy or StoryboardRequestPolicy.from_settings(
+            settings,
         )
         if not isinstance(self.request_policy, StoryboardRequestPolicy):
-            raise TypeError(
-                "request_policy debe ser StoryboardRequestPolicy."
-            )
+            raise TypeError("request_policy debe ser StoryboardRequestPolicy.")
         self.last_result = None
 
-    def build(
-        self,
-        prompt
-    ):
+    def build(self, prompt):
         result = self.provider.generate_result(
             prompt,
             policy=self.request_policy.ollama_policy,
@@ -136,9 +123,6 @@ class StoryboardAIBuilder:
         response = result.content.strip()
 
         if not response:
-            raise ValueError(
-                "Ollama devolvió una respuesta vacía "
-                "para el storyboard."
-            )
+            raise ValueError("Ollama devolvió una respuesta vacía para el storyboard.")
 
         return response

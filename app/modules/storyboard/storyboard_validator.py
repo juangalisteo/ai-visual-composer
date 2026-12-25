@@ -13,23 +13,13 @@ class StoryboardValidator:
         "visual_constraints",
     )
 
-    def validate(
-        self,
-        visual_scenes,
-        expected_scene_count
-    ):
-        if not isinstance(
-            visual_scenes,
-            list
-        ):
+    def validate(self, visual_scenes, expected_scene_count):
+        if not isinstance(visual_scenes, list):
             raise ValueError(
-                "Las escenas visuales deben "
-                "estar contenidas en una lista."
+                "Las escenas visuales deben estar contenidas en una lista."
             )
 
-        if len(
-            visual_scenes
-        ) != expected_scene_count:
+        if len(visual_scenes) != expected_scene_count:
             raise ValueError(
                 f"Ollama devolvió "
                 f"{len(visual_scenes)} escenas, "
@@ -40,56 +30,27 @@ class StoryboardValidator:
         validated_scenes = []
 
         for item in visual_scenes:
-            if not isinstance(
-                item,
-                dict
-            ):
-                raise ValueError(
-                    "Cada escena debe ser "
-                    "un objeto JSON."
-                )
+            if not isinstance(item, dict):
+                raise ValueError("Cada escena debe ser un objeto JSON.")
 
             if "scene" not in item:
-                raise ValueError(
-                    "Una escena no contiene "
-                    "el campo 'scene'."
-                )
+                raise ValueError("Una escena no contiene el campo 'scene'.")
 
             try:
-                scene_number = int(
-                    item["scene"]
-                )
+                scene_number = int(item["scene"])
 
-            except (
-                TypeError,
-                ValueError
-            ) as error:
-                raise ValueError(
-                    "El número de escena "
-                    "no es válido."
-                ) from error
+            except (TypeError, ValueError) as error:
+                raise ValueError("El número de escena no es válido.") from error
 
             visual_truth = self._validate_visual_truth(
-                item=item,
-                scene_number=scene_number
+                item=item, scene_number=scene_number
             )
 
-            validated_scenes.append({
-                "scene": scene_number,
-                **visual_truth
-            })
+            validated_scenes.append({"scene": scene_number, **visual_truth})
 
-        expected_numbers = set(
-            range(
-                1,
-                expected_scene_count + 1
-            )
-        )
+        expected_numbers = set(range(1, expected_scene_count + 1))
 
-        received_numbers = {
-            item["scene"]
-            for item in validated_scenes
-        }
+        received_numbers = {item["scene"] for item in validated_scenes}
 
         if received_numbers != expected_numbers:
             raise ValueError(
@@ -97,107 +58,45 @@ class StoryboardValidator:
                 "por Ollama no coincide con la esperada."
             )
 
-        return sorted(
-            validated_scenes,
-            key=lambda item: item["scene"]
-        )
+        return sorted(validated_scenes, key=lambda item: item["scene"])
 
-    def _validate_visual_truth(
-        self,
-        item,
-        scene_number
-    ):
+    def _validate_visual_truth(self, item, scene_number):
         visual_truth = {}
 
         for field in self.REQUIRED_VISUAL_TRUTH_FIELDS:
-            value = self._clean(
-                item.get(
-                    field,
-                    ""
-                )
-            )
+            value = self._clean(item.get(field, ""))
             if not value:
-                raise ValueError(
-                    f"La escena {scene_number} "
-                    f"no contiene {field}."
-                )
+                raise ValueError(f"La escena {scene_number} no contiene {field}.")
             visual_truth[field] = value
 
-        visual_truth["time_context"] = self._clean(
-            item.get(
-                "time_context",
-                ""
-            )
-        )
+        visual_truth["time_context"] = self._clean(item.get("time_context", ""))
 
         for field in self.SEQUENCE_FIELDS:
-            visual_truth[field] = self._clean_sequence(
-                item.get(
-                    field,
-                    ()
-                )
-            )
+            visual_truth[field] = self._clean_sequence(item.get(field, ()))
 
-        visual_truth["abstract_source"] = self._clean(
-            item.get(
-                "abstract_source",
-                ""
-            )
-        )
+        visual_truth["abstract_source"] = self._clean(item.get("abstract_source", ""))
 
         visual_truth["visual_truth_status"] = (
-            self._clean(
-                item.get(
-                    "visual_truth_status",
-                    ""
-                )
-            )
-            or "structured"
+            self._clean(item.get("visual_truth_status", "")) or "structured"
         )
 
         return visual_truth
 
-    def _clean(
-        self,
-        value
-    ):
+    def _clean(self, value):
         if value is None:
             return ""
-        return str(
-            value
-        ).strip()
+        return str(value).strip()
 
-    def _clean_sequence(
-        self,
-        value
-    ):
+    def _clean_sequence(self, value):
         if value is None:
             return ()
 
-        if isinstance(
-            value,
-            str
-        ):
-            values = (
-                value,
-            )
+        if isinstance(value, str):
+            values = (value,)
         else:
             try:
-                values = tuple(
-                    value
-                )
+                values = tuple(value)
             except TypeError:
-                values = (
-                    value,
-                )
+                values = (value,)
 
-        return tuple(
-            item
-            for item in (
-                self._clean(
-                    entry
-                )
-                for entry in values
-            )
-            if item
-        )
+        return tuple(item for item in (self._clean(entry) for entry in values) if item)

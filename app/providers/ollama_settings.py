@@ -122,14 +122,9 @@ def _options(value, *, key):
         )
     if "num_ctx" in value:
         num_ctx = value["num_ctx"]
-        if (
-            isinstance(num_ctx, bool)
-            or not isinstance(num_ctx, int)
-            or num_ctx <= 0
-        ):
+        if isinstance(num_ctx, bool) or not isinstance(num_ctx, int) or num_ctx <= 0:
             raise _config_error(
-                f"«{key}.num_ctx» debe ser un número entero de tokens mayor "
-                "que cero.",
+                f"«{key}.num_ctx» debe ser un número entero de tokens mayor que cero.",
                 key=f"{key}.num_ctx",
             )
     return dict(value)
@@ -142,9 +137,5 @@ def _config_error(message, *, key=None):
         recommended_action=f"Corrige {_RESOURCE} y vuelve a intentarlo.",
         operation="Cargar configuración de Ollama",
         resource=_RESOURCE,
-        technical_metadata=(
-            {"key": key}
-            if key is not None
-            else None
-        ),
+        technical_metadata=({"key": key} if key is not None else None),
     )

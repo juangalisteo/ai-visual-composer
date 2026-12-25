@@ -251,8 +251,7 @@ def require_non_negative_number(value: object, label: str) -> float:
         or value < 0
     ):
         raise TtsVoiceConfigurationError(
-            f"{label} debe ser un número mayor o igual que 0; se recibió "
-            f"{value!r}."
+            f"{label} debe ser un número mayor o igual que 0; se recibió {value!r}."
         )
     return float(value)
 
@@ -286,8 +285,7 @@ def parse_segment_trim(options: Mapping[str, object]) -> SegmentTrim:
     missing = sorted(_SEGMENT_TRIM_FIELDS - set(trim))
     if missing:
         raise TtsVoiceConfigurationError(
-            "backend_options.segment_trim debe declarar "
-            f"{', '.join(missing)}."
+            f"backend_options.segment_trim debe declarar {', '.join(missing)}."
         )
     threshold_db = _require_finite_number(
         trim["threshold_db"], "backend_options.segment_trim.threshold_db"
@@ -359,7 +357,7 @@ def trim_quiet_edges(
     keep = round(trim.keep_seconds * sample_rate_hz)
     begin = max(0, runs[0][0] - keep)
     end = min(total, runs[-1][1] + keep)
-    return frames[begin * 2:end * 2]
+    return frames[begin * 2 : end * 2]
 
 
 def _sound_runs(samples: array, window: int, threshold: float) -> list[tuple[int, int]]:
@@ -367,7 +365,7 @@ def _sound_runs(samples: array, window: int, threshold: float) -> list[tuple[int
     runs = []
     total = len(samples)
     for start in range(0, total, window):
-        piece = samples[start:start + window]
+        piece = samples[start : start + window]
         rms = math.sqrt(sum(value * value for value in piece) / len(piece))
         if rms < threshold:
             continue
@@ -410,10 +408,7 @@ def split_speech_segments(
     """
     normalized = str(text).replace("\r\n", "\n").replace("\r", "\n")
     paragraphs = [
-        [
-            " ".join(sentence.split())
-            for sentence in _split_sentences(paragraph)
-        ]
+        [" ".join(sentence.split()) for sentence in _split_sentences(paragraph)]
         for paragraph in _PARAGRAPH_BREAK.split(normalized)
         if paragraph.strip()
     ]
@@ -559,8 +554,7 @@ class ExternalTtsProcess:
         except TtsBackendError as error:
             raise _backend_error(
                 error.diagnostic.kind,
-                f"{progress.where_it_stopped(engine_label)}: "
-                f"{error.diagnostic.detail}",
+                f"{progress.where_it_stopped(engine_label)}: {error.diagnostic.detail}",
             ) from error
         grouped = []
         start = 0
@@ -743,9 +737,7 @@ class _GroupProgress:
         if self._done >= self.ends[-1]:
             return f"{engine_label} leyó las {total} frases, pero falló al terminar"
         stopped = next(
-            number
-            for number, end in enumerate(self.ends, start=1)
-            if self._done < end
+            number for number, end in enumerate(self.ends, start=1) if self._done < end
         )
         return f"{engine_label} se paró en la frase {stopped} de {total}"
 

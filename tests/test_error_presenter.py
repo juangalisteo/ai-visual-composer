@@ -9,7 +9,6 @@ from app.shared.operation_warnings import OperationWarning
 
 
 class ErrorPresenterTest(unittest.TestCase):
-
     def setUp(self):
         self.presenter = ErrorPresenter()
 
