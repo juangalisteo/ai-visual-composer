@@ -35,7 +35,6 @@ GLOBAL_SUBTITLE_FORBIDDEN_KEYS = frozenset(
     {
         "resolution",
         "duration",
-        "tone",
         "builders",
         "video_style",
         "validation",
@@ -75,7 +74,6 @@ def _operational_projection(profile, component):
     return {
         "format": profile["format"],
         "duration": profile.get("duration"),
-        "tone": profile["tone"],
         "builders": deepcopy(profile["builders"]),
         "video_style": deepcopy(profile["video_style"]),
         "validation": deepcopy(profile["validation"]),

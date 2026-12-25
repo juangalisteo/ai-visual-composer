@@ -62,14 +62,8 @@ class FakeConfigManager:
             voice=SimpleNamespace(voice_id="test_voice"),
         )
 
-    def get_ai_config(self):
-        return {
-            "model": "test-model",
-        }
-
     def get_profile_config(self):
         return {
-            "tone": "modo_conciencia",
             "format": "horizontal",
             "duration": 10,
             "builders": {

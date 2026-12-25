@@ -6,9 +6,8 @@ applies its own default; the code never invents a value.
 - ``keep_alive`` (top level): how long Ollama keeps the model loaded after
   each answer, in seconds or as a duration text such as ``"5m"``. ``0``
   unloads it as soon as it answers, which frees the GPU for Whisper.
-- One section per task (the caller names its own, e.g. ``script`` or
-  ``storyboard``) may override ``model`` and ``keep_alive`` and declare
-  ``think`` (true/false) and ``options``: Ollama options passed as they are,
+- One section per task (the caller names its own, e.g. ``translator``) may
+  override ``model`` and ``keep_alive`` and declare ``think`` (true/false) and ``options``: Ollama options passed as they are,
   such as ``num_ctx`` (context size in tokens). A task of many short calls in
   a row (the translator, phrase by phrase) keeps the model loaded with its own
   ``keep_alive`` and frees it itself at the end (``OllamaProvider.unload``).

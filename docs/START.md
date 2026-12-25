@@ -21,13 +21,11 @@ El programa tiene que estar instalado y comprobado: [INSTALL.md](INSTALL.md).
 
 No todas las rutas necesitan los mismos programas. Piper (voz), Whisper
 (transcripción) y FFmpeg se usan sin arrancar nada aparte; Ollama tiene que
-estar en marcha antes de lanzar las rutas que lo usan:
+estar en marcha antes de lanzar el TRADUCTOR, el único que lo usa:
 
 | Qué vas a hacer | Ollama |
 |---|---|
-| GUION: «Solo audio» o «Audio + subtítulos» | No |
-| GUION: «Audio + subtítulos + storyboard» | Sí (describe las escenas) |
-| GUION: «Proyecto completo» o «Proyecto completo sin subtítulos» | No |
+| GUION (todos sus modos) | No |
 | STUDIO | No |
 | TRADUCTOR | Sí (traduce) |
 
@@ -35,7 +33,7 @@ estar en marcha antes de lanzar las rutas que lo usan:
 
 ## 2. Arranque
 
-**Ollama** (solo si la ruta lo usa). Abre la aplicación de Ollama. Si no la usas, arráncalo desde una
+**Ollama** (solo para el TRADUCTOR). Abre la aplicación de Ollama. Si no la usas, arráncalo desde una
 terminal y déjala abierta:
 
 ```powershell
@@ -149,7 +147,6 @@ MODO → FORMATO → SUBTÍTULOS (FAMILIA → PERFIL) → VOZ → MÚSICA → OV
 | Proyecto completo | El vídeo final con subtítulos | Sí | Sí |
 | Solo audio | La locución y el audio con música | No | No |
 | Audio + subtítulos | Lo anterior y el SRT | Sí | No |
-| Audio + subtítulos + storyboard | Lo anterior y las escenas del vídeo | Sí | No |
 | Proyecto completo sin subtítulos | El vídeo final sin texto | No | Sí |
 
 Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#6-modos-de-ejecución).
@@ -457,7 +454,6 @@ Todo se escribe en `output/<proyecto>/`. Lo principal de cada ruta:
 | «Proyecto completo» y «Proyecto completo sin subtítulos» | `video/<proyecto>.mp4` |
 | «Solo audio» | `audio/voz.mp3` (locución) y `audio/audio_final.mp3` (con música) |
 | «Audio + subtítulos» | Lo anterior y `subtitles/subtitulos.srt` |
-| «Audio + subtítulos + storyboard» | Lo anterior y `storyboard/storyboard.json` |
 | STUDIO | `video/<proyecto>.mp4` y, si hay subtítulos, los SRT de `subtitles/` ([apartado 7](#dónde-sale-el-resultado)) |
 | TRADUCTOR | `video/<proyecto>.mp4` (el vídeo doblado), `<proyecto>_voz_es.mp3`, `<proyecto>_en.srt`, `<proyecto>_es.srt` y `<proyecto>_bilingue.txt` ([apartado 8](#8-traductor)) |
 

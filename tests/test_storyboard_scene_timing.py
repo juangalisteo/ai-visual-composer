@@ -18,38 +18,6 @@ SCRIPT = (
 )
 
 
-def _visual_scene(number):
-    return {
-        "scene": number,
-        "visible_subject": f"sujeto {number}",
-        "visible_action": f"accion {number}",
-        "visible_environment": f"entorno {number}",
-        "time_context": "dia",
-        "key_objects": [f"objeto {number}"],
-        "spatial_relationships": ["relacion espacial"],
-        "continuity_links": ["continuidad"],
-        "abstract_source": "idea",
-        "filmable_interpretation": f"escena filmable {number}",
-        "visual_constraints": ["sin texto legible"],
-        "visual_truth_status": "structured",
-    }
-
-
-class _FakeStoryboardAI:
-    prompts = []
-
-    def __init__(self, ai_config):
-        del ai_config
-
-    def build(self, prompt):
-        _FakeStoryboardAI.prompts.append(prompt)
-        count = prompt.count("ESCENA ")
-        return json.dumps([
-            _visual_scene(number)
-            for number in range(1, count + 1)
-        ])
-
-
 def _whisper_words(*sentences):
     """Whisper words of ``(text, start, end)`` sentences, each word taking an
     equal share of its sentence."""
@@ -72,20 +40,22 @@ def _whisper_words(*sentences):
 def _build(tmp_path, audio_duration, **build_options):
     catalog_path = tmp_path / "formats.json"
     catalog_path.write_text(
-        json.dumps({
-            "formats": {
-                "vertical": {
-                    "display_name": "Formato técnico",
-                    "order": 1,
-                    "scene_seconds": {
-                        "min": 5,
-                        "target_min": 6,
-                        "target_max": 8,
-                        "max": 9,
+        json.dumps(
+            {
+                "formats": {
+                    "vertical": {
+                        "display_name": "Formato técnico",
+                        "order": 1,
+                        "scene_seconds": {
+                            "min": 5,
+                            "target_min": 6,
+                            "target_max": 8,
+                            "max": 9,
+                        },
                     },
                 },
-            },
-        }),
+            }
+        ),
         encoding="utf-8",
     )
     script_path = tmp_path / "guion.txt"
@@ -100,23 +70,20 @@ def _build(tmp_path, audio_duration, **build_options):
         storyboard_path=lambda: output_path,
     )
     config = SimpleNamespace(
-        get_ai_config=lambda: {"model": "fake-storyboard-model"},
         get_profile_config=lambda: {
-            "tone": "modo_conciencia",
             "format": "vertical",
         },
     )
-    _FakeStoryboardAI.prompts = []
 
-    with patch(
-        "app.modules.storyboard.storyboard_builder.MediaProbe.get_duration",
-        return_value=audio_duration,
-    ), patch(
-        "app.modules.storyboard.storyboard_builder.StoryboardAIBuilder",
-        _FakeStoryboardAI,
-    ), patch(
-        "app.modules.storyboard.storyboard_builder.ProgressLogger.detail",
-    ) as info:
+    with (
+        patch(
+            "app.modules.storyboard.storyboard_builder.MediaProbe.get_duration",
+            return_value=audio_duration,
+        ),
+        patch(
+            "app.modules.storyboard.storyboard_builder.ProgressLogger.detail",
+        ) as info,
+    ):
         StoryboardBuilder(
             config_manager=config,
             project=project,
@@ -135,22 +102,26 @@ def test_scenes_take_whisper_times_and_whole_sentences(tmp_path):
         encoding="utf-8",
     )
     (tmp_path / "subtitulos_whisper.json").write_text(
-        json.dumps({
-            "segments": [{
-                "start": 0.2,
-                "end": 13.6,
-                "words": _whisper_words(
-                    ("Primera frase de prueba con varias palabras.", 0.2, 4.0),
-                    ("Segunda frase.", 4.6, 6.0),
-                    (
-                        "Tercera frase de prueba, bastante más larga que la "
-                        "segunda.",
-                        6.6,
-                        13.6,
-                    ),
-                ),
-            }],
-        }),
+        json.dumps(
+            {
+                "segments": [
+                    {
+                        "start": 0.2,
+                        "end": 13.6,
+                        "words": _whisper_words(
+                            ("Primera frase de prueba con varias palabras.", 0.2, 4.0),
+                            ("Segunda frase.", 4.6, 6.0),
+                            (
+                                "Tercera frase de prueba, bastante más larga que la "
+                                "segunda.",
+                                6.6,
+                                13.6,
+                            ),
+                        ),
+                    }
+                ],
+            }
+        ),
         encoding="utf-8",
     )
 
@@ -166,10 +137,8 @@ def test_scenes_take_whisper_times_and_whole_sentences(tmp_path):
     ]
     assert [scene["duration"] for scene in scenes] == [6.3, 7.7]
     assert "Tiempos de las escenas: Whisper" in messages
-    assert (
-        "ESCENA 1:\nPrimera frase de prueba con varias palabras. "
-        "Segunda frase.\n\nESCENA 2:\nTercera frase"
-    ) in _FakeStoryboardAI.prompts[0]
+    assert [set(scene) for scene in scenes] == [{"scene", "text", "duration"}] * 2
+    assert [scene["scene"] for scene in scenes] == [1, 2]
 
 
 def test_without_whisper_sentences_end_in_the_pauses_of_the_voice(tmp_path):
@@ -185,8 +154,7 @@ def test_without_whisper_sentences_end_in_the_pauses_of_the_voice(tmp_path):
     ]
     assert [scene["duration"] for scene in scenes] == [6.25, 7.75]
     assert (
-        "Tiempos de las escenas: estimados por letras y pausas de la voz "
-        "(sin Whisper)"
+        "Tiempos de las escenas: estimados por letras y pausas de la voz (sin Whisper)"
     ) in messages
 
 

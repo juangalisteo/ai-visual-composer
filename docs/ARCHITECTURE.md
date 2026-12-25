@@ -214,8 +214,8 @@ Cómo se declaran:
   `video_style.width`/`height` en GUION, y `studio.output` en
   STUDIO.
 - Un formato nuevo que use capacidades existentes se añade con configuración:
-  sus carpetas de perfiles, su entrada en `config/formats.json` y su texto en
-  `prompts/formats/<formato>.txt`. No hace falta tocar Python.
+  sus carpetas de perfiles y su entrada en `config/formats.json`. No hace falta
+  tocar Python.
 
 ---
 
@@ -229,7 +229,7 @@ y se detiene en la última que pide el modo elegido ([apartado 6](#6-modos-de-ej
 | Guion | Lee `input/guion.txt` tal cual | — |
 | Voz y audio | Locución y mezcla con la música elegida | La voz del menú VOZ: Piper o Chatterbox ([VOICEOVER.md](VOICEOVER.md)), y FFmpeg |
 | Subtítulos | Transcribe la locución y ajusta el SRT al texto del guion y al perfil de subtítulos | Whisper ([SUBTITLES.md](SUBTITLES.md)) |
-| Storyboard | Divide el guion en escenas visuales que terminan al final de una frase, con la duración `scene_seconds` del formato | En «Audio + subtítulos + storyboard», Ollama las describe; en «Proyecto completo», ninguna |
+| Storyboard | Divide el guion en escenas que terminan al final de una frase, con la duración `scene_seconds` del formato | — |
 | Imágenes | Una foto del usuario por escena ([apartado 7](#7-mis-fotos)) | — |
 | Vídeo | Compone el vídeo con las fotos | FFmpeg |
 
@@ -251,7 +251,6 @@ El menú MODO de la ruta estándar ofrece:
 | Proyecto completo | `full` | Vídeo | Sí | Sí |
 | Solo audio | `audio` | Voz y audio | No | No |
 | Audio + subtítulos | `subtitles` | Subtítulos | Sí | No |
-| Audio + subtítulos + storyboard | `storyboard` | Storyboard | Sí | No |
 | Proyecto completo sin subtítulos | `full_without_subtitles` | Vídeo | No | Sí |
 
 - «Proyecto completo sin subtítulos» hace lo mismo
@@ -270,8 +269,8 @@ El menú MODO de la ruta estándar ofrece:
 una por escena. Los textos, las extensiones y la carpeta están en
 `config/image_source.json` (`app/modules/images/image_source.py`).
 
-Las escenas se cortan sin pedir descripciones a Ollama. Tras el guion, la voz,
-los subtítulos y las escenas (`app/modules/images/own_photos.py`):
+Tras el guion, la voz, los subtítulos y las escenas
+(`app/modules/images/own_photos.py`):
 
 1. Se crea `output/<proyecto>/mis_fotos/` con `escenas.txt` (número, tiempos y
    lo que se dice en cada escena) y el programa espera a que el usuario meta una
@@ -461,7 +460,7 @@ Hay dos tipos de perfil, con claves separadas
 
 | Clave | Campos | Qué identifica |
 |---|---|---|
-| `OperationalProfileKey` | `component`, `format`, `profile_id` | Cómo produce un componente en un formato (tono, vídeo, render STUDIO…) |
+| `OperationalProfileKey` | `component`, `format`, `profile_id` | Cómo produce un componente en un formato (vídeo, render STUDIO…) |
 | `SubtitleProfileKey` | `component`, `format`, `profile_id`, `family` | Cómo se cortan y se ven los subtítulos |
 
 - La familia pertenece solo a los subtítulos: no forma parte de la identidad del
@@ -700,16 +699,14 @@ vídeo final                se pinta con el render_style del perfil (apartado 16
 
 ## 15. Storyboard
 
-`StoryboardBuilder` (`app/modules/storyboard/`) convierte el guion en escenas
-visuales y las guarda en `output/<proyecto>/storyboard/storyboard.json`.
+`StoryboardBuilder` (`app/modules/storyboard/`) divide el guion en escenas
+y las guarda en `output/<proyecto>/storyboard/storyboard.json`: su número
+(`scene`), su texto (`text`) y su duración (`duration`). No usa Ollama.
 
 | Paso | Qué hace | Quién |
 |---|---|---|
 | Tiempos | Pone cada palabra del guion en su tiempo de la voz: los de Whisper, con la misma alineación que los subtítulos; sin Whisper («Proyecto completo sin subtítulos»), los reparte por letras saltando las pausas que escribió la voz | `StoryboardBuilder` |
 | Escenas | Agrupa frases enteras en escenas de la duración `scene_seconds` del formato (ver abajo) | `segment_scenes` (`scene_segmenter.py`) |
-| Descripción visual (solo en «Audio + subtítulos + storyboard»; los modos «Proyecto completo» no la usan) | Pide a Ollama, con respuesta JSON de esquema fijo, qué se ve en cada escena | `StoryboardAIBuilder` |
-| Comprobación | Lee la respuesta y exige una descripción por escena | `StoryboardResponseParser`, `StoryboardValidator` |
-| Unión | Junta el texto, la duración y la descripción de cada escena | `StoryboardComposer` |
 
 **Cómo se cortan las escenas.** Siempre al final de una frase, en la mitad
 del silencio entre las dos; la primera empieza en 0 y la última acaba con el
@@ -722,26 +719,6 @@ sus frases enteras y su duración queda en `storyboard.json` (`duration`).
 En el proyecto, los dos formatos declaran `min` 4, `target_min` 5,
 `target_max` 7 y `max` 8: escenas de unos 6 s, nunca de más de 8 salvo una
 frase que no se pueda partir.
-
-La descripción visual de cada escena se llama **Visual Truth**: lo que tiene que
-verse, sin instrucciones para ningún backend. Sus campos son
-`visible_subject`, `visible_action`, `visible_environment`, `time_context`,
-`key_objects`, `spatial_relationships`, `continuity_links`, `abstract_source`,
-`filmable_interpretation`, `visual_constraints` y `visual_truth_status`. El
-prompt se monta con la plantilla `prompts/templates/storyboard.txt`: el texto
-de cada escena (`storyboard_scene.txt`), el tono y el formato del perfil, la
-tarea (`prompts/tasks/storyboard.txt`), los criterios de diseño del tono
-(`prompts/criteria/storyboard/`) y el ejemplo de respuesta
-(`storyboard_example.json`).
-
-- **En inglés.** Ollama escribe en inglés todos los campos (salvo `scene` y
-  `visual_truth_status`), como los piden los modelos de imagen. El texto de
-  cada escena (`text`) sigue siendo el del guion.
-- `filmable_interpretation` es la imagen completa en una o dos frases (sujeto,
-  acción, entorno, luz y atmósfera); `visual_constraints` se deja vacío.
-- Los criterios piden no proponer objetos con letras (libros abiertos,
-  periódicos, carteles, pantallas, etiquetas…) y mostrar sin letras lo que
-  hable de leer o estudiar.
 
 ---
 
@@ -811,7 +788,7 @@ Todo lo que cambia entre ejecuciones está en `config/` y `prompts/`:
 |---|---|
 | `config/formats.json` | Los formatos ([apartado 4](#4-formatos)) |
 | `config/fonts.json` | Las fuentes de los subtítulos: por cada una, su archivo en `assets/fonts/`, sus alias y, si la tiene, su reserva (otra fuente del catálogo, un solo nivel) |
-| `config/ai.json` | Ollama: modelo, cuánto tiempo queda cargado y, por tarea (storyboard y traducción), modelo, razonamiento y opciones (ver abajo) |
+| `config/ai.json` | Ollama: modelo, cuánto tiempo queda cargado y, por tarea (la traducción), modelo, razonamiento y opciones (ver abajo) |
 | `config/whisper.json` | Whisper: modelo, dispositivo, idioma, tolerancia del redondeo de los tiempos por palabra y carpetas de las cachés de Triton y de CUDA (ver abajo) |
 | `config/voice_detection.json` | Detector de voz tras Whisper (SUB-T): `model_path` (Silero VAD, `models/vad/silero_vad.onnx`), cómo lee el modelo (`sample_rate`, `window_samples`, `context_samples`), cuándo hay voz (`speech_threshold`, `silence_threshold`, `min_speech_seconds`, `min_silence_seconds`, `speech_pad_seconds`), cuánto puede adelantarse o quedarse una palabra (`word_start_lead_seconds`, `word_end_margin_seconds`), qué huecos se cierran (`bridge_max_gap_seconds`, `bridge_max_silence_seconds`) y las frases que Whisper inventa (`invented_phrases`). Todas obligatorias: si falta una, error CONFIG que nombra el archivo y la clave |
 | `config/word_alignment.json` | Alineador de palabras tras Whisper (SUB-T2): `languages` (por idioma, como lo nombra Whisper, `model_path` y `vocab_path`, dentro del proyecto), `threads`, cómo lee el audio (`sample_rate`, `frame_samples`, `window_seconds`, `window_margin_seconds`), cuánto texto coloca de una vez (`chunk_seconds`, `chunk_margin_seconds`) y cuándo se fía (`unwritten_sound_penalty`, `min_word_score`, `max_unsure_shift_seconds`). Todas obligatorias: si falta una, error CONFIG que nombra el archivo y la clave |
@@ -837,29 +814,18 @@ el código:
 
 | Carpeta | Contenido |
 |---|---|
-| `tones/`, `tasks/`, `formats/` | Tono, tarea del storyboard y formato |
-| `templates/` | Cómo se monta la petición del storyboard a Ollama (`storyboard.txt`, `storyboard_scene.txt`) y su ejemplo de respuesta (`storyboard_example.json`) |
-| `criteria/storyboard/` | Criterios de diseño del storyboard |
 | `translator/` | Petición de cada frase del TRADUCTOR ([apartado 19](#19-traductor)) |
 
 - **Marcadores.** Una plantilla marca con `{nombre}` cada dato que rellena el
-  programa (`{escenas}`…). Si a una plantilla le
+  programa (`{english}`…). Si a una plantilla le
   falta un marcador o tiene uno que el programa no rellena, la ejecución se
   para con un error de configuración (CONFIG) que nombra el archivo.
-- **Por tono.** Los textos que dependen del tono (criterios del storyboard) van
-  en una carpeta con un archivo por tono (`<tono>.txt`) y `default` común para los tonos que no tienen el
-  suyo.
-- **Instantáneas.** `tests/test_prompt_snapshots.py` compara los prompts
-  montados con `tests/fixtures/prompt_snapshots/`; si se cambia un prompt a
-  propósito, se regeneran con
-  `AIVC_UPDATE_PROMPT_SNAPSHOTS=1 python -m pytest tests/test_prompt_snapshots.py`.
 
 **Perfil operacional** (`OperationalProfileKey`). En GUION declara:
 
 | Clave | Para qué sirve |
 |---|---|
 | `component`, `format`, `profile_id` | Identidad: tienen que coincidir con la carpeta |
-| `tone` | Archivo de `prompts/tones/` |
 | `builders` | Qué etapas puede ejecutar el componente |
 | `video_style` | Tamaño, FPS y las etapas del vídeo final ([apartado 16](#16-composición-del-vídeo-final)) |
 | `validation` | Diferencia de duración que se tolera en el vídeo final |
@@ -876,7 +842,6 @@ por defecto:
 |---|---|
 | `model` | Modelo de Ollama de las tareas que no declaran otro. Tiene que estar instalado (`ollama list`) |
 | `keep_alive` | Cuánto tiempo deja Ollama el modelo cargado después de responder: segundos o una duración como `"5m"`. Con `0` lo descarga en cuanto responde y deja la GPU libre para Whisper y la voz; a cambio, cada llamada lo vuelve a cargar (unos 10 s con `qwen3:14b`). Una sección de tarea puede declarar el suyo |
-| `storyboard` | Storyboard: `model`, `think` (sin declarar, `false`) y `options`, las opciones de Ollama tal cual. `num_ctx` es el contexto en tokens: con 8192 caben unas 25 escenas |
 | `translator` | TRADUCTOR: `model` (`qwen3:14b`), `think` (`false`), `options` (`temperature` `0.2`: la más estable de las cuatro formas que se midieron en T2; sin ella, el 0,6 del modelo cambiaba 8 de 13 frases de una vez a otra) y su propio `keep_alive` (`"5m"`): traduce frase a frase, muchas llamadas seguidas, y con `0` recargaría el modelo en cada una. Al acabar, el traductor pide a Ollama que lo libere (`OllamaProvider.unload`) ([apartado 19](#19-traductor)) |
 
 **Whisper** (`config/whisper.json`, lo lee
@@ -925,7 +890,7 @@ Todos se ejecutan en el propio equipo. Su instalación y sus modelos están en
 
 | Programa | Para qué | Cómo se usa |
 |---|---|---|
-| **Ollama** | Descripción visual del storyboard y traducción de TRADUCTOR | HTTP local (`OllamaProvider`, `app/providers/`); el modelo y sus ajustes están en `config/ai.json` ([apartado 17](#17-perfiles-y-configuración)). Sin tiempo límite |
+| **Ollama** | Traducción de TRADUCTOR | HTTP local (`OllamaProvider`, `app/providers/`); el modelo y sus ajustes están en `config/ai.json` ([apartado 17](#17-perfiles-y-configuración)). Sin tiempo límite |
 | **Piper** | Voz | Librería de Python, en el mismo proceso, con el modelo ONNX de cada voz |
 | **Chatterbox** | Voz | Proceso aparte, con el Python de su entorno en `models/tts/` ([apartado 13](#13-voz-y-música)) |
 | **Whisper** (OpenAI) | Transcripción y tiempos por palabra | Proceso aparte (`python -m whisper`); el modelo, el dispositivo y el idioma están en `config/whisper.json` ([apartado 17](#17-perfiles-y-configuración)) |

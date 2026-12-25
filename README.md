@@ -79,7 +79,7 @@ AI_VISUAL_COMPOSER
 ├── config/           Formatos, perfiles operacionales y de subtítulos, voces
 ├── docs/             Toda la documentación del proyecto
 ├── input/            Guion y material de STUDIO y del TRADUCTOR que aporta el usuario
-├── prompts/          Textos de los prompts de storyboard y traducción
+├── prompts/          Textos de los prompts de traducción
 ├── tests/            Pruebas automáticas (pytest)
 ├── tools/            Utilidades de desarrollo
 ├── main.py           Punto de arranque del programa
@@ -94,7 +94,7 @@ Las reglas para los agentes de IA que colaboran en el desarrollo están en [AGEN
 |---|---|
 | **Python** | Lenguaje de la aplicación |
 | **FFmpeg / FFprobe** | Procesado, inspección y composición final de audio y vídeo |
-| **Ollama** | Modelo de lenguaje local: storyboard y traducción |
+| **Ollama** | Modelo de lenguaje local: la traducción del TRADUCTOR |
 | **Piper** | Síntesis de voz local |
 | **Chatterbox Multilingual** (Resemble AI) | Voz local más natural, en la GPU; también lee con una voz clonada de una grabación (`assets/voces_clonadas/`). Licencia MIT; proyecto retirado (sin mantenimiento desde agosto de 2026); cada audio lleva una marca de agua inaudible (Perth). Ver [VOICEOVER.md §8](docs/VOICEOVER.md#8-licencias-de-las-voces) |
 | **OpenAI Whisper** | Transcripción y ajuste temporal de subtítulos |

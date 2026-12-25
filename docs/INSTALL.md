@@ -153,6 +153,7 @@ del sistema.
 ## 5. Ollama
 
 AI Visual Composer usa Ollama para la ejecución local de modelos de lenguaje.
+Solo lo necesita el TRADUCTOR.
 
 Instala Ollama para Windows con la distribución oficial.
 
@@ -181,8 +182,8 @@ ollama pull qwen3:14b
 ```
 
 El modelo configurado en AI Visual Composer y el modelo instalado en Ollama
-tienen que coincidir. Cada tarea (`storyboard`, `translator`) puede usar otro
-modelo (`model` de su sección): también tiene que estar instalado. Qué significa cada clave de `config/ai.json`:
+tienen que coincidir. El TRADUCTOR (sección `translator`) puede usar otro modelo
+(su propio `model`): también tiene que estar instalado. Qué significa cada clave de `config/ai.json`:
 [ARCHITECTURE.md §17](ARCHITECTURE.md#17-perfiles-y-configuración).
 
 Con `keep_alive` a `0` (el valor del proyecto), Ollama descarga el modelo de la
@@ -693,7 +694,7 @@ VoiceBuilder con Piper ONNX
    ↓
 Whisper / tiempos de subtítulos
    ↓
-Storyboard (con Ollama, solo en «Audio + subtítulos + storyboard»)
+Storyboard (corte en escenas)
    ↓
 Tus fotos
    ↓
@@ -728,8 +729,8 @@ Antes de considerar lista la instalación local:
 [ ] requirements.txt instalado
 [ ] FFmpeg disponible
 [ ] FFprobe disponible
-[ ] Ollama instalado
-[ ] Modelo de Ollama configurado disponible
+[ ] Ollama instalado, si usas el TRADUCTOR
+[ ] Modelo de Ollama configurado disponible, si usas el TRADUCTOR
 [ ] Recursos de voz de Piper provistos en models/audio/piper/
 [ ] Entorno y pesos de Chatterbox en models/tts/, si usas esa voz
 [ ] Modelo de Whisper en models/whisper/weights/ (o se descarga ahí solo)

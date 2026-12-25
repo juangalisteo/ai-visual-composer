@@ -34,7 +34,6 @@ from app.shared.error_context import ExitKind
 from app.shared.operational_error import OperationalError
 from tests.test_back_navigation import Screen
 from tests.test_execution_request import _operational_key
-from tests.test_storyboard_scene_timing import _build as _build_storyboard
 
 
 SETTINGS = load_own_photos()
@@ -213,7 +212,7 @@ def test_volver_in_overlays_shows_music_again():
 
 @pytest.mark.parametrize(
     "mode",
-    ["Solo audio", "Audio + subtítulos", "Audio + subtítulos + storyboard"],
+    ["Solo audio", "Audio + subtítulos"],
 )
 def test_modes_without_images_end_after_music(mode):
     controller, screen = _controller("Guion", mode, "Sin música")
@@ -670,28 +669,6 @@ def test_each_photo_becomes_the_image_of_its_scene(tmp_path, capsys):
     assert "Imágenes: mis fotos (2)" in capsys.readouterr().out
 
 
-# --- the storyboard without Ollama ---------------------------------------------------
-
-
-def test_my_photos_cut_the_same_scenes_without_asking_ollama(tmp_path):
-    from tests.test_storyboard_scene_timing import _FakeStoryboardAI
-
-    (tmp_path / "a").mkdir()
-    (tmp_path / "b").mkdir()
-    described, _ = _build_storyboard(tmp_path / "a", 14.0)
-    assert len(_FakeStoryboardAI.prompts) == 1
-
-    scenes, _ = _build_storyboard(tmp_path / "b", 14.0, describe_scenes=False)
-
-    assert _FakeStoryboardAI.prompts == []
-    assert [set(scene) for scene in scenes] == [{"scene", "text", "duration"}] * len(
-        scenes
-    )
-    assert [(scene["scene"], scene["text"], scene["duration"]) for scene in scenes] == [
-        (scene["scene"], scene["text"], scene["duration"]) for scene in described
-    ]
-
-
 # --- the summary ---------------------------------------------------------------------
 
 
@@ -757,7 +734,6 @@ def _run(tmp_path, route, menus, durations=(6.0, 5.5, 7.0), profile=PROFILE):
     project = _project(tmp_path)
     telemetry = _Telemetry()
     config = SimpleNamespace(
-        get_ai_config=lambda: {"model": "dummy_model"},
         get_profile_config=lambda: profile,
     )
 
@@ -815,11 +791,9 @@ def test_my_photos_make_the_video(tmp_path):
 
     run = _run(tmp_path, _route(), menus)
 
-    # Scenes without Ollama.
     run.storyboard.return_value.build.assert_called_once_with(
         subtitle_path=None,
         voice_pauses=(),
-        describe_scenes=False,
     )
     # The waiting menu: the folder with its scenes file.
     folder = run.project.base_path / "mis_fotos"

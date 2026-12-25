@@ -99,7 +99,6 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
             ("Proyecto completo", "full"),
             ("Solo audio", "audio"),
             ("Audio + subtítulos", "subtitles"),
-            ("Audio + subtítulos + storyboard", "storyboard"),
         )
 
         for option, expected_mode in cases:
@@ -113,7 +112,7 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
                 ):
                     self.assertEqual(expected_mode, controller.select_pipeline_mode())
 
-    def test_the_mode_menu_offers_the_five_modes(self):
+    def test_the_mode_menu_offers_the_four_modes(self):
         controller = RunController()
 
         answers = MenuAnswers("Proyecto completo sin subtítulos")
@@ -136,11 +135,9 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
         self.assertIn("1. Proyecto completo", printed)
         self.assertIn("2. Solo audio", printed)
         self.assertIn("3. Audio + subtítulos", printed)
-        self.assertIn("4. Audio + subtítulos + storyboard", printed)
-        self.assertIn(
-            "5. Proyecto completo sin subtítulos",
-            printed,
-        )
+        self.assertIn("4. Proyecto completo sin subtítulos", printed)
+        self.assertIn("5. Volver", printed)
+        self.assertNotIn("storyboard", printed)
         self.assertNotIn("Solo guion", printed)
 
     def test_the_script_entry_goes_to_the_mode_and_builds_the_image_project(self):
@@ -322,7 +319,6 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
         cases = (
             "full",
             "subtitles",
-            "storyboard",
         )
 
         for pipeline_mode in cases:
@@ -481,7 +477,6 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
         cases = (
             "audio",
             "subtitles",
-            "storyboard",
         )
 
         for pipeline_mode in cases:

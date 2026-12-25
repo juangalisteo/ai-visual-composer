@@ -4,9 +4,6 @@ Every text the program sends to Ollama lives in ``prompts/``.
 A template marks with ``{name}`` each piece of data the program fills in;
 the program declares which markers each template needs, so a missing or
 unknown marker is a CONFIG error, never a silently broken prompt.
-
-A text that depends on the tone lives in its own folder: ``<tone>.txt`` for
-one tone and ``default.txt`` (or ``.json``) shared by every other tone.
 """
 
 import json
@@ -17,9 +14,6 @@ from app.shared.operational_error import create_operational_error
 
 
 PROMPTS_ROOT = Path("prompts")
-
-# File of a per-tone folder used by every tone without its own file.
-DEFAULT_TONE_NAME = "default"
 
 _MARKER = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
 
@@ -100,14 +94,6 @@ class PromptLibrary:
                 self.display(relative_path),
             )
         return document
-
-    def tone_file(self, folder, tone, suffix=".txt") -> str:
-        """``<folder>/<tone><suffix>`` if it exists, else the shared default."""
-        if tone:
-            own = PurePosixPath(folder) / f"{tone}{suffix}"
-            if (self.root / own).is_file():
-                return str(own)
-        return str(PurePosixPath(folder) / f"{DEFAULT_TONE_NAME}{suffix}")
 
     def display(self, relative_path) -> str:
         """Path shown to the user, as written from the project root."""

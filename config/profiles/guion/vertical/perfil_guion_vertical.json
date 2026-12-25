@@ -2,7 +2,6 @@
     "component": "guion",
     "profile_id": "guion_vertical",
     "format": "vertical",
-    "tone": "modo_conciencia",
 
     "builders": {
         "script": true,

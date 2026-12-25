@@ -54,7 +54,6 @@ _STAGES = (
 _LAST_STAGE_BY_PIPELINE_MODE = {
     "audio": "voice_and_audio",
     "subtitles": "subtitles",
-    "storyboard": "storyboard",
     "full": "video",
     "full_without_subtitles": "video",
 }
@@ -115,7 +114,6 @@ class StandardExecutionCoordinator:
             in {
                 "full",
                 "subtitles",
-                "storyboard",
             }
             and builders.get("subtitles", False)
         ):
@@ -133,7 +131,6 @@ class StandardExecutionCoordinator:
             include_visual_metrics=(
                 pipeline_mode
                 in {
-                    "storyboard",
                     "full",
                     "full_without_subtitles",
                 }
@@ -239,18 +236,11 @@ class StandardExecutionCoordinator:
                 config_manager=config_manager,
                 project=project,
             )
-            storyboard_options = {
-                "subtitle_path": whisper_subtitle_path,
-                "voice_pauses": voice_pauses,
-            }
-            # «Mis fotos»: the scenes and their times, without asking Ollama
-            # what each one shows.
-            if own_photos is not None:
-                storyboard_options["describe_scenes"] = False
             storyboard_path, storyboard_elapsed = (
                 self._pipeline_telemetry.measure_stage(
                     storyboard_builder.build,
-                    **storyboard_options,
+                    subtitle_path=whisper_subtitle_path,
+                    voice_pauses=voice_pauses,
                 )
             )
 

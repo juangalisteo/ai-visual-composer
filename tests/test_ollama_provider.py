@@ -270,7 +270,7 @@ class OllamaConfiguredCallsTest(unittest.TestCase):
     def test_the_section_of_a_task_does_not_reach_other_tasks(self):
         settings = ollama_call_settings(
             {"model": "m", "test_task": {"think": True, "options": {"num_ctx": 1}}},
-            "storyboard",
+            "other_task",
         )
 
         self.assertIsNone(settings.think)

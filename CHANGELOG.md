@@ -21,11 +21,18 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   tus fotos («Mis fotos»): ya no salen IMÁGENES, CALIDAD DE IMAGEN ni
   PROTAGONISTA, y ComfyUI (Flux, Turbo-Alpha y Flux Kontext) ya no hace falta para
   nada. Salen los personajes, el control de desnudos (`nudenet`, también de
-  `requirements.txt`), los prompts de imagen, `config/comfyui*.json`,
-  `config/protagonist.json`, `images` de los perfiles de GUION, `image_guidance`
+  `requirements.txt`), los prompts de imagen, `config/comfyui*.json`, la
+  configuración de los personajes, `images` de los perfiles de GUION, `image_guidance`
   de `config/formats.json`, el menú de `config/image_source.json` y
   `certification/`. La espera de las fotos queda en «1. Ya están las fotos» (`0`
   cancela). «Eliminar output» ya no toca ComfyUI.
+- **El modo «Audio + subtítulos + storyboard» de GUION**, con las descripciones de
+  las escenas que hacía Ollama. MODO queda en «1. Proyecto completo · 2. Solo
+  audio · 3. Audio + subtítulos · 4. Proyecto completo sin subtítulos · 5. Volver»
+  y GUION ya no usa Ollama: solo lo necesita el TRADUCTOR. Salen sus prompts
+  (`tones/`, `tasks/`, `formats/`, `templates/` y `criteria/`), la sección
+  `storyboard` de `config/ai.json` y `tone` de los perfiles de GUION. Las escenas
+  se cortan igual que antes.
 - **Las voces de Kokoro (Alex y Dora).** VOZ queda en las voces clonadas,
   Chatterbox, Piper Carlfm y Piper Davefx.
 - **El ritmo de las voces (`pacing`)**, un dato que ya no usaba nada: un documento
@@ -233,7 +240,7 @@ protagonista que se mantiene igual en todas sus escenas.
     de alguien que haya dado su permiso (docs/VOICEOVER.md §9).
 - **«Mis personajes»: Hombre, Mujer, Alma y Juan, con retrato.** PROTAGONISTA
   → «Mis personajes» muestra «1. Hombre · 2. Mujer · 3. Alma · 4. Juan ·
-  5. Volver». Cada ficha de `config/protagonist.json` declara su retrato en
+  5. Volver». Cada ficha de personaje declara su retrato en
   `assets/personajes/` (`reference_image`, en Git con el proyecto): el
   programa no dibuja uno nuevo y Flux Kontext parte de esa imagen en las
   escenas en las que sale la persona. Con retrato, `reference_seed` es
@@ -248,7 +255,7 @@ protagonista que se mantiene igual en todas sus escenas.
   proyecto que ya existe («Poner otro nombre» ya vuelve al nombre) ni la
   confirmación «¿Eliminar?» (su «No» ya vuelve). «0» sigue cancelando. El
   texto está en `config/menu_navigation.json`; «Mis personajes» usa ya ese
-  mismo «Volver» (su `back_label` sale de `config/protagonist.json`).
+  mismo «Volver».
 - **«Eliminar output» en PROYECTO, ahora seguro.** Cuando el nombre del
   proyecto ya existe, el menú tiene tres opciones: «1. Sobrescribir» (borra
   solo ese proyecto, como antes), «2. Poner otro nombre» (como antes) y
@@ -279,7 +286,7 @@ protagonista que se mantiene igual en todas sus escenas.
 - **PROTAGONISTA: la misma persona en todas sus escenas** (GUION, IMAGEN y VIDEO
   en «Proyecto completo», con o sin subtítulos; menú nuevo después de CALIDAD
   DE IMAGEN, «1. No» como siempre). Con «2. Sí», el storyboard marca las
-  escenas en las que sale el personaje de `config/protagonist.json`; el
+  escenas en las que sale el personaje de la ficha configurada; el
   programa hace su retrato de referencia con Flux y esas escenas las genera
   **Flux Kontext** (GGUF Q4_K_M) a partir del retrato, pidiendo que no mire a
   cámara ni copie la pose del retrato. Cada escena de Kontext tarda ~170 s en
@@ -348,11 +355,10 @@ protagonista que se mantiene igual en todas sus escenas.
 - **Menú PROTAGONISTA**: «1. Escena según el guion» (antes «No»: cada escena
   dibuja lo que pida el guion), «2. Personaje aleatorio» (antes «Sí, nueva en
   cada vídeo»; funciona igual) y «3. Mis personajes», que abre la lista de las
-  fichas guardadas en `config/protagonist.json` (con «Volver»). La ficha de
+  fichas guardadas (con «Volver»). La ficha de
   ejemplo «Mujer de unos 30 años» se quita: la lista queda vacía hasta que
   guardes alguna, y entonces «Mis personajes» dice «Aún no hay personajes
-  guardados.» y vuelve a preguntar. Textos y orden, en el `menu` de
-  `config/protagonist.json`. El registro y el resumen dicen la opción
+  guardados.» y vuelve a preguntar. El registro y el resumen dicen la opción
   elegida («Protagonista: Personaje aleatorio · Hombre de unos 40 años…»).
 - **TRADUCTOR con Chatterbox, unas 5 veces más rápido en la voz.** Antes
   lanzaba un proceso por frase y en cada uno arrancaba Python, importaba torch

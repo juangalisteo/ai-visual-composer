@@ -35,7 +35,6 @@ STANDARD_PIPELINE_MODES = (
     "full",
     "audio",
     "subtitles",
-    "storyboard",
     "full_without_subtitles",
 )
 _STUDIO_PLAN_TYPES = (

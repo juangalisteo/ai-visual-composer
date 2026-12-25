@@ -86,7 +86,6 @@ def _standard_request(*, pipeline_mode="audio", **kwargs):
 def test_typed_standard_script_reads_the_script_of_the_owner():
     project = _project()
     config = Mock()
-    config.get_ai_config.return_value = object()
     config.get_profile_config.return_value = _PROFILE
     prepared_script = SimpleNamespace(text="Texto manual")
     telemetry = _telemetry()
@@ -123,7 +122,6 @@ def test_typed_standard_script_reads_the_script_of_the_owner():
 def test_typed_standard_music_category_uses_request_value():
     project = _project()
     config = Mock()
-    config.get_ai_config.return_value = object()
     config.get_profile_config.return_value = _PROFILE
     telemetry = _telemetry()
     request = _standard_request(
@@ -173,7 +171,6 @@ def test_typed_standard_injects_its_explicit_config_into_profile_consumers():
     project = _project()
     profile = _PROFILE
     config = Mock()
-    config.get_ai_config.return_value = object()
     config.get_profile_config.return_value = profile
     telemetry = _telemetry()
     request = _standard_request(pipeline_mode="full")
@@ -230,7 +227,6 @@ def test_typed_standard_injects_its_explicit_config_into_profile_consumers():
 def test_typed_standard_uses_the_request_project_for_subtitle_artifacts():
     project = _project()
     config = Mock()
-    config.get_ai_config.return_value = object()
     config.get_profile_config.return_value = _PROFILE
     subtitle_key = _subtitle_key()
     config.get_subtitle_profile_by_key.return_value = object()
@@ -298,7 +294,6 @@ def test_typed_standard_uses_the_request_project_for_subtitle_artifacts():
 def _storyboard_build_options(pipeline_mode):
     project = _project()
     config = Mock()
-    config.get_ai_config.return_value = object()
     config.get_profile_config.return_value = _PROFILE
     config.get_subtitle_profile_by_key.return_value = object()
     telemetry = _telemetry()
@@ -354,7 +349,7 @@ def _storyboard_build_options(pipeline_mode):
 
 
 def test_typed_standard_storyboard_takes_the_whisper_times_of_this_run():
-    assert _storyboard_build_options("storyboard") == {
+    assert _storyboard_build_options("full") == {
         "subtitle_path": Path("output/typed/subtitles/whisper.srt"),
         "voice_pauses": ((1.0, 1.5), (3.25, 3.75)),
     }
@@ -364,14 +359,12 @@ def test_typed_standard_storyboard_without_subtitles_takes_the_voice_pauses():
     assert _storyboard_build_options("full_without_subtitles") == {
         "subtitle_path": None,
         "voice_pauses": ((1.0, 1.5), (3.25, 3.75)),
-        "describe_scenes": False,
     }
 
 
 def test_typed_standard_voice_config_id_is_injected_into_config_manager():
     project = _project()
     config = Mock()
-    config.get_ai_config.return_value = object()
     config.get_profile_config.return_value = _PROFILE
     telemetry = _telemetry()
     request = _standard_request(
@@ -421,13 +414,12 @@ def test_typed_standard_summary_shows_storyboard_metrics_only_with_storyboard():
         ("audio", {"voice": False, "storyboard": True}, False, False),
         ("audio", {"voice": True, "storyboard": True}, False, True),
         ("subtitles", {"voice": True, "storyboard": True}, False, True),
-        ("storyboard", {"voice": True, "storyboard": False}, False, True),
-        ("storyboard", {"voice": True, "storyboard": True}, True, True),
+        ("full", {"voice": True, "storyboard": False}, False, True),
+        ("full", {"voice": True, "storyboard": True}, True, True),
     )
     for pipeline_mode, builders, expected, expected_duration in cases:
         project = _project()
         config = Mock()
-        config.get_ai_config.return_value = object()
         config.get_profile_config.return_value = _PROFILE
         telemetry = _telemetry()
 
@@ -466,7 +458,6 @@ def test_standard_stage_table_ends_every_standard_mode():
 def test_typed_standard_voice_requires_voice_config_id():
     project = _project()
     config = Mock()
-    config.get_ai_config.return_value = object()
     config.get_profile_config.return_value = _PROFILE
     telemetry = _telemetry()
     request = ApplicationExecutionRequest(

@@ -250,7 +250,7 @@ def test_modes_without_subtitles_do_not_ask_subtitle_profile(pipeline_mode):
 
 @pytest.mark.parametrize(
     "pipeline_mode",
-    ("full", "subtitles", "storyboard"),
+    ("full", "subtitles"),
 )
 def test_modes_with_subtitles_still_ask_subtitle_profile(pipeline_mode):
     controller, subtitle_selection = _standard_run_controller(

@@ -11,7 +11,6 @@ from app.shared.operational_error import OperationalError
 
 
 class OllamaCallSettingsTest(unittest.TestCase):
-
     def test_only_model_declared_sends_nothing_else(self):
         settings = ollama_call_settings({"model": "test-model"}, "test_task")
 
@@ -38,9 +37,7 @@ class OllamaCallSettingsTest(unittest.TestCase):
         for value in (True, False, "", "  ", [], {}, math.nan, math.inf):
             with self.subTest(value=value):
                 with self.assertRaises(OperationalError) as caught:
-                    ollama_call_settings(
-                        {"model": "test-model", "keep_alive": value}
-                    )
+                    ollama_call_settings({"model": "test-model", "keep_alive": value})
                 self.assertEqual("CONFIG", caught.exception.context.family)
                 self.assertIn("keep_alive", caught.exception.context.user_message)
 
@@ -133,17 +130,10 @@ class ProjectAiConfigurationTest(unittest.TestCase):
     """What config/ai.json declares after phase I2."""
 
     def setUp(self):
-        self.ai_config = json.loads(
-            Path("config/ai.json").read_text(encoding="utf-8")
-        )
+        self.ai_config = json.loads(Path("config/ai.json").read_text(encoding="utf-8"))
 
     def test_ollama_frees_the_gpu_as_soon_as_it_answers(self):
         self.assertEqual(0, self.ai_config["keep_alive"])
-
-    def test_storyboard_context_fits_twelve_scenes(self):
-        # Measured in I0: 12 scenes = 3275 prompt + 2146 answer = 5421 tokens.
-        settings = ollama_call_settings(self.ai_config, "storyboard")
-        self.assertGreaterEqual(settings.options["num_ctx"], 5421)
 
     def test_provider_key_nobody_reads_is_gone(self):
         self.assertNotIn("provider", self.ai_config)

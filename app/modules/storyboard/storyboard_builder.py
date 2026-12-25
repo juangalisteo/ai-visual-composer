@@ -2,7 +2,6 @@ from pathlib import Path
 import json
 import time
 
-from app.core.prompt_engine import PromptEngine
 from app.managers.project_manager import ProjectManager
 
 from app.shared.config_contract import require_text
@@ -20,10 +19,6 @@ from app.modules.subtitles.policies.timing import (
     SubtitleTimingResolver,
     approximate_voiced_word_timings,
 )
-from app.modules.storyboard.storyboard_ai_builder import StoryboardAIBuilder
-from app.modules.storyboard.storyboard_composer import StoryboardComposer
-from app.modules.storyboard.storyboard_response_parser import StoryboardResponseParser
-from app.modules.storyboard.storyboard_validator import StoryboardValidator
 
 
 class StoryboardBuilder:
@@ -43,19 +38,14 @@ class StoryboardBuilder:
         output_path=None,
         subtitle_path=None,
         voice_pauses=(),
-        describe_scenes=True,
     ):
-        """Divide the script into scenes and describe what each one shows.
+        """Divide the script into scenes: their number, text and duration.
 
         Scenes are cut at the end of sentences (``segment_scenes``), with the
         duration of the format (``FormatCatalog.scene_seconds``). The words
         take their times from the Whisper transcription of ``subtitle_path``;
         without it, they are spread over the audio in proportion to their
         letters, skipping the ``voice_pauses`` the voice wrote.
-
-        With ``describe_scenes`` False («Mis fotos», FOTOS) Ollama is not
-        asked what each scene shows: the scenes are the same, with only their
-        number, text and duration.
         """
         total_start = time.perf_counter()
 
@@ -70,8 +60,6 @@ class StoryboardBuilder:
         audio_path = self._resolve_audio_path(project)
 
         config = self.config_manager or ConfigManager()
-
-        ai_config = config.get_ai_config()
 
         profile = config.get_profile_config()
 
@@ -112,23 +100,10 @@ class StoryboardBuilder:
             f"{scene_seconds.target_max:g} s)"
         )
 
-        base_scenes = [
-            {"scene": index, "text": span.text}
+        scenes = [
+            {"scene": index, "text": span.text, "duration": round(span.duration, 3)}
             for index, span in enumerate(spans, start=1)
         ]
-
-        if describe_scenes:
-            scenes = self._describe(
-                base_scenes=base_scenes,
-                durations=durations,
-                profile=profile,
-                ai_config=ai_config,
-            )
-        else:
-            scenes = [
-                {**base_scene, "duration": round(duration, 3)}
-                for base_scene, duration in zip(base_scenes, durations)
-            ]
 
         output_path.write_text(
             json.dumps(scenes, ensure_ascii=False, indent=4), encoding="utf-8"
@@ -141,30 +116,6 @@ class StoryboardBuilder:
         ProgressLogger.finish("Finalizado", total_elapsed)
 
         return output_path
-
-    def _describe(self, base_scenes, durations, profile, ai_config):
-        """The scenes with what each one shows, as Ollama describes them."""
-        prompt = PromptEngine().build_storyboard_prompt(
-            scenes=base_scenes,
-            profile=profile,
-        )
-
-        raw_response = StoryboardAIBuilder(
-            ai_config,
-        ).build(prompt)
-
-        parsed_response = StoryboardResponseParser().parse(raw_response)
-
-        visual_scenes = StoryboardValidator().validate(
-            visual_scenes=parsed_response,
-            expected_scene_count=len(base_scenes),
-        )
-
-        return StoryboardComposer().compose(
-            base_scenes=base_scenes,
-            visual_scenes=visual_scenes,
-            scene_durations=durations,
-        )
 
     def _scene_seconds(self, profile):
         if not isinstance(profile, dict):

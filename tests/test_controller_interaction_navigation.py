@@ -34,8 +34,7 @@ def test_navigation_keeps_pipeline_mode_condition_and_technical_values():
         "1. Proyecto completo",
         "2. Solo audio",
         "3. Audio + subtítulos",
-        "4. Audio + subtítulos + storyboard",
-        "5. Proyecto completo sin subtítulos",
+        "4. Proyecto completo sin subtítulos",
     ]
 
 
@@ -104,7 +103,7 @@ def test_navigation_keeps_terminal_cancellation_callback():
 def test_run_controller_delegates_all_navigation_selectors():
     navigation = Mock()
     navigation.select_visual_pipeline.return_value = "script"
-    navigation.select_pipeline_mode.return_value = "storyboard"
+    navigation.select_pipeline_mode.return_value = "subtitles"
     navigation.select_studio_input_mode.return_value = "video"
     navigation.select_studio_subtitle_export_mode.return_value = (
         StudioSubtitleExportMode.TRANSCRIBIR
@@ -119,7 +118,7 @@ def test_run_controller_delegates_all_navigation_selectors():
     controller._select_main_menu = main_selector
 
     assert controller.select_visual_pipeline() == "script"
-    assert controller.select_pipeline_mode() == "storyboard"
+    assert controller.select_pipeline_mode() == "subtitles"
     assert controller.select_studio_input_mode() == "video"
     assert controller.select_studio_subtitle_export_mode() is (
         StudioSubtitleExportMode.TRANSCRIBIR

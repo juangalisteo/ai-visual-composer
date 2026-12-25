@@ -2,12 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.core.prompt_engine import PromptEngine
 from app.shared.operational_error import OperationalError
 from app.shared.prompt_library import PromptLibrary, require_prompt_text
-
-
-REAL_PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 
 
 class PromptLibraryTest(unittest.TestCase):
@@ -112,27 +108,6 @@ class PromptLibraryTest(unittest.TestCase):
         )
         self.assertIn("{primero}", error.context.recommended_action)
 
-    def test_tone_file_prefers_the_tone_and_falls_back_to_default(self):
-        self._write("test_family/default.txt", "común")
-        self._write("test_family/test_tone.txt", "propio")
-
-        self.assertEqual(
-            "test_family/test_tone.txt",
-            self.library.tone_file("test_family", "test_tone"),
-        )
-        self.assertEqual(
-            "test_family/default.txt",
-            self.library.tone_file("test_family", "other_tone"),
-        )
-        self.assertEqual(
-            "test_family/default.txt",
-            self.library.tone_file("test_family", None),
-        )
-        self.assertEqual(
-            "test_family/default.json",
-            self.library.tone_file("test_family", "test_tone", suffix=".json"),
-        )
-
     def test_mapping_reads_a_json_object(self):
         self._write("test_family/data.json", '{"clave": "valor"}')
 
@@ -167,72 +142,8 @@ class PromptLibraryTest(unittest.TestCase):
 
     def test_display_keeps_the_relative_root(self):
         self.assertEqual(
-            "prompts/templates/script.txt",
-            PromptLibrary().display("templates/script.txt"),
-        )
-
-
-class PromptFilesInUseTest(unittest.TestCase):
-    """Each stage reads its texts from the prompts/ folder it is given."""
-
-    def setUp(self):
-        self._temp = tempfile.TemporaryDirectory()
-        self.root = Path(self._temp.name) / "prompts"
-        self._copy_real_prompts()
-        self.library = PromptLibrary(self.root)
-
-    def tearDown(self):
-        self._temp.cleanup()
-
-    def _copy_real_prompts(self):
-        for source in REAL_PROMPTS.rglob("*"):
-            if source.is_file():
-                target = self.root / source.relative_to(REAL_PROMPTS)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(source.read_bytes())
-
-    def _write(self, relative_path, content):
-        path = self.root / relative_path
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content.encode("utf-8"))
-
-    def test_storyboard_uses_the_criteria_of_its_tone(self):
-        self._write("tones/test_tone.txt", "Tono de prueba.")
-        self._write("criteria/storyboard/test_tone.txt", "- Criterio de prueba.")
-        engine = PromptEngine(self.library)
-        scenes = [{"scene": 1, "text": "Una puerta se abre."}]
-
-        own = engine.build_storyboard_prompt(
-            scenes=scenes,
-            profile={"tone": "test_tone", "format": "vertical"},
-        )
-        shared = engine.build_storyboard_prompt(
-            scenes=scenes,
-            profile={"tone": "modo_conciencia", "format": "vertical"},
-        )
-
-        self.assertIn("CRITERIOS DE DISEÑO:\n\n- Criterio de prueba.\n", own)
-        self.assertNotIn("- Criterio de prueba.", shared)
-        self.assertIn(
-            (self.root / "criteria/storyboard/default.txt")
-            .read_text(encoding="utf-8")
-            .strip(),
-            shared,
-        )
-
-    def test_storyboard_without_shared_criteria_is_a_config_error(self):
-        (self.root / "criteria/storyboard/default.txt").unlink()
-
-        with self.assertRaises(OperationalError) as context:
-            PromptEngine(self.library).build_storyboard_prompt(
-                scenes=[{"scene": 1, "text": "Una puerta se abre."}],
-                profile={"tone": "modo_conciencia", "format": "vertical"},
-            )
-
-        self.assertEqual("CONFIG", context.exception.context.family)
-        self.assertIn(
-            "criteria/storyboard/default.txt",
-            context.exception.context.user_message,
+            "prompts/test_family/test_text.txt",
+            PromptLibrary().display("test_family/test_text.txt"),
         )
 
 

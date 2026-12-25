@@ -43,10 +43,6 @@ class Navigation:
             {"name": "Solo audio", "mode": "audio"},
             {"name": "Audio + subtítulos", "mode": "subtitles"},
             {
-                "name": "Audio + subtítulos + storyboard",
-                "mode": "storyboard",
-            },
-            {
                 "name": "Proyecto completo sin subtítulos",
                 "mode": "full_without_subtitles",
             },
