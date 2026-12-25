@@ -450,7 +450,7 @@ def test_missing_python_names_its_relative_path(tmp_path):
 
     assert message == (
         f"no existe «{PYTHON}» (backend_options.runtime.python_path). "
-        "Monta el entorno de la voz (docs/INSTALL.md, apartado 10) o corrige la "
+        "Monta el entorno de la voz (docs/INSTALL.md, apartado 6) o corrige la "
         "ruta en el documento de la voz."
     )
 
@@ -677,7 +677,7 @@ def test_voice_builder_reports_a_missing_environment_as_config(tmp_path):
     assert context.user_message == (
         "La configuración de la voz «Chatterbox (natural, GPU)» no es válida: "
         f"no existe «{PYTHON}» (backend_options.runtime.python_path). Monta el entorno de "
-        "la voz (docs/INSTALL.md, apartado 10) o corrige la ruta en el "
+        "la voz (docs/INSTALL.md, apartado 6) o corrige la ruta en el "
         "documento de la voz."
     )
     assert worker.calls == []
@@ -1141,7 +1141,7 @@ def test_worker_imports_only_the_standard_library_at_module_level():
 def test_default_registry_registers_chatterbox_without_loading_anything(tmp_path):
     registry = build_default_tts_backend_registry(project_root=tmp_path)
 
-    assert registry.backend_keys == ("piper_onnx", "chatterbox_multilingual", "kokoro")
+    assert registry.backend_keys == ("piper_onnx", "chatterbox_multilingual")
     backend = registry.resolve("chatterbox_multilingual")
     assert isinstance(backend, ChatterboxBackend)
     assert backend._project_root == tmp_path.resolve()
@@ -1155,7 +1155,6 @@ def test_project_voice_document_declares_the_environment_inside_the_project():
     assert voice.backend_key == "chatterbox_multilingual"
     assert voice.backend_voice_id is None
     assert voice.seed is None
-    assert configuration.pacing is not None
     options = voice.backend_options
     assert options["runtime"]["python_path"] == "models/tts/chatterbox/env/Scripts/python.exe"
     assert options["runtime"]["cache_dir"] == "models/tts/_cache"

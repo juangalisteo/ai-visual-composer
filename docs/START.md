@@ -8,7 +8,7 @@ Otros documentos:
 
 | Para saber… | Documento |
 |---|---|
-| Cómo se instala (Python, FFmpeg, Ollama, ComfyUI, modelos) | [INSTALL.md](INSTALL.md) |
+| Cómo se instala (Python, FFmpeg, Ollama, modelos) | [INSTALL.md](INSTALL.md) |
 | Cómo está construido por dentro | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Qué familias y perfiles de subtítulos hay y cómo se ven | [SUBTITLES.md](SUBTITLES.md) |
 | Cómo se genera la voz y cuánto dura un guion | [VOICEOVER.md](VOICEOVER.md) |
@@ -20,46 +20,27 @@ Otros documentos:
 El programa tiene que estar instalado y comprobado: [INSTALL.md](INSTALL.md).
 
 No todas las rutas necesitan los mismos programas. Piper (voz), Whisper
-(transcripción) y FFmpeg se usan sin arrancar nada aparte; Ollama y ComfyUI
-tienen que estar en marcha antes de lanzar las rutas que los usan:
+(transcripción) y FFmpeg se usan sin arrancar nada aparte; Ollama tiene que
+estar en marcha antes de lanzar las rutas que lo usan:
 
-| Qué vas a hacer | Ollama | ComfyUI |
-|---|---|---|
-| GUION: «Solo audio» o «Audio + subtítulos» | No | No |
-| GUION: «Audio + subtítulos + storyboard» | Sí | No |
-| GUION: «Proyecto completo» o «Proyecto completo sin subtítulos», generando las imágenes con IA | Sí | Sí |
-| GUION: lo mismo, con «Mis fotos» | No | No |
-| STUDIO | No | No |
-| TRADUCTOR | Sí (traduce) | No |
+| Qué vas a hacer | Ollama |
+|---|---|
+| GUION: «Solo audio» o «Audio + subtítulos» | No |
+| GUION: «Audio + subtítulos + storyboard» | Sí (describe las escenas) |
+| GUION: «Proyecto completo» o «Proyecto completo sin subtítulos» | No |
+| STUDIO | No |
+| TRADUCTOR | Sí (traduce) |
 
 ---
 
 ## 2. Arranque
 
-Orden normal:
-
-```text
-1. Ollama
-2. ComfyUI
-3. AI Visual Composer
-```
-
-**Ollama.** Abre la aplicación de Ollama. Si no la usas, arráncalo desde una
+**Ollama** (solo si la ruta lo usa). Abre la aplicación de Ollama. Si no la usas, arráncalo desde una
 terminal y déjala abierta:
 
 ```powershell
 ollama serve
 ```
-
-**ComfyUI.** En otra terminal, desde la raíz del proyecto (ComfyUI está en la
-carpeta local `ComfyUI/`, fuera de Git):
-
-```powershell
-cd ComfyUI
-.\run_nvidia_gpu.bat
-```
-
-Déjala abierta. El programa lo busca en `http://127.0.0.1:8188`.
 
 **AI Visual Composer.** En otra terminal, desde la raíz del proyecto:
 
@@ -84,9 +65,8 @@ está mal, se para con un error y no muestra ningún menú.
 - **Cortar una ejecución en marcha:** Ctrl+C («La operación fue interrumpida
   por el usuario.»). Lo que estuviera a medias en `output/<proyecto>/` queda
   incompleto.
-- **Al terminar:** cierra la terminal de AI Visual Composer, después la de
-  ComfyUI y por último Ollama, si ya no los necesitas. No los cierres mientras
-  haya una generación en marcha.
+- **Al terminar:** cierra la terminal de AI Visual Composer y después Ollama, si
+  ya no lo necesitas. No los cierres mientras haya una generación en marcha.
 - **Las generaciones de Ollama no tienen tiempo límite:** una que tarda mucho no es un fallo, solo hay que esperar.
 
 ---
@@ -103,7 +83,7 @@ AI VISUAL COMPOSER
 
 | Opción | Para qué sirve | Apartado |
 |---|---|---|
-| Guion | Narrar un texto escrito por ti y hacer con él un vídeo, con imágenes generadas o con tus fotos | [5](#5-guion) y [6](#6-mis-fotos) |
+| Guion | Narrar un texto escrito por ti y hacer con él un vídeo con tus fotos | [5](#5-guion) y [6](#6-mis-fotos) |
 | Studio | Terminar vídeos, audios y SRT que ya tienes | [7](#7-studio) |
 | Traductor | Entender en español un vídeo que habla en inglés | [8](#8-traductor) |
 
@@ -159,12 +139,12 @@ Al elegir Guion salen estos menús (los que no corresponden a lo elegido no
 salen):
 
 ```text
-MODO → FORMATO → SUBTÍTULOS (FAMILIA → PERFIL) → VOZ → MÚSICA → IMÁGENES → CALIDAD DE IMAGEN → PROTAGONISTA → OVERLAYS → INTRO / OUTRO → PROYECTO
+MODO → FORMATO → SUBTÍTULOS (FAMILIA → PERFIL) → VOZ → MÚSICA → OVERLAYS → INTRO / OUTRO → PROYECTO
 ```
 
 ### Modos
 
-| Modo (menú MODO) | Qué obtienes | Pide subtítulos | Pide IMÁGENES, CALIDAD DE IMAGEN, PROTAGONISTA, OVERLAYS e INTRO / OUTRO |
+| Modo (menú MODO) | Qué obtienes | Pide subtítulos | Pide OVERLAYS, INTRO / OUTRO y tus fotos |
 |---|---|---|---|
 | Proyecto completo | El vídeo final con subtítulos | Sí | Sí |
 | Solo audio | La locución y el audio con música | No | No |
@@ -184,47 +164,12 @@ Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#
   TRADUCTOR).
 - **VOZ:** primero las voces clonadas de `assets/voces_clonadas/`
   («1. Juan (voz clonada)», la voz por defecto); después las de serie:
-  «Chatterbox (natural, GPU)», «Piper Carlfm (rápida, CPU)», «Piper Davefx
-  (rápida, CPU)», «Kokoro Alex (rápida, GPU)» y «Kokoro Dora (rápida, GPU)».
+  «Chatterbox (natural, GPU)», «Piper Carlfm (rápida, CPU)» y «Piper Davefx
+  (rápida, CPU)».
   Sin voces clonadas, la 1 es Chatterbox
   ([VOICEOVER.md](VOICEOVER.md#1-voces)).
 - **MÚSICA:** «1. Aleatoria» (una pista al azar de `assets/music/`, por debajo
   de la voz) o «2. Sin música».
-- **IMÁGENES:** «1. Generar con IA» o «2. Mis fotos» ([apartado 6](#6-mis-fotos)).
-  Con «Mis fotos» no se preguntan CALIDAD DE IMAGEN ni PROTAGONISTA.
-- **CALIDAD DE IMAGEN:** «1. Normal (mejor calidad)», Flux con 20 pasos, como
-  siempre; o «2. Rápida (unas 2 veces más rápida)», Flux con la LoRA
-  FLUX.1-Turbo-Alpha y 8 pasos (en el portátil de 8 GB, unos 41 s por imagen en
-  vez de 93). Cada vídeo saca su propia semilla (sale en el registro), así que
-  dos vídeos del mismo guion no se repiten; con `"seed_mode": "fixed"` en
-  `images` del perfil, todos usan la misma. La semilla de cada escena es la
-  misma en los dos modos, pero la
-  imagen rápida **no es la misma** que la normal: la composición puede cambiar.
-  La rápida necesita la LoRA en `ComfyUI/ComfyUI/models/loras/`
-  ([ARCHITECTURE.md, apartado 16](ARCHITECTURE.md#16-imágenes)).
-- **PROTAGONISTA:** «1. Escena según el guion» (la de siempre): cada escena
-  dibuja lo que pida el guion. «2. Personaje aleatorio»: Ollama lee el guion e
-  inventa una persona que encaje con la historia (edad, rasgos, pelo y ropa),
-  distinta en cada vídeo y distinta de tus personajes guardados; su ficha queda
-  en `images/protagonista.json`. «3. Mis personajes»: abre la lista de las
-  fichas guardadas en `characters` de `config/protagonist.json`, con
-  «Volver» al final. Hoy hay cuatro: «1. Hombre», «2. Mujer», «3. Alma» y
-  «4. Juan», cada uno con su retrato en `assets/personajes/` (ver el README de
-  esa carpeta).
-  Si no hubiera ninguna, dice «Aún no hay personajes
-  guardados.» y vuelve a preguntar PROTAGONISTA. El registro y el resumen dicen
-  la opción elegida y, con una persona, quién («Personaje aleatorio · Hombre de
-  unos 40 años con cicatriz»). Con una
-  protagonista, el storyboard marca las escenas en las que sale; el programa
-  hace primero su retrato de referencia con Flux (`images/protagonista.png`;
-  si la ficha declara `reference_image`, usa esa imagen y no dibuja otra) y
-  esas escenas las genera **Flux Kontext** a partir del retrato: la misma cara
-  en todas. Cada una tarda unos 3 min en el
-  portátil de 8 GB (el doble que una Normal, también en «Rápida»). Necesita el
-  modelo de Kontext y el nodo GGUF de ComfyUI
-  ([INSTALL.md](INSTALL.md#flux-kontext-protagonista)); sin ellos, «2» y «3»
-  se paran con un error antes de empezar
-  ([ARCHITECTURE.md, apartado 16](ARCHITECTURE.md#16-imágenes)).
 - **OVERLAYS:** «1. Sí» superpone vídeos de `assets/videos/overlays/` sobre el
   vídeo final; «2. No», sin ellos.
 - La música y los overlays no vienen con el proyecto: pon los tuyos
@@ -240,8 +185,8 @@ Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#
 
 ## 6. «Mis fotos»
 
-En IMÁGENES, «2. Mis fotos» hace el vídeo con tus fotos en lugar de generarlas.
-No usa Ollama ni ComfyUI.
+«Proyecto completo» (con o sin subtítulos) hace siempre el vídeo con tus fotos,
+una por escena. No usa Ollama.
 
 1. Tras la voz y los subtítulos, el programa crea `output/<proyecto>/mis_fotos/`
    con `escenas.txt`: qué se dice en cada escena y cuándo.
@@ -251,7 +196,7 @@ No usa Ollama ni ComfyUI.
 3. Cada foto se escala hasta cubrir el cuadro y se recorta al centro, sin
    deformarla, y se monta el vídeo.
 
-«2. Volver» muestra IMÁGENES otra vez sin perder lo ya hecho. Cómo funciona:
+Mientras espera, `0` cancela. Cómo funciona:
 [ARCHITECTURE.md, apartado 7](ARCHITECTURE.md#7-mis-fotos).
 
 ---
@@ -259,7 +204,7 @@ No usa Ollama ni ComfyUI.
 ## 7. STUDIO
 
 STUDIO termina material que ya tienes. No usa la IA generativa, así que no
-necesita Ollama ni ComfyUI.
+necesita Ollama.
 
 ```text
 ENTRADA
@@ -499,7 +444,7 @@ Los valores (carpetas, idiomas de Whisper, cómo se cortan las frases, cuántas
 veces se pide una frase, cuánto se acelera la voz, el volumen del inglés, los
 perfiles y el estilo por defecto de cada formato, nombres de los archivos) están en
 `config/translator.json`, y el modelo de Ollama en la sección `translator` de
-`config/ai.json`: [ARCHITECTURE.md, apartado 21](ARCHITECTURE.md#21-traductor).
+`config/ai.json`: [ARCHITECTURE.md, apartado 19](ARCHITECTURE.md#19-traductor).
 
 ---
 
@@ -539,11 +484,8 @@ vez:
 
 - No hay respuesta por defecto: hay que escribir 1 o 2.
 - **Sí**: borra **todos** los proyectos de `output/` menos
-  `output/default_project` (que nunca se borra), vacía las carpetas que el
-  programa deja en ComfyUI (`aivc_flux` de
-  `ComfyUI/ComfyUI/output/` y `aivc_kontext` de
-  `ComfyUI/ComfyUI/input/`; nada más de ComfyUI) y sigue creando el vídeo con
-  el nombre que escribiste.
+  `output/default_project` (que nunca se borra) y sigue creando el vídeo con el
+  nombre que escribiste.
 - **No**: no borra nada y vuelve a las tres opciones.
 - Si un archivo de un proyecto está abierto en otro programa (un reproductor,
   un editor de vídeo…), lo dice, **no borra nada** y vuelve a las tres
@@ -570,7 +512,6 @@ La tabla recoge los mensajes más frecuentes:
 | Lo que ves | Qué hacer |
 |---|---|
 | «No se pudo completar la solicitud a Ollama.» | Arranca Ollama y comprueba que el modelo esté descargado ([INSTALL.md](INSTALL.md)) |
-| «ComfyUI no pudo generar la imagen solicitada.» | Comprueba que ComfyUI esté abierto en `http://127.0.0.1:8188` |
 | «No se puede sobrescribir el proyecto «X» porque uno de sus archivos está siendo utilizado por otro programa.» | Cierra el programa que tiene abierto ese archivo (reproductor, editor de vídeo…) y vuelve a lanzar |
 | «El archivo input/guion.txt está vacío.» o «No existe input/guion.txt.» | Escribe el guion en `input/guion.txt` y vuelve a lanzar |
 | «No hay archivos MP4 disponibles para INTRO en assets/videos/intro_outro/vertical/intro/.» (o para OUTRO, o en `horizontal/`) | Pon al menos un `.mp4` en esa carpeta o elige otra opción en INTRO / OUTRO |
@@ -587,7 +528,6 @@ La tabla recoge los mensajes más frecuentes:
 | «Ollama no dio una traducción válida de la frase N tras 3 intentos …» | Vuelve a lanzar. Si se repite, mira esa frase en `<proyecto>_en.srt` y `registro.txt` (las respuestas de Ollama) |
 | «ERROR INTERNO / Se produjo un error interno inesperado. / Operación: Ejecución principal / Diagnóstico técnico: logs/error_interno_….txt» | Es un fallo del programa, no de tus archivos. El detalle queda en ese archivo de `logs/`: avisa, adjunta el archivo (puede incluir rutas de tu equipo) y di qué ruta y qué opciones elegiste. Si no sale la línea «Diagnóstico técnico», el archivo no se pudo guardar: copia las líneas de la terminal |
 | «No se puede borrar «X»: uno de sus archivos está abierto en otro programa. No se ha borrado nada; …» | Cierra el programa que tiene abierto ese archivo y vuelve a elegir «3. Eliminar output» en PROYECTO |
-| «ADVERTENCIA: No se pudo borrar de ComfyUI «…»: sigue en uso. Puede borrarlo a mano.» | ComfyUI aún tiene abierto ese archivo. El programa lo vuelve a intentar al empezar cada vídeo y con «Eliminar output» de PROYECTO; también puedes borrar esa carpeta a mano con ComfyUI cerrado |
 | Una generación tarda mucho | Es normal: Ollama no tiene tiempo límite. Espera o córtala con Ctrl+C |
 | Falta una dependencia o un programa externo | [INSTALL.md](INSTALL.md) |
 

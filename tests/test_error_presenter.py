@@ -171,7 +171,7 @@ class ErrorPresenterTest(unittest.TestCase):
                     imported == forbidden or imported.startswith(forbidden + "."),
                     f"El presentador no debe importar {imported}",
                 )
-        for forbidden_name in ("studio", "ffmpeg", "comfyui", "ollama"):
+        for forbidden_name in ("studio", "ffmpeg", "ollama"):
             self.assertNotIn(forbidden_name, source)
         self.assertNotIn("print(", source)
 

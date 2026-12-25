@@ -1,6 +1,6 @@
 from copy import deepcopy
 
-from app.modules.images.image_builder import ImageBuilder
+from app.modules.standard.execution_coordinator import _final_image_size
 from app.modules.studio.profile import StudioProfileLoader
 from app.modules.video.video_config import VideoConfigLoader
 from app.shared.profile_identity import OperationalProfileKey, ProfileComponent
@@ -55,10 +55,7 @@ def test_legacy_resolution_and_format_do_not_determine_runtime_pixels():
     variant["format"] = "horizontal"
 
     assert (_video_config(variant).width, _video_config(variant).height) == (1080, 1920)
-    assert ImageBuilder.__new__(ImageBuilder)._get_image_dimensions(variant) == (
-        1080,
-        1920,
-    )
+    assert _final_image_size(variant) == (1080, 1920)
 
 
 def test_studio_output_dimensions_are_the_only_geometry_authority():

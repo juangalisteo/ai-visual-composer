@@ -12,28 +12,14 @@ from app.modules.audio.audio_mixer import AudioMixer
 from app.modules.audio.music_selector import MusicSelector
 from app.modules.audio.tts_contracts import TtsVoiceConfigurationError
 from app.modules.audio.voice_builder import VoiceBuilder
-from app.modules.images.image_builder import ImageBuilder
-from app.modules.images.image_quality import add_image_quality_detail
-from app.modules.images.image_source import load_image_source
+from app.modules.images.image_source import load_own_photos
 from app.modules.images.own_photos import (
-    PhotosReady,
     PhotosRequest,
     build_own_photos_images,
     check_photos,
     read_scenes,
     write_scenes_file,
 )
-from app.modules.images.new_protagonist import (
-    NewProtagonistWriter,
-    save_card,
-)
-from app.modules.images.protagonist import (
-    MENU_CHARACTERS,
-    MENU_NEW_PER_VIDEO,
-    MENU_NONE,
-    load_protagonist,
-)
-from app.modules.images.run_seeds import resolve_run_seeds
 from app.modules.script import ScriptOperation
 from app.modules.storyboard.storyboard_builder import StoryboardBuilder
 from app.modules.subtitles.io.subtitle_builder import SubtitleBuilder
@@ -50,7 +36,6 @@ from app.shared.operational_error import (
     create_missing_asset_error,
     create_operational_error,
 )
-from app.shared.progress_logger import ProgressLogger
 from app.shared.subtitle_profile_identity import require_subtitle_profile_key
 from app.shared.time_formatter import TimeFormatter
 
@@ -84,7 +69,7 @@ class StandardExecutionCoordinator:
         own_photos_menus=None,
     ):
         self._pipeline_telemetry = pipeline_telemetry or PipelineTelemetry()
-        # IMÁGENES «Mis fotos» (FOTOS): the menu that waits for the photos
+        # «Mis fotos» (FOTOS): the menu that waits for the photos
         # (``wait(request, check)``); app/core/start.py gives the terminal's.
         self._own_photos_menus = own_photos_menus
 
@@ -103,27 +88,9 @@ class StandardExecutionCoordinator:
         overlays_mode = route.overlays_mode
         intro_outro_selection = route.intro_outro_plan
         stages = _stages_for(pipeline_mode)
-        # IMÁGENES «Mis fotos» (FOTOS): its settings, checked before anything
-        # is generated. With «Generar con IA» nothing changes.
-        own_photos = None
-        if route.own_photos:
-            own_photos = load_image_source().own_photos
-        # PROTAGONISTA, checked before anything is generated. With «Escena
-        # según el guion» the builders are created with the arguments of
-        # always. «Personaje aleatorio» (PRV) checks Kontext now and invents
-        # the character once the script is ready.
-        protagonist = (
-            None
-            if route.protagonist is None
-            else load_protagonist().choose(route.protagonist)
-        )
-        new_protagonist_catalog = None
-        if route.new_protagonist:
-            new_protagonist_catalog = load_protagonist()
-            new_protagonist_catalog.require_kontext()
-        protagonist_options = (
-            {} if protagonist is None else {"protagonist": protagonist}
-        )
+        # «Mis fotos» (FOTOS), the images of every whole video: its settings,
+        # checked before anything is generated.
+        own_photos = load_own_photos() if "images" in stages else None
         # VOZ, checked before anything is generated: a cloned voice (CV1a)
         # stops here if its recording is missing, unreadable or too short.
         if route.cloned_voice is not None:
@@ -131,7 +98,6 @@ class StandardExecutionCoordinator:
 
         project.setup()
 
-        ai_config = config_manager.get_ai_config()
         profile = config_manager.get_profile_config()
 
         builders = _required_builders(profile)
@@ -161,7 +127,6 @@ class StandardExecutionCoordinator:
 
         output_script_path = project.script_path()
         storyboard_path = None
-        images_manifest_path = None
 
         summary = PipelineSummary(
             project.project_name,
@@ -185,18 +150,6 @@ class StandardExecutionCoordinator:
 
         stage_times = {}
 
-        # PRV: the seeds of the images and the portrait, drawn
-        # once for the whole run (or the fixed ones of the profile).
-        # «Mis fotos» generates nothing: no seed.
-        run_seeds = None
-        if route.new_protagonist or (
-            "images" in stages and builders.get("images", False) and own_photos is None
-        ):
-            run_seeds = _draw_seeds(
-                profile,
-                summary,
-            )
-
         prepared_script, script_elapsed = self._pipeline_telemetry.measure_stage(
             ScriptOperation().execute,
             builders=builders,
@@ -206,18 +159,6 @@ class StandardExecutionCoordinator:
 
         stage_times["Guion"] = script_elapsed
         script_text = prepared_script.text
-
-        if new_protagonist_catalog is not None:
-            protagonist, protagonist_elapsed = self._pipeline_telemetry.measure_stage(
-                _invent_protagonist,
-                catalog=new_protagonist_catalog,
-                ai_config=ai_config,
-                script_text=script_text,
-                seed=run_seeds.image_base,
-                images_dir=project.images_dir(),
-            )
-            protagonist_options = {"protagonist": protagonist}
-            stage_times["Protagonista"] = protagonist_elapsed
 
         final_result = output_script_path
         voice_pauses = ()
@@ -297,7 +238,6 @@ class StandardExecutionCoordinator:
             storyboard_builder = StoryboardBuilder(
                 config_manager=config_manager,
                 project=project,
-                **protagonist_options,
             )
             storyboard_options = {
                 "subtitle_path": whisper_subtitle_path,
@@ -319,85 +259,25 @@ class StandardExecutionCoordinator:
             final_result = storyboard_path
 
         if "images" in stages and builders.get("images", False):
-            image_quality = route.image_quality
-            new_protagonist = route.new_protagonist
-            decision = None
-            if own_photos is not None:
-                decision = self._wait_for_photos(
-                    settings=own_photos,
-                    shape=own_photos_shape,
-                    project=project,
-                    storyboard_path=(storyboard_path or project.storyboard_path()),
-                    summary=summary,
-                )
-
-            if isinstance(decision, PhotosReady):
-                width, height = own_photos_size
-                images_manifest_path, images_elapsed = (
-                    self._pipeline_telemetry.measure_stage(
-                        build_own_photos_images,
-                        photos=decision.photos,
-                        scenes=read_scenes(
-                            storyboard_path or project.storyboard_path()
-                        ),
-                        project=project,
-                        width=width,
-                        height=height,
-                        settings=own_photos,
-                    )
-                )
-                summary.set_image_count_text(own_photos.texts["summary_images"])
-            else:
-                if decision is not None:
-                    # «Volver» and «Generar con IA» in the waiting menu: the
-                    # images are generated as if chosen at the start.
-                    image_quality = decision.image_quality
-                    new_protagonist = decision.protagonist.new_per_video
-                    run_seeds = _draw_seeds(
-                        profile,
-                        summary,
-                    )
-                    protagonist = self._late_protagonist(
-                        option=decision.protagonist,
-                        ai_config=ai_config,
-                        script_text=script_text,
-                        seed=run_seeds.image_base,
-                        project=project,
-                        stage_times=stage_times,
-                    )
-                    protagonist_options = (
-                        {} if protagonist is None else {"protagonist": protagonist}
-                    )
-                    storyboard_path, storyboard_elapsed = (
-                        self._pipeline_telemetry.measure_stage(
-                            StoryboardBuilder(
-                                config_manager=config_manager,
-                                project=project,
-                                **protagonist_options,
-                            ).build,
-                            subtitle_path=whisper_subtitle_path,
-                            voice_pauses=voice_pauses,
-                        )
-                    )
-                    stage_times["Storyboard"] = (
-                        stage_times.get("Storyboard", 0.0) + storyboard_elapsed
-                    )
-
-                image_builder = ImageBuilder(
-                    profile=profile,
-                    project=project,
-                    image_quality=image_quality,
-                    seeds=run_seeds,
-                    **protagonist_options,
-                )
-                images_manifest_path, images_elapsed = (
-                    self._pipeline_telemetry.measure_stage(image_builder.build)
-                )
-                add_image_quality_detail(summary, image_builder)
-                summary.add_detail(
-                    "Protagonista",
-                    _protagonist_detail(new_protagonist, protagonist),
-                )
+            storyboard_path = storyboard_path or project.storyboard_path()
+            photos = self._wait_for_photos(
+                settings=own_photos,
+                shape=own_photos_shape,
+                project=project,
+                storyboard_path=storyboard_path,
+                summary=summary,
+            )
+            width, height = own_photos_size
+            images_manifest_path, images_elapsed = self._pipeline_telemetry.measure_stage(
+                build_own_photos_images,
+                photos=photos,
+                scenes=read_scenes(storyboard_path),
+                project=project,
+                width=width,
+                height=height,
+                settings=own_photos,
+            )
+            summary.set_image_count_text(own_photos.texts["summary_images"])
 
             stage_times["Imágenes"] = images_elapsed
 
@@ -444,7 +324,7 @@ class StandardExecutionCoordinator:
         storyboard_path,
         summary,
     ):
-        """The waiting menu of «Mis fotos»: ``PhotosReady`` or ``GenerateInstead``.
+        """The photo of each scene, from the waiting menu of «Mis fotos».
 
         It writes the folder of the photos with its scenes file and waits for
         the owner. The wait is not a stage of the video: the summary gives it
@@ -460,7 +340,7 @@ class StandardExecutionCoordinator:
         if self._own_photos_menus is None:
             raise RuntimeError("«Mis fotos» necesita el menú que espera las fotos.")
         wait_start = time.perf_counter()
-        decision = self._own_photos_menus.wait(
+        photos = self._own_photos_menus.wait(
             PhotosRequest(
                 folder=folder.resolve(),
                 count=len(scenes),
@@ -477,59 +357,7 @@ class StandardExecutionCoordinator:
             settings.text("wait_time"),
             TimeFormatter.format(time.perf_counter() - wait_start),
         )
-        return decision
-
-    def _late_protagonist(
-        self,
-        *,
-        option,
-        ai_config,
-        script_text,
-        seed,
-        project,
-        stage_times,
-    ):
-        """PROTAGONISTA chosen after «Volver» in the waiting menu (or None)."""
-        if option.new_per_video:
-            catalog = load_protagonist()
-            catalog.require_kontext()
-            protagonist, elapsed = self._pipeline_telemetry.measure_stage(
-                _invent_protagonist,
-                catalog=catalog,
-                ai_config=ai_config,
-                script_text=script_text,
-                seed=seed,
-                images_dir=project.images_dir(),
-            )
-            stage_times["Protagonista"] = elapsed
-            return protagonist
-        if option.character_id is None:
-            return None
-        return load_protagonist().choose(option.character_id)
-
-
-def _protagonist_detail(new_protagonist, protagonist):
-    """PROTAGONISTA in the summary: the menu option, and who for a person.
-
-    «Escena según el guion»; «Personaje aleatorio · <who Ollama invented>»;
-    «Mis personajes · <the saved character>». Texts: config/protagonist.json.
-    """
-    catalog = load_protagonist()
-    if protagonist is None:
-        return catalog.label(MENU_NONE)
-    kind = MENU_NEW_PER_VIDEO if new_protagonist else MENU_CHARACTERS
-    return f"{catalog.label(kind)} · {protagonist.character.display_name}"
-
-
-def _draw_seeds(profile, summary):
-    """The seeds of the run (PRV), in the record and in the summary."""
-    run_seeds = resolve_run_seeds(profile)
-    ProgressLogger.info(f"Semilla del vídeo: {run_seeds.describe()}")
-    summary.add_detail(
-        "Semilla",
-        run_seeds.describe(),
-    )
-    return run_seeds
+        return photos
 
 
 def _final_image_size(profile):
@@ -560,34 +388,6 @@ def _photo_shape(settings, profile):
             resource="config/formats.json",
         )
     return settings.photo_shape(orientation)
-
-
-def _invent_protagonist(*, catalog, ai_config, script_text, seed, images_dir):
-    """«Personaje aleatorio»: the character Ollama invents, saved."""
-    start = time.perf_counter()
-    ProgressLogger.start("INVENTANDO EL PERSONAJE")
-    character = NewProtagonistWriter(
-        ai_config,
-        catalog,
-    ).write(
-        script_text,
-        seed=seed,
-    )
-    choice = catalog.choose_new(character)
-    card_path = save_card(
-        character,
-        images_dir,
-    )
-    ProgressLogger.info(
-        f"{catalog.label(MENU_NEW_PER_VIDEO)}: {character.display_name}"
-    )
-    ProgressLogger.detail(f"Ficha: {character.description}")
-    ProgressLogger.detail(f"Ficha guardada: {card_path}")
-    ProgressLogger.finish(
-        "Finalizado",
-        time.perf_counter() - start,
-    )
-    return choice
 
 
 def _voice_pauses(voice_builder):

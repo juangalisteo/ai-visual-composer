@@ -12,12 +12,6 @@ from app.shared.profile_identity import (
 )
 from app.shared.subtitle_profile_identity import SubtitleProfileKey
 from tests.test_menu_helpers import MenuAnswers
-from app.modules.images.image_source import ImageSourceOption
-from app.modules.images.protagonist import ProtagonistMenuOption
-
-
-NO_PROTAGONIST = ProtagonistMenuOption(kind="none", label="No")
-GENERATE_WITH_AI = ImageSourceOption(kind="generate", label="Generar con IA")
 
 
 class RunControllerVisualPipelineTest(unittest.TestCase):
@@ -187,15 +181,6 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
                 controller, "select_music_category", return_value="random"
             ) as music_mock,
             patch.object(
-                controller,
-                "select_image_source",
-                return_value=GENERATE_WITH_AI,
-            ),
-            patch.object(
-                controller, "select_image_quality", return_value="rapida"
-            ) as quality_mock,
-            patch.object(controller, "select_protagonist", return_value=NO_PROTAGONIST),
-            patch.object(
                 controller, "select_overlays_mode", return_value="on"
             ) as overlays_mock,
             patch.object(
@@ -217,8 +202,6 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
         music_mock.assert_called_once()
         overlays_mock.assert_called_once()
         intro_outro_mock.assert_called_once()
-        quality_mock.assert_called_once()
-        self.assertEqual("rapida", request.route.image_quality)
 
     def test_run_carries_the_chosen_options(self):
         controller = RunController()
@@ -251,15 +234,6 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
             ),
             patch.object(controller, "select_voice_config", return_value="masculina"),
             patch.object(controller, "select_music_category", return_value=None),
-            patch.object(
-                controller,
-                "select_image_source",
-                return_value=GENERATE_WITH_AI,
-            ),
-            patch.object(
-                controller, "select_image_quality", return_value="rapida"
-            ) as quality_mock,
-            patch.object(controller, "select_protagonist", return_value=NO_PROTAGONIST),
             patch.object(controller, "select_overlays_mode", return_value="on"),
             patch.object(
                 controller, "select_intro_outro", return_value=None
@@ -273,8 +247,6 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
         self.assertEqual("on", request.route.overlays_mode)
         self.assertIsInstance(request.route, StandardExecutionRequest)
         intro_outro_mock.assert_called_once()
-        quality_mock.assert_called_once()
-        self.assertEqual("rapida", request.route.image_quality)
 
     def test_audio_mode_skips_subtitles_but_keeps_voice_and_music(self):
         controller = RunController()
@@ -298,10 +270,6 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
             patch.object(
                 controller, "select_music_category", return_value="calm"
             ) as music_mock,
-            patch.object(
-                controller, "select_image_quality", return_value="rapida"
-            ) as quality_mock,
-            patch.object(controller, "select_protagonist", return_value=NO_PROTAGONIST),
             patch.object(controller, "select_overlays_mode") as overlays_mock,
             patch.object(controller, "select_intro_outro") as intro_outro_mock,
             patch.object(
@@ -313,8 +281,6 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
         voice_mock.assert_called_once()
         music_mock.assert_called_once()
         overlays_mock.assert_not_called()
-        quality_mock.assert_not_called()
-        self.assertIsNone(request.route.image_quality)
         intro_outro_mock.assert_not_called()
         self.assertNotIn("subtitle_config", vars(request))
         self.assertNotIn("subtitle_config", vars(request.route))
@@ -400,17 +366,6 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
                         controller, "select_music_category", return_value=None
                     ) as music_mock,
                     patch.object(
-                        controller,
-                        "select_image_source",
-                        return_value=GENERATE_WITH_AI,
-                    ),
-                    patch.object(
-                        controller, "select_image_quality", return_value="rapida"
-                    ) as quality_mock,
-                    patch.object(
-                        controller, "select_protagonist", return_value=NO_PROTAGONIST
-                    ),
-                    patch.object(
                         controller, "select_overlays_mode", return_value="on"
                     ) as overlays_mock,
                     patch.object(
@@ -429,13 +384,9 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
                 }:
                     overlays_mock.assert_called_once()
                     intro_outro_mock.assert_called_once()
-                    quality_mock.assert_called_once()
-                    self.assertEqual("rapida", request.route.image_quality)
                     self.assertEqual("on", request.route.overlays_mode)
                 else:
                     overlays_mock.assert_not_called()
-                    quality_mock.assert_not_called()
-                    self.assertIsNone(request.route.image_quality)
                     intro_outro_mock.assert_not_called()
                     self.assertEqual("off", request.route.overlays_mode)
                 self.assertNotIn("subtitle_config", vars(request))
@@ -483,15 +434,6 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
             ),
             patch.object(
                 controller,
-                "select_image_source",
-                return_value=GENERATE_WITH_AI,
-            ),
-            patch.object(
-                controller, "select_image_quality", return_value="rapida"
-            ) as quality_mock,
-            patch.object(controller, "select_protagonist", return_value=NO_PROTAGONIST),
-            patch.object(
-                controller,
                 "select_overlays_mode",
                 return_value="on",
             ),
@@ -506,8 +448,6 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
 
         self.assertNotIn("subtitle_config", vars(request))
         self.assertNotIn("subtitle_config", vars(request.route))
-        quality_mock.assert_called_once()
-        self.assertEqual("rapida", request.route.image_quality)
 
     def test_overlay_menu_returns_on_when_enabled(self):
         controller = RunController()
@@ -571,12 +511,6 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
                     patch.object(
                         controller, "select_music_category", return_value=None
                     ),
-                    patch.object(
-                        controller, "select_image_quality", return_value="rapida"
-                    ) as quality_mock,
-                    patch.object(
-                        controller, "select_protagonist", return_value=NO_PROTAGONIST
-                    ),
                     patch.object(controller, "select_overlays_mode") as overlays_mock,
                     patch.object(controller, "select_intro_outro") as intro_outro_mock,
                     patch.object(
@@ -586,8 +520,6 @@ class RunControllerVisualPipelineTest(unittest.TestCase):
                     request = controller.run()
 
                 overlays_mock.assert_not_called()
-                quality_mock.assert_not_called()
-                self.assertIsNone(request.route.image_quality)
                 intro_outro_mock.assert_not_called()
                 self.assertEqual("off", request.route.overlays_mode)
 

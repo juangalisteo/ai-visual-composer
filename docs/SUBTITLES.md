@@ -76,7 +76,7 @@ config/profiles/<componente>/<formato>/<familia>/subtitulos/<archivo>.json
   SRT, el menú SUBTÍTULOS pregunta antes «1. Sí / 2. No». El TRADUCTOR, tras
   «¿Quieres subtítulos? Sí», ofrece esos mismos menús FAMILIA y PERFIL de
   STUDIO para su formato, con su estilo por defecto el primero
-  ([ARCHITECTURE.md, apartado 21](ARCHITECTURE.md#21-traductor)). Qué modos piden
+  ([ARCHITECTURE.md, apartado 19](ARCHITECTURE.md#19-traductor)). Qué modos piden
   subtítulos: [ARCHITECTURE.md](ARCHITECTURE.md#6-modos-de-ejecución) (ruta
   estándar) y [ARCHITECTURE.md](ARCHITECTURE.md#8-studio) (STUDIO).
 - **Añadir un perfil o una familia** es añadir archivos con modos y efectos que

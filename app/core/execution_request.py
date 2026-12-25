@@ -62,23 +62,10 @@ class StandardExecutionRequest:
     music_category: str | None = None
     overlays_mode: str | None = None
     intro_outro_plan: IntroOutroPlan | None = None
-    # Technical id of the CALIDAD DE IMAGEN mode (config/comfyui.json);
-    # None: the default one.
-    image_quality: str | None = None
-    # Technical id of the character of «Mis personajes»
-    # (config/protagonist.json); None: «Escena según el guion», each scene
-    # shows what the script asks for.
-    protagonist: str | None = None
-    # PROTAGONISTA «Personaje aleatorio» (PRV): Ollama invents the
-    # character from the script. Never together with ``protagonist``.
-    new_protagonist: bool = False
     # VOZ, a cloned voice (CV1a): the name of its recording in the folder of
     # config/cloned_voices.json, exactly as the file is called. Never
     # together with ``voice_config_id``.
     cloned_voice: str | None = None
-    # IMÁGENES «Mis fotos» (FOTOS): the owner's photos instead of ComfyUI.
-    # Only for a whole video, with no image quality nor protagonist; False: «Generar con IA», as always.
-    own_photos: bool = False
 
     def __post_init__(self):
         pipeline_mode = _require_non_empty_text(self.pipeline_mode, "pipeline_mode")
@@ -103,16 +90,6 @@ class StandardExecutionRequest:
             "overlays_mode",
             _coerce_optional_text(self.overlays_mode, "overlays_mode"),
         )
-        object.__setattr__(
-            self,
-            "image_quality",
-            _coerce_technical_id(self.image_quality, "image_quality"),
-        )
-        object.__setattr__(
-            self,
-            "protagonist",
-            _coerce_technical_id(self.protagonist, "protagonist"),
-        )
         if self.cloned_voice is not None:
             _require_non_empty_text(self.cloned_voice, "cloned_voice")
             if self.voice_config_id is not None:
@@ -120,39 +97,10 @@ class StandardExecutionRequest:
                     "VOZ admite una sola voz: una de config/voice_configs o "
                     "una voz clonada."
                 )
-        if not isinstance(self.new_protagonist, bool):
-            raise TypeError("new_protagonist debe ser True o False.")
-        if self.new_protagonist and self.protagonist is not None:
-            raise ValueError(
-                "PROTAGONISTA admite una sola opción: un personaje de «Mis "
-                "personajes» o «Personaje aleatorio»."
-            )
         if self.intro_outro_plan is not None and not isinstance(
             self.intro_outro_plan, IntroOutroPlan
         ):
             raise TypeError("intro_outro_plan debe ser IntroOutroPlan o None.")
-        _validate_own_photos(self)
-
-
-def _validate_own_photos(route):
-    """«Mis fotos» only for a final video, without ComfyUI."""
-    if not isinstance(route.own_photos, bool):
-        raise TypeError("own_photos debe ser True o False.")
-    if not route.own_photos:
-        return
-    if route.pipeline_mode not in {
-        "full",
-        "full_without_subtitles",
-    }:
-        raise ValueError("«Mis fotos» solo vale para el proyecto completo.")
-    if (
-        route.image_quality is not None
-        or route.protagonist is not None
-        or route.new_protagonist
-    ):
-        raise ValueError(
-            "Con «Mis fotos» no se eligen calidad de imagen ni protagonista."
-        )
 
 
 @dataclass(frozen=True)

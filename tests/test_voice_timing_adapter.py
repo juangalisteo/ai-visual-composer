@@ -48,7 +48,7 @@ class VoiceTimingAdapterTest(unittest.TestCase):
 
         source = inspect.getsource(voice_timing_adapter).lower()
         for forbidden in (
-            "kokoro",
+            "chatterbox",
             "piper",
             "projectmanager",
             "start.py",

@@ -1,17 +1,4 @@
 {
-    "menu": {
-        "title": "IMÁGENES",
-        "options": [
-            {
-                "option": "generate",
-                "label": "Generar con IA"
-            },
-            {
-                "option": "own_photos",
-                "label": "Mis fotos"
-            }
-        ]
-    },
     "own_photos": {
         "folder": "mis_fotos",
         "scenes_file": "escenas.txt",

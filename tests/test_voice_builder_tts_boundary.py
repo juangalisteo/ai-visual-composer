@@ -160,13 +160,13 @@ class VoiceBuilderTtsBoundaryTest(unittest.TestCase):
                 self.assertEqual("libmp3lame", command[command.index("-c:a") + 1])
                 self.assertEqual(b"encoded audio", output_path.read_bytes())
 
-    def test_default_registry_registers_piper_chatterbox_and_kokoro_without_synthesizing(self):
+    def test_default_registry_registers_piper_and_chatterbox_without_synthesizing(self):
         builder = VoiceBuilder(
             config_manager=_ConfigurationManager(_voice_configuration()),
         )
 
         self.assertEqual(
-            ("piper_onnx", "chatterbox_multilingual", "kokoro"),
+            ("piper_onnx", "chatterbox_multilingual"),
             builder._backend_registry.backend_keys,
         )
 
@@ -328,7 +328,7 @@ class VoiceBuilderTtsBoundaryTest(unittest.TestCase):
         for component_path in (
             Path("app/core/start.py"),
             Path("app/modules/standard/execution_coordinator.py"),
-            Path("app/modules/images/image_builder.py"),
+            Path("app/modules/images/own_photos.py"),
             Path("app/modules/video/video_builder.py"),
         ):
             source = component_path.read_text(encoding="utf-8")

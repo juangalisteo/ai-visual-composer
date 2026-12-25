@@ -16,12 +16,6 @@ from app.controllers.run_controller import RunController
 from app.modules.studio import StudioInputMode, StudioVideoAudioSrtPlan
 from app.shared.profile_identity import OperationalProfileKey, ProfileComponent
 from app.shared.subtitle_profile_identity import SubtitleProfileKey
-from app.modules.images.image_source import ImageSourceOption
-from app.modules.images.protagonist import ProtagonistMenuOption
-
-
-NO_PROTAGONIST = ProtagonistMenuOption(kind="none", label="No")
-GENERATE_WITH_AI = ImageSourceOption(kind="generate", label="Generar con IA")
 
 
 def _studio_selection():
@@ -233,9 +227,6 @@ def _standard_run_controller(*, pipeline_mode):
     controller.select_voice_config = Mock(return_value="test_voice")
     controller.select_music_category = Mock(return_value=None)
     controller.select_overlays_mode = Mock(return_value="off")
-    controller.select_image_source = Mock(return_value=GENERATE_WITH_AI)
-    controller.select_image_quality = Mock(return_value="normal")
-    controller.select_protagonist = Mock(return_value=NO_PROTAGONIST)
     controller.select_intro_outro = Mock(return_value=None)
     controller.ask_project = Mock(return_value=("test project", False))
     return controller, subtitle_selection

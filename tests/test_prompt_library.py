@@ -1,16 +1,10 @@
-import json
 import tempfile
 import unittest
 from pathlib import Path
 
 from app.core.prompt_engine import PromptEngine
-from app.modules.images.prompt_system import ImagePromptSystem, ImagePromptTexts
 from app.shared.operational_error import OperationalError
-from app.shared.prompt_library import (
-    PromptLibrary,
-    require_prompt_text,
-    require_prompt_texts,
-)
+from app.shared.prompt_library import PromptLibrary, require_prompt_text
 
 
 REAL_PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
@@ -159,20 +153,16 @@ class PromptLibraryTest(unittest.TestCase):
             self.library.mapping("test_family/list.json")
         self.assertConfigError(context, "debe ser un objeto JSON")
 
-    def test_required_texts_name_the_missing_key(self):
-        document = {"texto": " ", "lista": ["uno", ""], "bien": ["uno"]}
+    def test_a_required_text_names_the_missing_key(self):
+        document = {"texto": " ", "bien": "uno"}
 
         with self.assertRaises(OperationalError) as context:
             require_prompt_text(document, "texto", self.library, "test.json")
         self.assertConfigError(context, "no declara el texto «texto»")
 
-        with self.assertRaises(OperationalError) as context:
-            require_prompt_texts(document, "lista", self.library, "test.json")
-        self.assertConfigError(context, "no declara la lista de textos «lista»")
-
         self.assertEqual(
-            ("uno",),
-            require_prompt_texts(document, "bien", self.library, "test.json"),
+            "uno",
+            require_prompt_text(document, "bien", self.library, "test.json"),
         )
 
     def test_display_keeps_the_relative_root(self):
@@ -244,49 +234,6 @@ class PromptFilesInUseTest(unittest.TestCase):
             "criteria/storyboard/default.txt",
             context.exception.context.user_message,
         )
-
-    def test_image_identity_follows_the_tone_and_rules_are_shared(self):
-        self._write(
-            "image/identity/test_tone.json",
-            json.dumps({"base_visual": "test base", "cinematic": "test light"}),
-        )
-
-        own = ImagePromptTexts.load(self.library, "test_tone")
-        shared = ImagePromptTexts.load(self.library, "other_tone")
-
-        self.assertEqual("test base", own.base_visual_identity)
-        self.assertEqual("test light", own.cinematic_operational_identity)
-        self.assertNotEqual("test base", shared.base_visual_identity)
-        self.assertEqual(
-            own.cinematic_operational_restrictions,
-            shared.cinematic_operational_restrictions,
-        )
-        prompt = ImagePromptSystem(
-            tone="test_tone",
-            prompts=self.library,
-        ).compose_cinematic_backend_prompt("A quiet valley")
-        self.assertTrue(prompt.startswith("A quiet valley, test base, test light, "))
-
-    def test_image_rules_without_a_text_are_a_config_error(self):
-        rules = json.loads((self.root / "image/rules.json").read_text(encoding="utf-8"))
-        del rules["no_text"]
-        self._write("image/rules.json", json.dumps(rules))
-
-        with self.assertRaises(OperationalError) as context:
-            ImagePromptTexts.load(self.library, None)
-
-        self.assertIn("«no_text»", context.exception.context.user_message)
-        self.assertIn("image/rules.json", context.exception.context.user_message)
-
-    def test_image_direction_without_cues_is_a_config_error(self):
-        rules = json.loads((self.root / "image/rules.json").read_text(encoding="utf-8"))
-        rules["non_human_directions"] = [{"category": "test_family", "text": "x"}]
-        self._write("image/rules.json", json.dumps(rules))
-
-        with self.assertRaises(OperationalError) as context:
-            ImagePromptTexts.load(self.library, None)
-
-        self.assertIn("«cues»", context.exception.context.user_message)
 
 
 if __name__ == "__main__":

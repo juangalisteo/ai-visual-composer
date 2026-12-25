@@ -254,29 +254,12 @@ class RunController:
         profile_key = profile.get("profile_key")
         overlays_mode = "off"
         intro_outro_selection = None
-        image_quality = None
-        protagonist = None
-        new_protagonist = False
-        own_photos = False
 
         voice_config = self.select_voice_config()
         music_category = self.select_music_category()
 
-        # IMÁGENES (FOTOS): the owner's photos instead of ComfyUI.
-        if produces_final_video:
-            own_photos = self.select_image_source().own_photos
-
-        # Only asked when the images are generated with Flux.
-        if produces_final_video and not own_photos:
-            image_quality = self.select_image_quality()
-            protagonist_option = self.select_protagonist()
-            protagonist = protagonist_option.character_id
-            new_protagonist = protagonist_option.new_per_video
-
         if produces_final_video:
             overlays_mode = self.select_overlays_mode()
-
-        if produces_final_video:
             intro_outro_selection = self.select_intro_outro(profile_key.format)
 
         project_name, overwrite_project = self.ask_project()
@@ -293,10 +276,6 @@ class RunController:
             music_category=music_category,
             overlays_mode=overlays_mode,
             intro_outro_plan=intro_outro_selection,
-            image_quality=image_quality,
-            protagonist=protagonist,
-            new_protagonist=new_protagonist,
-            own_photos=own_photos,
         )
         return ApplicationExecutionRequest(
             project_name=project_name,
@@ -491,24 +470,6 @@ class RunController:
 
     def select_music_category(self):
         return self.common_options.select_music_category(
-            writer=self._print,
-            selector=self._select_from_list,
-        )
-
-    def select_image_source(self):
-        return self.common_options.select_image_source(
-            writer=self._print,
-            selector=self._select_from_list,
-        )
-
-    def select_image_quality(self):
-        return self.common_options.select_image_quality(
-            writer=self._print,
-            selector=self._select_from_list,
-        )
-
-    def select_protagonist(self):
-        return self.common_options.select_protagonist(
             writer=self._print,
             selector=self._select_from_list,
         )

@@ -12,7 +12,7 @@ runtime, splitting the text into segments with their pauses, running the
 process and joining the segment WAVs with the declared silences. A backend
 only adds its worker script and its own options.
 
-A voice may declare ``backend_options.segment_trim``: before the join, the
+A voice declares ``backend_options.segment_trim``: before the join, the
 quiet start and end of every segment (silence and low noise under
 ``threshold_db``, measured as RMS in windows of ``window_seconds``) is cut,
 keeping ``keep_seconds`` of margin around the speech, so the silence between
@@ -73,7 +73,7 @@ REQUEST_FILE_NAME = "tts_request.json"
 RESULT_FILE_NAME = "tts_result.json"
 LOG_FILE_NAME = "tts_worker.log"
 SETUP_HINT = (
-    "Monta el entorno de la voz (docs/INSTALL.md, apartado 10) o corrige la "
+    "Monta el entorno de la voz (docs/INSTALL.md, apartado 6) o corrige la "
     "ruta en el documento de la voz."
 )
 
@@ -274,22 +274,13 @@ def parse_segmentation(options: Mapping[str, object]) -> int:
     return value
 
 
-def parse_segment_trim(
-    options: Mapping[str, object],
-    *,
-    required: bool,
-) -> SegmentTrim | None:
-    """Read ``backend_options.segment_trim``.
-
-    A backend that needs it passes ``required=True`` and its absence is a
-    configuration error; otherwise an absent block means no trimming (None).
+def parse_segment_trim(options: Mapping[str, object]) -> SegmentTrim:
+    """Read ``backend_options.segment_trim``; its absence is a configuration error.
 
     ``threshold_db`` is a level in dBFS below 0 (RMS of each window);
     ``window_seconds`` is greater than 0 and at most 1; ``keep_seconds`` and
     ``min_sound_seconds`` are from 0 to 1.
     """
-    if "segment_trim" not in options and not required:
-        return None
     trim = require_options_mapping(options, "segment_trim", "backend_options")
     reject_unknown_options(trim, _SEGMENT_TRIM_FIELDS, "backend_options.segment_trim")
     missing = sorted(_SEGMENT_TRIM_FIELDS - set(trim))

@@ -38,8 +38,6 @@ class PipelineTelemetry:
     # The order in which a GUION run executes its stages.
     STAGE_ORDER = (
         "Guion",
-        # PRV: «Personaje aleatorio» invents the protagonist here.
-        "Protagonista",
         "Voz",
         "Audio",
         "Subtítulos",

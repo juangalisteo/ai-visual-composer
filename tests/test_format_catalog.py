@@ -135,18 +135,6 @@ def test_declaration_without_format_directory_is_a_clear_config_error(tmp_path):
                     "test_format": {
                         "display_name": "Formato técnico",
                         "order": 1,
-                        "image_guidance": "   ",
-                    }
-                }
-            },
-            "formats.test_format.image_guidance",
-        ),
-        (
-            {
-                "formats": {
-                    "test_format": {
-                        "display_name": "Formato técnico",
-                        "order": 1,
                         "scene_seconds": 7,
                     }
                 }
@@ -286,7 +274,7 @@ def test_invalid_catalog_is_a_config_error_that_names_the_problem(
     assert context.resource == str(path)
 
 
-def test_orientation_and_image_guidance_come_only_from_the_declaration(tmp_path):
+def test_orientation_comes_only_from_the_declaration(tmp_path):
     path = _write_catalog(
         tmp_path,
         {
@@ -295,7 +283,6 @@ def test_orientation_and_image_guidance_come_only_from_the_declaration(tmp_path)
                     "display_name": "Formato técnico alto",
                     "order": 1,
                     "orientation": "portrait",
-                    "image_guidance": "test portrait guidance",
                 },
                 "test_bare_format": {"display_name": "Formato técnico", "order": 2},
             },
@@ -304,18 +291,8 @@ def test_orientation_and_image_guidance_come_only_from_the_declaration(tmp_path)
     catalog = FormatCatalog(path)
 
     assert catalog.orientation("test_portrait_format") == "portrait"
-    assert catalog.image_guidance("test_portrait_format") == "test portrait guidance"
     assert catalog.orientation("test_bare_format") is None
     assert catalog.orientation("test_undeclared_format") is None
-    for profile_format in ("test_bare_format", "test_undeclared_format"):
-        with pytest.raises(OperationalError) as caught:
-            catalog.image_guidance(profile_format)
-
-        context = caught.value.context
-        assert context.family == "CONFIG"
-        assert "image_guidance" in context.user_message
-        assert f"«{profile_format}»" in context.user_message
-        assert context.resource == str(path)
 
 
 def test_scene_seconds_come_only_from_the_declaration(tmp_path):
@@ -364,8 +341,6 @@ def test_project_catalog_declares_vertical_first_with_its_aspect_ratio():
     assert catalog.label("horizontal") == "Horizontal 16:9"
     assert catalog.orientation("vertical") == "portrait"
     assert catalog.orientation("horizontal") == "landscape"
-    assert catalog.image_guidance("vertical") == "vertical 9:16"
-    assert catalog.image_guidance("horizontal") == "wide horizontal 16:9"
     for profile_format in ("vertical", "horizontal"):
         # T0: scenes of about 6 s (owner decision).
         assert catalog.scene_seconds(profile_format) == SceneSeconds(

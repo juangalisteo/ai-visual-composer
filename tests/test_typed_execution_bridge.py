@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -11,7 +10,6 @@ from app.core.execution_request import (
 )
 from app.core import start
 from app.modules.audio.tts_contracts import TtsPause
-from app.modules.images.run_seeds import RunSeeds
 from app.modules.standard import execution_coordinator as standard
 from app.modules.studio import StudioInputMode, StudioVideoAudioSrtPlan
 from app.modules.studio.execution_coordinator import StudioExecutionCoordinator
@@ -19,13 +17,9 @@ from app.shared.profile_identity import OperationalProfileKey, ProfileComponent
 from app.shared.subtitle_profile_identity import SubtitleProfileKey
 
 
-# Profile of the standard route with the fixed seed of always (PRV).
-_FIXED_SEED_PROFILE = {"images": {"seed_mode": "fixed", "seed": 1000}}
-# Labels of the PROTAGONISTA options in the summary (config/protagonist.json).
-_TEST_LABELS = {
-    "none": "Escena de prueba",
-    "new_per_video": "Aleatorio de prueba",
-    "characters": "Lista de prueba",
+_PROFILE = {
+    "format": "vertical",
+    "video_style": {"width": 108, "height": 192},
 }
 
 
@@ -49,6 +43,7 @@ def _subtitle_key():
 def _project():
     project = Mock()
     project.project_name = "typed bridge"
+    project.base_path = Path("output/typed")
     project.script_path.return_value = Path("output/typed/guion.txt")
     project.storyboard_path.return_value = Path("output/typed/storyboard.json")
     project.images_manifest_path.return_value = Path(
@@ -92,7 +87,7 @@ def test_typed_standard_script_reads_the_script_of_the_owner():
     project = _project()
     config = Mock()
     config.get_ai_config.return_value = object()
-    config.get_profile_config.return_value = object()
+    config.get_profile_config.return_value = _PROFILE
     prepared_script = SimpleNamespace(text="Texto manual")
     telemetry = _telemetry()
     request = _standard_request()
@@ -129,7 +124,7 @@ def test_typed_standard_music_category_uses_request_value():
     project = _project()
     config = Mock()
     config.get_ai_config.return_value = object()
-    config.get_profile_config.return_value = object()
+    config.get_profile_config.return_value = _PROFILE
     telemetry = _telemetry()
     request = _standard_request(
         pipeline_mode="full",
@@ -176,12 +171,12 @@ def test_typed_standard_music_category_uses_request_value():
 
 def test_typed_standard_injects_its_explicit_config_into_profile_consumers():
     project = _project()
-    profile = _FIXED_SEED_PROFILE
+    profile = _PROFILE
     config = Mock()
     config.get_ai_config.return_value = object()
     config.get_profile_config.return_value = profile
     telemetry = _telemetry()
-    request = _standard_request(pipeline_mode="full", image_quality="rapida")
+    request = _standard_request(pipeline_mode="full")
 
     with (
         patch.object(start, "ProjectManager", return_value=project),
@@ -201,11 +196,17 @@ def test_typed_standard_injects_its_explicit_config_into_profile_consumers():
             return_value=SimpleNamespace(text="Texto"),
         ),
         patch.object(standard, "StoryboardBuilder") as storyboard_builder,
-        patch.object(standard, "ImageBuilder") as image_builder,
+        patch.object(
+            start._STANDARD_EXECUTION_COORDINATOR, "_own_photos_menus"
+        ) as photos_menus,
+        patch.object(standard, "read_scenes", return_value=("scene",)),
+        patch.object(standard, "write_scenes_file") as write_scenes_file,
+        patch.object(standard, "build_own_photos_images") as build_images,
         patch.object(standard, "VideoBuilder") as video_builder,
     ):
         storyboard_builder.return_value.build.return_value = Path("storyboard.json")
-        image_builder.return_value.build.return_value = Path("images.json")
+        photos_menus.wait.return_value = ("1.jpg",)
+        build_images.return_value = Path("images.json")
         video_builder.return_value.build.return_value = Path("final.mp4")
 
         result = start.run_application(request=request)
@@ -215,253 +216,22 @@ def test_typed_standard_injects_its_explicit_config_into_profile_consumers():
         config_manager=config,
         project=project,
     )
-    image_builder.assert_called_once_with(
-        profile=profile,
-        project=project,
-        image_quality="rapida",
-        seeds=RunSeeds(mode="fixed", image_base=1000),
-    )
+    write_scenes_file.assert_called_once()
+    images = build_images.call_args.kwargs
+    assert images["photos"] == ("1.jpg",)
+    assert images["scenes"] == ("scene",)
+    assert (images["width"], images["height"]) == (108, 192)
+    assert images["project"] is project
     assert video_builder.call_args.kwargs["config_manager"] is config
     assert video_builder.call_args.kwargs["project"] is project
     assert video_builder.call_args.kwargs["overlays_mode"] == "off"
-    # PROTAGONISTA «Escena según el guion» (config/protagonist.json) in the summary.
-    details = telemetry.complete.call_args.kwargs["summary"].details
-    assert details["Protagonista"] == "Escena según el guion"
-
-
-def test_typed_standard_checks_the_protagonist_first_and_gives_it_to_both_builders():
-    project = _project()
-    profile = _FIXED_SEED_PROFILE
-    config = Mock()
-    config.get_ai_config.return_value = object()
-    config.get_profile_config.return_value = profile
-    telemetry = _telemetry()
-    request = _standard_request(pipeline_mode="full", protagonist="dummy_character")
-    choice = Mock()
-    choice.character.display_name = "Personaje de prueba"
-
-    with (
-        patch.object(start, "ProjectManager", return_value=project),
-        patch.object(start, "ConfigManager", return_value=config),
-        patch.object(
-            standard,
-            "_required_builders",
-            return_value={"storyboard": True, "images": True, "video": True},
-        ),
-        patch.object(standard, "_pipeline_telemetry_artifacts", return_value=Mock()),
-        patch.object(
-            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
-        ),
-        patch.object(
-            standard.ScriptOperation,
-            "execute",
-            return_value=SimpleNamespace(text="Texto"),
-        ),
-        patch.object(standard, "load_protagonist") as load_protagonist,
-        patch.object(standard, "StoryboardBuilder") as storyboard_builder,
-        patch.object(standard, "ImageBuilder") as image_builder,
-        patch.object(standard, "VideoBuilder") as video_builder,
-    ):
-        load_protagonist.return_value.choose.return_value = choice
-        load_protagonist.return_value.label.side_effect = _TEST_LABELS.get
-        storyboard_builder.return_value.build.return_value = Path("storyboard.json")
-        image_builder.return_value.build.return_value = Path("images.json")
-        video_builder.return_value.build.return_value = Path("final.mp4")
-
-        start.run_application(request=request)
-
-    load_protagonist.return_value.choose.assert_called_once_with("dummy_character")
-    storyboard_builder.assert_called_once_with(
-        config_manager=config,
-        project=project,
-        protagonist=choice,
-    )
-    image_builder.assert_called_once_with(
-        profile=profile,
-        project=project,
-        image_quality=None,
-        protagonist=choice,
-        seeds=RunSeeds(mode="fixed", image_base=1000),
-    )
-    details = telemetry.complete.call_args.kwargs["summary"].details
-    assert details["Protagonista"] == "Lista de prueba · Personaje de prueba"
-
-
-def test_typed_standard_invents_the_new_protagonist_after_the_script_with_the_run_seed(
-    tmp_path, capsys
-):
-    project = _project()
-    project.images_dir.return_value = tmp_path / "images"
-    profile = {"images": {"seed_mode": "random", "seed": 1000}}
-    config = Mock()
-    ai_config = {"model": "dummy_model"}
-    config.get_ai_config.return_value = ai_config
-    config.get_profile_config.return_value = profile
-    telemetry = _telemetry()
-    request = _standard_request(pipeline_mode="full", new_protagonist=True)
-    character = SimpleNamespace(
-        character_id="dummy_new_character",
-        display_name="Persona nueva de prueba",
-        subject="dummy",
-        description="a dummy new description",
-        identity="dummy identity",
-        reference_image=None,
-        reference_seed=900,
-    )
-    choice = Mock()
-    choice.character = character
-    run_seeds = RunSeeds(mode="random", image_base=900, retry_base=900)
-    calls = []
-
-    with (
-        patch.object(start, "ProjectManager", return_value=project),
-        patch.object(start, "ConfigManager", return_value=config),
-        patch.object(
-            standard,
-            "_required_builders",
-            return_value={"storyboard": True, "images": True, "video": True},
-        ),
-        patch.object(standard, "_pipeline_telemetry_artifacts", return_value=Mock()),
-        patch.object(
-            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
-        ),
-        patch.object(
-            standard.ScriptOperation,
-            "execute",
-            side_effect=lambda **_: (
-                calls.append("script") or SimpleNamespace(text="Texto")
-            ),
-        ),
-        patch("app.modules.images.run_seeds._draw_seed", return_value=900),
-        patch.object(standard, "load_protagonist") as load_protagonist,
-        patch.object(standard, "NewProtagonistWriter") as writer_class,
-        patch.object(standard, "StoryboardBuilder") as storyboard_builder,
-        patch.object(standard, "ImageBuilder") as image_builder,
-        patch.object(standard, "VideoBuilder"),
-    ):
-        writer_class.return_value.write.side_effect = lambda *args, **kwargs: (
-            calls.append("protagonist") or character
-        )
-        load_protagonist.return_value.choose_new.return_value = choice
-        load_protagonist.return_value.label.side_effect = _TEST_LABELS.get
-        storyboard_builder.return_value.build.side_effect = lambda **_: (
-            calls.append("storyboard") or Path("storyboard.json")
-        )
-        image_builder.return_value.build.return_value = Path("images.json")
-
-        start.run_application(request=request)
-
-    load_protagonist.return_value.require_kontext.assert_called_once_with()
-    load_protagonist.return_value.choose.assert_not_called()
-    writer_class.assert_called_once_with(ai_config, load_protagonist.return_value)
-    writer_class.return_value.write.assert_called_once_with("Texto", seed=900)
-    load_protagonist.return_value.choose_new.assert_called_once_with(character)
-    assert calls == ["script", "protagonist", "storyboard"]
-    storyboard_builder.assert_called_once_with(
-        config_manager=config,
-        project=project,
-        protagonist=choice,
-    )
-    image_builder.assert_called_once_with(
-        profile=profile,
-        project=project,
-        image_quality=None,
-        seeds=run_seeds,
-        protagonist=choice,
-    )
-    card = json.loads(
-        (tmp_path / "images" / "protagonista.json").read_text(encoding="utf-8")
-    )
-    assert card["description"] == "a dummy new description"
-    output = capsys.readouterr().out
-    assert "Semilla del vídeo: 900 (aleatoria" in output
-    assert "INVENTANDO EL PERSONAJE" in output
-    assert "Aleatorio de prueba: Persona nueva de prueba" in output
-    details = telemetry.complete.call_args.kwargs["summary"].details
-    assert details["Protagonista"] == "Aleatorio de prueba · Persona nueva de prueba"
-    assert details["Semilla"] == run_seeds.describe()
-    assert telemetry.complete.call_args.kwargs["stage_times"]["Protagonista"] == 0.25
-
-
-def test_typed_standard_new_protagonist_draws_the_seed_even_without_images(tmp_path):
-    project = _project()
-    project.images_dir.return_value = tmp_path / "images"
-    config = Mock()
-    config.get_ai_config.return_value = {"model": "dummy_model"}
-    config.get_profile_config.return_value = {
-        "images": {"seed_mode": "random", "seed": 1000}
-    }
-    request = _standard_request(pipeline_mode="full", new_protagonist=True)
-    character = SimpleNamespace(
-        character_id="dummy_new_character",
-        display_name="Persona nueva de prueba",
-        subject="dummy",
-        description="a dummy new description",
-        identity="dummy identity",
-        reference_image=None,
-        reference_seed=900,
-    )
-
-    with (
-        patch.object(start, "ProjectManager", return_value=project),
-        patch.object(start, "ConfigManager", return_value=config),
-        patch.object(
-            standard, "_required_builders", return_value={"storyboard": False}
-        ),
-        patch.object(standard, "_pipeline_telemetry_artifacts", return_value=Mock()),
-        patch.object(
-            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", _telemetry()
-        ),
-        patch.object(
-            standard.ScriptOperation,
-            "execute",
-            return_value=SimpleNamespace(text="Texto"),
-        ),
-        patch("app.modules.images.run_seeds._draw_seed", return_value=900),
-        patch.object(standard, "load_protagonist"),
-        patch.object(standard, "NewProtagonistWriter") as writer_class,
-        patch.object(standard, "ImageBuilder") as image_builder,
-    ):
-        writer_class.return_value.write.return_value = character
-        start.run_application(request=request)
-
-    writer_class.return_value.write.assert_called_once_with("Texto", seed=900)
-    image_builder.assert_not_called()
-
-
-def test_typed_standard_without_protagonist_does_not_read_its_config():
-    project = _project()
-    config = Mock()
-    config.get_ai_config.return_value = object()
-    config.get_profile_config.return_value = object()
-    telemetry = _telemetry()
-    request = _standard_request(pipeline_mode="audio")
-
-    with (
-        patch.object(start, "ProjectManager", return_value=project),
-        patch.object(start, "ConfigManager", return_value=config),
-        patch.object(standard, "_required_builders", return_value={}),
-        patch.object(standard, "_pipeline_telemetry_artifacts", return_value=Mock()),
-        patch.object(
-            start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
-        ),
-        patch.object(
-            standard.ScriptOperation,
-            "execute",
-            return_value=SimpleNamespace(text="Texto"),
-        ),
-        patch.object(standard, "load_protagonist") as load_protagonist,
-    ):
-        start.run_application(request=request)
-
-    load_protagonist.assert_not_called()
 
 
 def test_typed_standard_uses_the_request_project_for_subtitle_artifacts():
     project = _project()
     config = Mock()
     config.get_ai_config.return_value = object()
-    config.get_profile_config.return_value = object()
+    config.get_profile_config.return_value = _PROFILE
     subtitle_key = _subtitle_key()
     config.get_subtitle_profile_by_key.return_value = object()
     telemetry = _telemetry()
@@ -529,7 +299,7 @@ def _storyboard_build_options(pipeline_mode):
     project = _project()
     config = Mock()
     config.get_ai_config.return_value = object()
-    config.get_profile_config.return_value = object()
+    config.get_profile_config.return_value = _PROFILE
     config.get_subtitle_profile_by_key.return_value = object()
     telemetry = _telemetry()
     request = ApplicationExecutionRequest(
@@ -594,6 +364,7 @@ def test_typed_standard_storyboard_without_subtitles_takes_the_voice_pauses():
     assert _storyboard_build_options("full_without_subtitles") == {
         "subtitle_path": None,
         "voice_pauses": ((1.0, 1.5), (3.25, 3.75)),
+        "describe_scenes": False,
     }
 
 
@@ -601,7 +372,7 @@ def test_typed_standard_voice_config_id_is_injected_into_config_manager():
     project = _project()
     config = Mock()
     config.get_ai_config.return_value = object()
-    config.get_profile_config.return_value = object()
+    config.get_profile_config.return_value = _PROFILE
     telemetry = _telemetry()
     request = _standard_request(
         pipeline_mode="audio",
@@ -657,7 +428,7 @@ def test_typed_standard_summary_shows_storyboard_metrics_only_with_storyboard():
         project = _project()
         config = Mock()
         config.get_ai_config.return_value = object()
-        config.get_profile_config.return_value = object()
+        config.get_profile_config.return_value = _PROFILE
         telemetry = _telemetry()
 
         with (
@@ -696,7 +467,7 @@ def test_typed_standard_voice_requires_voice_config_id():
     project = _project()
     config = Mock()
     config.get_ai_config.return_value = object()
-    config.get_profile_config.return_value = object()
+    config.get_profile_config.return_value = _PROFILE
     telemetry = _telemetry()
     request = ApplicationExecutionRequest(
         project_name="typed bridge",

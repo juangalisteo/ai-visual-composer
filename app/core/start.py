@@ -26,7 +26,7 @@ _STUDIO_EXECUTION_COORDINATOR = StudioExecutionCoordinator()
 _TRANSLATOR_EXECUTION_COORDINATOR = TranslatorExecutionCoordinator()
 _STANDARD_EXECUTION_COORDINATOR = StandardExecutionCoordinator(
     pipeline_telemetry=_PIPELINE_TELEMETRY,
-    # IMÁGENES «Mis fotos» (FOTOS): its waiting menu, on the terminal.
+    # «Mis fotos» (FOTOS): its waiting menu, on the terminal.
     own_photos_menus=OwnPhotosMenus(),
 )
 

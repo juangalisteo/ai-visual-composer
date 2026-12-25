@@ -328,7 +328,7 @@ def test_a_batch_request_of_another_type_or_backend_is_rejected(tmp_path):
         backend.synthesize_many(_request(root))
     assert caught.value.diagnostic.kind is TtsBackendErrorKind.CONFIGURATION
     with pytest.raises(TtsBackendError, match="otro backend") as caught:
-        backend.synthesize_many(_batch(root, backend_key="kokoro"))
+        backend.synthesize_many(_batch(root, backend_key="dummy_backend"))
     assert caught.value.diagnostic.kind is TtsBackendErrorKind.CONFIGURATION
 
 
@@ -688,7 +688,7 @@ class _BatchBackend:
 
 
 class _SingleBackend(_BatchBackend):
-    """A backend without ``synthesize_many`` (Piper, Kokoro): text by text."""
+    """A backend without ``synthesize_many`` (Piper): text by text."""
 
     synthesize_many = None
 

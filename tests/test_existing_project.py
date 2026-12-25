@@ -2,8 +2,8 @@
 Eliminar output» (OUT2).
 
 «Eliminar output» asks «1. Sí · 2. No» once, with no default answer. Only
-«Sí» deletes: every project of output/ but default_project, then the folders
-of the program in ComfyUI, and the video goes on with that name. Every test
+«Sí» deletes: every project of output/ but default_project, and the video goes on
+with that name. Every test
 works on a temporary output/ folder: never on the real one. A project with a
 file open in another program is not touched at all.
 """
@@ -269,15 +269,13 @@ def _menu(output_root, *answers):
     typed = list(answers)
     shown = []
     terminal = Terminal(reader=lambda prompt: typed.pop(0), writer=shown.append)
-    cleanup = Mock()
     selection = ExistingProjectSelection(
         terminal,
         on_cancel=Mock(side_effect=AssertionError("No debe cancelar")),
         settings_loader=_settings,
         projects=OutputProjects(output_root),
-        comfyui_cleanup=cleanup,
     )
-    return selection, shown, cleanup, typed
+    return selection, shown, typed
 
 
 MENU = [
@@ -291,18 +289,17 @@ QUESTION = ["\n¿Eliminar?\n", "1. Sí", "2. No"]
 
 @pytest.mark.parametrize(("answer", "action"), (("1", "overwrite"), ("2", "rename")))
 def test_overwrite_and_rename_only_answer(output_root, answer, action):
-    selection, shown, cleanup, _ = _menu(output_root, answer)
+    selection, shown, _ = _menu(output_root, answer)
     before = _tree(output_root)
 
     assert selection.ask("test_project_2") == action
 
     assert shown == MENU
     assert _tree(output_root) == before
-    cleanup.assert_not_called()
 
 
 def test_the_menu_retries_until_a_valid_number(output_root):
-    selection, shown, cleanup, typed = _menu(output_root, "x", "", "4", "01", "2")
+    selection, shown, typed = _menu(output_root, "x", "", "4", "01", "2")
 
     assert selection.ask("test_project_2") == "rename"
 
@@ -318,7 +315,6 @@ def test_zero_cancels(output_root):
         on_cancel=cancel,
         settings_loader=_settings,
         projects=OutputProjects(output_root),
-        comfyui_cleanup=Mock(),
     )
 
     with pytest.raises(RuntimeError, match="cancelled"):
@@ -326,8 +322,8 @@ def test_zero_cancels(output_root):
     cancel.assert_called_once_with()
 
 
-def test_yes_deletes_every_project_but_default_project_and_cleans_comfyui(output_root):
-    selection, shown, cleanup, typed = _menu(output_root, "3", "1")
+def test_yes_deletes_every_project_but_default_project(output_root):
+    selection, shown, typed = _menu(output_root, "3", "1")
 
     assert selection.ask("test_project_2") == "delete_output"
 
@@ -338,22 +334,20 @@ def test_yes_deletes_every_project_but_default_project_and_cleans_comfyui(output
         "Borrado: «test_project_10».",
     ]
     assert _tree(output_root) == ONLY_DEFAULT_PROJECT
-    cleanup.assert_called_once_with()
 
 
-def test_no_deletes_nothing_and_cleans_nothing(output_root):
-    selection, shown, cleanup, _ = _menu(output_root, "3", "2")
+def test_no_deletes_nothing(output_root):
+    selection, shown, _ = _menu(output_root, "3", "2")
     before = _tree(output_root)
 
     assert selection.ask("test_project_2") == "delete_output"
 
     assert shown == MENU + QUESTION + ["\nNo se ha borrado nada."]
     assert _tree(output_root) == before
-    cleanup.assert_not_called()
 
 
 def test_the_question_has_no_default_answer(output_root):
-    selection, shown, cleanup, typed = _menu(output_root, "3", "", "s", "3", "2")
+    selection, shown, typed = _menu(output_root, "3", "", "s", "3", "2")
     before = _tree(output_root)
 
     selection.ask("test_project_2")
@@ -361,11 +355,10 @@ def test_the_question_has_no_default_answer(output_root):
     assert typed == []
     assert shown.count("\nOpción no válida.") == 3
     assert _tree(output_root) == before
-    cleanup.assert_not_called()
 
 
 def test_a_file_open_in_another_program_is_said_clearly(output_root, monkeypatch):
-    selection, shown, cleanup, _ = _menu(output_root, "3", "1")
+    selection, shown, _ = _menu(output_root, "3", "1")
     before = _tree(output_root)
     _refuse_rename_of(monkeypatch, "test_project_10")
 
@@ -377,11 +370,10 @@ def test_a_file_open_in_another_program_is_said_clearly(output_root, monkeypatch
         "y vuelve a intentarlo."
     )
     assert _tree(output_root) == before
-    cleanup.assert_not_called()
 
 
 def test_a_deletion_left_in_part_is_said(output_root, monkeypatch):
-    selection, shown, cleanup, _ = _menu(output_root, "3", "1")
+    selection, shown, _ = _menu(output_root, "3", "1")
     _busy_rmtree_of(monkeypatch, "test_project_10")
 
     selection.ask("test_project_2")
@@ -393,32 +385,17 @@ def test_a_deletion_left_in_part_is_said(output_root, monkeypatch):
         f"«{(output_root / 'test_project_10.borrando').as_posix()}»; cierra ese "
         "archivo y bórralo con Eliminar output.",
     ]
-    cleanup.assert_called_once_with()
 
 
 def test_with_only_default_project_it_says_so(tmp_path):
     root = tmp_path / "output"
     _project(root, "default_project")
-    selection, shown, cleanup, _ = _menu(root, "3", "1")
+    selection, shown, _ = _menu(root, "3", "1")
 
     selection.ask("default_project")
 
     assert shown[-1] == "\nNo hay proyectos en output/."
     assert (root / "default_project" / "test_file.bin").is_file()
-    cleanup.assert_called_once_with()
-
-
-def test_the_default_comfyui_cleanup_empties_the_program_folders(monkeypatch):
-    from app.controllers.interaction import existing_project_selection
-
-    settings = Mock()
-    monkeypatch.setattr(existing_project_selection, "load_comfyui_settings", lambda: settings)
-    cleaned = Mock()
-    monkeypatch.setattr(existing_project_selection, "clean_program_folders", cleaned)
-
-    existing_project_selection._clean_comfyui()
-
-    cleaned.assert_called_once_with(settings)
 
 
 # --- PROYECTO in RunController --------------------------------------------------
@@ -434,33 +411,30 @@ def _controller(*answers):
     typed = list(answers)
     shown = []
     terminal = Terminal(reader=lambda prompt: typed.pop(0), writer=shown.append)
-    cleanup = Mock()
     controller = RunController(
         terminal=terminal,
         existing_project_selection=ExistingProjectSelection(
             terminal,
             on_cancel=Mock(side_effect=AssertionError("No debe cancelar")),
             settings_loader=_settings,
-            comfyui_cleanup=cleanup,
         ),
     )
     controller._print = shown.append
-    return controller, shown, cleanup, typed
+    return controller, shown, typed
 
 
 def test_yes_goes_on_with_the_same_name_without_overwriting(project_root):
-    controller, shown, cleanup, typed = _controller("test_project_2", "3", "1")
+    controller, shown, typed = _controller("test_project_2", "3", "1")
 
     assert controller.ask_project() == ("test_project_2", False)
 
     assert typed == []
     assert shown.count("\nPROYECTO\n") == 1
     assert _tree(project_root) == ONLY_DEFAULT_PROJECT
-    cleanup.assert_called_once_with()
 
 
 def test_no_goes_back_to_the_three_options(project_root):
-    controller, shown, cleanup, typed = _controller("test_project_2", "3", "2", "1")
+    controller, shown, typed = _controller("test_project_2", "3", "2", "1")
     before = _tree(project_root)
 
     assert controller.ask_project() == ("test_project_2", True)
@@ -469,11 +443,10 @@ def test_no_goes_back_to_the_three_options(project_root):
     assert shown.count("\nEl proyecto «test_project_2» ya existe.\n") == 2
     # Overwriting is main.py's job, once the request is complete.
     assert _tree(project_root) == before
-    cleanup.assert_not_called()
 
 
 def test_a_file_open_goes_back_to_the_three_options(project_root, monkeypatch):
-    controller, shown, cleanup, typed = _controller(
+    controller, shown, typed = _controller(
         "test_project_2", "3", "1", "2", "test_new"
     )
     before = _tree(project_root)
@@ -485,11 +458,10 @@ def test_a_file_open_goes_back_to_the_three_options(project_root, monkeypatch):
     assert shown.count("\nEl proyecto «test_project_2» ya existe.\n") == 2
     assert shown.count("\nPROYECTO\n") == 2
     assert _tree(project_root) == before
-    cleanup.assert_not_called()
 
 
 def test_default_project_stays_and_the_three_options_come_back(project_root):
-    controller, shown, cleanup, typed = _controller("default_project", "3", "1", "2", "test_new")
+    controller, shown, typed = _controller("default_project", "3", "1", "2", "test_new")
 
     assert controller.ask_project() == ("test_new", False)
 
@@ -508,12 +480,10 @@ def test_the_main_menu_has_only_the_components():
     with pytest.raises(OperationalError, match="cancelada"):
         controller.run()
 
-    assert answers.messages[:6] == [
+    assert answers.messages[:4] == [
         "\nAI VISUAL COMPOSER\n",
         "1. Guion",
-        "2. Imagen",
-        "3. Video",
-        "4. Studio",
-        "5. Traductor",
+        "2. Studio",
+        "3. Traductor",
     ]
-    assert answers.messages[6] == "\nPROYECTO\n"
+    assert answers.messages[4] == "\nPROYECTO\n"

@@ -5,8 +5,6 @@ from app.shared.prompt_library import PromptLibrary
 STORYBOARD_TEMPLATE = "templates/storyboard.txt"
 STORYBOARD_SCENE_TEMPLATE = "templates/storyboard_scene.txt"
 STORYBOARD_EXAMPLE = "templates/storyboard_example.json"
-# Block added with PROTAGONISTA: Sí (J2), with the character's description.
-STORYBOARD_PROTAGONIST = "templates/storyboard_protagonist.txt"
 # Design criteria of the storyboard: one file per tone or the shared default.
 STORYBOARD_CRITERIA = "criteria/storyboard"
 
@@ -18,26 +16,7 @@ class PromptEngine:
     def read_prompt_file(self, category: str, name: str) -> str:
         return self.library.text(f"{category}/{name}.txt")
 
-    def build_storyboard_prompt(
-        self,
-        scenes: list[dict],
-        profile: dict,
-        protagonist_description: str | None = None,
-    ) -> str:
-        """Storyboard prompt; with ``protagonist_description``, its block at the end."""
-        prompt = self._build_storyboard_prompt(
-            scenes=scenes,
-            profile=profile,
-        )
-        if protagonist_description is None:
-            return prompt
-        block = self.library.render(
-            STORYBOARD_PROTAGONIST,
-            descripcion=protagonist_description,
-        ).strip()
-        return f"{prompt}\n\n{block}"
-
-    def _build_storyboard_prompt(self, scenes: list[dict], profile: dict) -> str:
+    def build_storyboard_prompt(self, scenes: list[dict], profile: dict) -> str:
         if not scenes:
             raise ValueError("No hay escenas para construir el prompt del storyboard.")
 

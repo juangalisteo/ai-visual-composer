@@ -11,10 +11,6 @@
     "sentence_pause_seconds": 0.2,
     "paragraph_pause_seconds": 0.35
   },
-  "pacing": {
-    "letters_per_second": 15.71,
-    "words_per_second": 3.17
-  },
   "backend_options": {
     "runtime": {
       "python_path": "models/tts/chatterbox/env/Scripts/python.exe",

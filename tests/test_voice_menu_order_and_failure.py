@@ -29,12 +29,6 @@ from app.shared.operational_error import OperationalError
 from tests.test_execution_request import _operational_key
 from tests.test_menu_helpers import MenuAnswers
 from tests.test_piper_backend import _request, _write_model_pair
-from app.modules.images.image_source import ImageSourceOption
-from app.modules.images.protagonist import ProtagonistMenuOption
-
-
-NO_PROTAGONIST = ProtagonistMenuOption(kind="none", label="No")
-GENERATE_WITH_AI = ImageSourceOption(kind="generate", label="Generar con IA")
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
@@ -48,8 +42,6 @@ CURRENT_MENU = [
     "1. Chatterbox (natural, GPU)",
     "2. Piper Carlfm (rápida, CPU)",
     "3. Piper Davefx (rápida, CPU)",
-    "4. Kokoro Alex (rápida, GPU)",
-    "5. Kokoro Dora (rápida, GPU)",
 ]
 
 
@@ -189,7 +181,7 @@ def test_menu_reports_an_invalid_menu_order_as_config_error_with_path(
     )
 
 
-def test_project_voices_declare_chatterbox_carlfm_davefx_alex_and_dora_in_that_order():
+def test_project_voices_declare_chatterbox_carlfm_and_davefx_in_that_order():
     orders = {
         path.stem: json.loads(path.read_text(encoding="utf-8")).get("menu_order")
         for path in VOICE_CONFIGS_PATH.glob("*.json")
@@ -199,8 +191,6 @@ def test_project_voices_declare_chatterbox_carlfm_davefx_alex_and_dora_in_that_o
         "chatterbox_multilingual": 1,
         "piper_carlfm": 2,
         "piper_davefx": 3,
-        "kokoro_alex": 4,
-        "kokoro_dora": 5,
     }
 
 
@@ -218,9 +208,6 @@ def test_voice_menu_is_the_same_wherever_a_voice_is_chosen(pipeline_mode):
     )
     controller.select_music_category = Mock(return_value=None)
     controller.select_overlays_mode = Mock(return_value="off")
-    controller.select_image_source = Mock(return_value=GENERATE_WITH_AI)
-    controller.select_image_quality = Mock(return_value="normal")
-    controller.select_protagonist = Mock(return_value=NO_PROTAGONIST)
     controller.select_intro_outro = Mock(return_value=None)
     controller.ask_project = Mock(return_value=("Proyecto", False))
 
@@ -292,7 +279,7 @@ def _fail(tmp_path, error):
 
 ACTION = (
     "Elige otra voz en el menú VOZ y vuelve a lanzar la operación, o revisa la "
-    "instalación de esta voz (docs/INSTALL.md, apartado 10). El programa no "
+    "instalación de esta voz (docs/INSTALL.md, apartado 6). El programa no "
     "cambia de voz por su cuenta."
 )
 

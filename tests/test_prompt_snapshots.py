@@ -1,4 +1,4 @@
-"""Snapshots of the assembled prompts: the exact text sent to Ollama and Flux.
+"""Snapshots of the assembled prompts: the exact text sent to Ollama.
 
 Each case assembles one prompt with the code and the files of ``prompts/``
 and compares it with ``tests/fixtures/prompt_snapshots/<case>.txt``.
@@ -39,142 +39,6 @@ STORYBOARD_SCENES = (
     "Su comprensión revoluciona la forma en que entendemos el potencial humano.",
     "El cerebro no tiene límites fijos; su capacidad de transformación "
     "es uno de los mayores logros de la naturaleza.",
-)
-
-IMAGE_SCENES = (
-    {
-        "scene": 1,
-        "text": "Una persona camina hacia la luz.",
-        "visible_subject": "Persona caminando a través de un puente de luz",
-        "visible_action": "La persona avanza, dejando un rastro de luz",
-        "visible_environment": "Un paisaje abstracto con cielo nocturno",
-        "time_context": "En un momento de transición",
-        "key_objects": ["Persona", "Puente de luz"],
-        "spatial_relationships": ["La persona está en el centro del puente"],
-        "continuity_links": ["La luz conecta con la escena anterior"],
-        "abstract_source": "Adaptación y aprendizaje",
-        "filmable_interpretation": (
-            "Una figura humana camina por un puente de luz sobre un paisaje "
-            "abstracto, con el suelo formado por patrones dinámicos"
-        ),
-        "visual_constraints": ["Sin texto legible"],
-        "visual_truth_status": "structured",
-    },
-    {
-        "scene": 2,
-        "text": "El cerebro se reorganiza.",
-        "visible_subject": "Cerebro humano en sección transversal",
-        "visible_action": "Conexiones neuronales brillando y formándose",
-        "visible_environment": "Entorno estéril de laboratorio con luces frías",
-        "time_context": "En tiempo real",
-        "key_objects": ["Cerebro humano", "Neuronas luminosas"],
-        "spatial_relationships": [
-            "Las neuronas se extienden desde el centro del cerebro hacia sus bordes",
-        ],
-        "continuity_links": [],
-        "abstract_source": "Neuroplasticidad",
-        "filmable_interpretation": (
-            "A cross-section of a human brain with glowing neurons forming "
-            "new connections"
-        ),
-        "visual_constraints": ["Sin texto legible"],
-        "visual_truth_status": "structured",
-    },
-    {
-        "scene": 3,
-        "text": "Una catedral en ruinas.",
-        "visible_subject": "Ancient cathedral ruins",
-        "visible_action": "Morning fog drifts between the columns",
-        "visible_environment": "Stone interior with broken vaults",
-        "time_context": "Dawn",
-        "key_objects": ["columns", "fog"],
-        "spatial_relationships": ["Columns frame the central nave"],
-        "continuity_links": ["Same cold palette as the previous scene"],
-        "abstract_source": "",
-        "filmable_interpretation": (
-            "Fog drifting through the nave of ancient cathedral ruins at dawn"
-        ),
-        "visual_constraints": [],
-        "visual_truth_status": "structured",
-    },
-    {
-        "scene": 4,
-        "text": "El tiempo se agota.",
-        "visible_subject": "An hourglass on a wooden table",
-        "visible_action": "Sand falls slowly",
-        "visible_environment": "Dark study lit by a single candle",
-        "time_context": "Night",
-        "key_objects": ["hourglass", "candle"],
-        "spatial_relationships": [],
-        "continuity_links": [],
-        "abstract_source": "El paso del tiempo",
-        "filmable_interpretation": "Sand falling through an hourglass by candlelight",
-        "visual_constraints": ["No text"],
-        "visual_truth_status": "structured",
-    },
-    {
-        "scene": 5,
-        "text": "La energía lo atraviesa todo.",
-        "visible_subject": "Electric plasma arcs",
-        "visible_action": "Arcs pulse between two metal spheres",
-        "visible_environment": "Dark laboratory",
-        "time_context": "",
-        "key_objects": ["metal spheres"],
-        "spatial_relationships": ["The arcs connect both spheres"],
-        "continuity_links": [],
-        "abstract_source": "",
-        "filmable_interpretation": "Electric plasma arcs pulsing between two metal spheres",
-        "visual_constraints": [],
-        "visual_truth_status": "structured",
-    },
-    {
-        "scene": 6,
-        "text": "El orden del universo.",
-        "visible_subject": "A golden mandala of light",
-        "visible_action": "The mandala rotates slowly",
-        "visible_environment": "Deep space",
-        "time_context": "",
-        "key_objects": ["mandala"],
-        "spatial_relationships": [],
-        "continuity_links": [],
-        "abstract_source": "Orden cósmico",
-        "filmable_interpretation": "A golden mandala of light rotating in deep space",
-        "visual_constraints": [],
-        "visual_truth_status": "structured",
-    },
-    {
-        "scene": 7,
-        "text": "Un valle en calma.",
-        "visible_subject": "Quiet valley",
-        "visible_action": "Dawn light spreads slowly",
-        "visible_environment": "Mountain landscape",
-        "time_context": "Dawn",
-        "key_objects": [],
-        "spatial_relationships": [],
-        "continuity_links": [],
-        "abstract_source": "",
-        "filmable_interpretation": "A quiet dawn over a mountain valley",
-        "visual_constraints": [],
-        "visual_truth_status": "structured",
-    },
-    {
-        "scene": 8,
-        "text": "Un inventor anciano estudia de noche.",
-        "visible_subject": "An elderly inventor",
-        "visible_action": "He studies an open book",
-        "visible_environment": "A dim workshop",
-        "time_context": "Night",
-        "key_objects": ["open book", "oil lamp"],
-        "spatial_relationships": ["The lamp lights the book"],
-        "continuity_links": [],
-        "abstract_source": "Curiosidad",
-        "filmable_interpretation": (
-            "An elderly inventor reads an open book by an oil lamp in a dim "
-            "workshop at night, with cinematic light and deep shadows."
-        ),
-        "visual_constraints": [],
-        "visual_truth_status": "structured",
-    },
 )
 
 
@@ -230,40 +94,12 @@ def _storyboard_prompts():
     return snapshots
 
 
-def _image_prompts():
-    from app.domain.adapters import StoryboardSceneAdapter
-    from app.modules.images.image_builder import ImageBuilder
-
-    snapshots = {}
-    for profile_format in FORMATS:
-        profile = {
-            "tone": "modo_conciencia",
-            "format": profile_format,
-            "video_style": {"width": 1080, "height": 1920},
-        }
-        builder = ImageBuilder(backend=object(), profile=profile)
-        for scene in IMAGE_SCENES:
-            storyboard_scene = StoryboardSceneAdapter.from_visual_truth(
-                scene=dict(scene),
-                default_scene_number=scene["scene"],
-            )
-            metadata = builder._build_cinematic_runtime_metadata(
-                storyboard_scene=storyboard_scene,
-                profile=profile,
-            )
-            snapshots[f"image__{profile_format}__scene_{scene['scene']}"] = metadata[
-                "operational_prompt"
-            ]
-    return snapshots
-
-
 def assemble_prompt_snapshots(code_root=REPOSITORY_ROOT):
     """Every prompt case, assembled inside a temporary project root."""
     with snapshot_project(code_root):
         snapshots = {}
         for assemble in (
             _storyboard_prompts,
-            _image_prompts,
         ):
             snapshots.update(assemble())
         return snapshots
@@ -295,7 +131,6 @@ class PromptSnapshotTest(unittest.TestCase):
         names = assemble_prompt_snapshots().keys()
         for stage in (
             "storyboard__",
-            "image__",
         ):
             with self.subTest(stage=stage):
                 self.assertTrue(any(name.startswith(stage) for name in names))

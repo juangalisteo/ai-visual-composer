@@ -19,7 +19,7 @@ from app.modules.video.intro_outro import (
     IntroOutroPlan,
     IntroOutroSelection,
 )
-from app.modules.images.protagonist import load_protagonist
+from app.modules.images.image_source import load_own_photos
 from app.shared.operational_error import OperationalError
 from app.shared.profile_identity import (
     OperationalProfileKey,
@@ -72,7 +72,6 @@ class FakeConfigManager:
             "tone": "modo_conciencia",
             "format": "horizontal",
             "duration": 10,
-            "images": {"seed_mode": "fixed", "seed": 1000},
             "builders": {
                 "script": True,
                 "voice": True,
@@ -82,6 +81,8 @@ class FakeConfigManager:
                 "video": True,
             },
             "video_style": {
+                "width": 1920,
+                "height": 1080,
                 "fps": 30,
             },
         }
@@ -145,15 +146,18 @@ def fake_script_execute(*, output_script_path, **_):
 
 class ScriptOnlyModeTest(unittest.TestCase):
     def setUp(self):
-        # Each test runs from an empty folder: the real PROTAGONISTA texts
-        # (summary) and no ComfyUI cleanup (main.py) come from here.
-        catalog = load_protagonist(REPOSITORY_ROOT / "config" / "protagonist.json")
+        # Each test runs from an empty folder: the settings of «Mis fotos» come
+        # from here, and the photos are already in place.
+        coordinator = "app.modules.standard.execution_coordinator"
+        settings = load_own_photos(REPOSITORY_ROOT / "config" / "image_source.json")
         for target, options in (
+            (f"{coordinator}.load_own_photos", {"return_value": settings}),
+            (f"{coordinator}._photo_shape", {"return_value": "horizontales"}),
+            (f"{coordinator}.read_scenes", {"return_value": ()}),
             (
-                "app.modules.standard.execution_coordinator.load_protagonist",
-                {"return_value": catalog},
+                f"{coordinator}.StandardExecutionCoordinator._wait_for_photos",
+                {"return_value": ()},
             ),
-            ("main._clean_pending_comfyui_files", {}),
         ):
             patcher = patch(target, **options)
             patcher.start()
@@ -242,8 +246,8 @@ class ScriptOnlyModeTest(unittest.TestCase):
                         "app.modules.standard.execution_coordinator.StoryboardBuilder"
                     ) as storyboard_builder,
                     patch(
-                        "app.modules.standard.execution_coordinator.ImageBuilder"
-                    ) as image_builder,
+                        "app.modules.standard.execution_coordinator.build_own_photos_images"
+                    ) as build_images,
                     patch(
                         "app.modules.standard.execution_coordinator.VideoBuilder"
                     ) as video_builder,
@@ -282,7 +286,7 @@ class ScriptOnlyModeTest(unittest.TestCase):
                     storyboard_builder.return_value.build.return_value = Path(
                         "output/guion component/storyboard/storyboard.json"
                     )
-                    image_builder.return_value.build.return_value = Path(
+                    build_images.return_value = Path(
                         "output/guion component/images/images_manifest.json"
                     )
                     video_builder.return_value.build.return_value = Path(
@@ -321,7 +325,7 @@ class ScriptOnlyModeTest(unittest.TestCase):
                     video_builder.call_args.kwargs["config_manager"],
                     FakeConfigManager,
                 )
-                image_builder.return_value.build.assert_called_once()
+                build_images.assert_called_once()
                 storyboard_builder.return_value.build.assert_called_once()
                 subtitle_builder.return_value.build.assert_called_once()
                 audio_mixer.return_value.build.assert_called_once()
@@ -381,8 +385,8 @@ class ScriptOnlyModeTest(unittest.TestCase):
                         "app.modules.standard.execution_coordinator.StoryboardBuilder"
                     ) as storyboard_builder,
                     patch(
-                        "app.modules.standard.execution_coordinator.ImageBuilder"
-                    ) as image_builder,
+                        "app.modules.standard.execution_coordinator.build_own_photos_images"
+                    ) as build_images,
                     patch(
                         "app.modules.standard.execution_coordinator.VideoBuilder"
                     ) as video_builder,
@@ -400,7 +404,7 @@ class ScriptOnlyModeTest(unittest.TestCase):
                     storyboard_builder.return_value.build.return_value = Path(
                         "output/full without subtitles/storyboard/storyboard.json"
                     )
-                    image_builder.return_value.build.return_value = Path(
+                    build_images.return_value = Path(
                         "output/full without subtitles/images/images_manifest.json"
                     )
                     video_builder.return_value.build.return_value = final_video
@@ -474,8 +478,8 @@ class ScriptOnlyModeTest(unittest.TestCase):
                         "app.modules.standard.execution_coordinator.StoryboardBuilder"
                     ) as storyboard_builder,
                     patch(
-                        "app.modules.standard.execution_coordinator.ImageBuilder"
-                    ) as image_builder,
+                        "app.modules.standard.execution_coordinator.build_own_photos_images"
+                    ) as build_images,
                     patch(
                         "app.modules.standard.execution_coordinator.VideoBuilder"
                     ) as video_builder,
@@ -496,7 +500,7 @@ class ScriptOnlyModeTest(unittest.TestCase):
                     storyboard_builder.return_value.build.return_value = Path(
                         "output/full test/storyboard/storyboard.json"
                     )
-                    image_builder.return_value.build.return_value = Path(
+                    build_images.return_value = Path(
                         "output/full test/images/images_manifest.json"
                     )
                     video_builder.return_value.build.return_value = Path(

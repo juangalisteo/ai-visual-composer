@@ -3,7 +3,7 @@
 «Sobrescribir» and «Poner otro nombre» only answer: main.py overwrites once
 the request is complete. «Eliminar output» asks «1. Sí · 2. No» once, with no
 default answer; only «Sí» deletes every project of output/ but
-default_project and then empties the folders this program leaves in ComfyUI.
+default_project.
 Texts: config/existing_project.json (app/managers/output_deletion.py).
 """
 
@@ -13,7 +13,6 @@ from app.managers.output_deletion import (
     ProjectInUseError,
     load_existing_project_settings,
 )
-from app.shared.comfyui_files import clean_program_folders, load_comfyui_settings
 
 
 class ExistingProjectSelection:
@@ -25,13 +24,11 @@ class ExistingProjectSelection:
         on_cancel,
         settings_loader=load_existing_project_settings,
         projects=None,
-        comfyui_cleanup=None,
     ):
         self._terminal = terminal
         self._on_cancel = on_cancel
         self._settings_loader = settings_loader
         self._projects = projects or OutputProjects()
-        self._comfyui_cleanup = comfyui_cleanup or _clean_comfyui
 
     def _write(self, message, writer):
         (writer or self._terminal.write)(message)
@@ -97,8 +94,3 @@ class ExistingProjectSelection:
                 ),
                 writer,
             )
-        self._comfyui_cleanup()
-
-
-def _clean_comfyui():
-    clean_program_folders(load_comfyui_settings())

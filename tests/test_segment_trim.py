@@ -197,17 +197,12 @@ DECLARED = {
 
 
 def test_declared_values_are_read():
-    assert parse_segment_trim({"segment_trim": dict(DECLARED)}, required=True) == TRIM
-    assert parse_segment_trim({"segment_trim": dict(DECLARED)}, required=False) == TRIM
+    assert parse_segment_trim({"segment_trim": dict(DECLARED)}) == TRIM
 
 
-def test_an_optional_block_that_is_absent_means_no_trim():
-    assert parse_segment_trim({}, required=False) is None
-
-
-def test_a_required_block_that_is_absent_is_a_configuration_error():
+def test_a_block_that_is_absent_is_a_configuration_error():
     with pytest.raises(TtsVoiceConfigurationError) as error:
-        parse_segment_trim({}, required=True)
+        parse_segment_trim({})
 
     assert str(error.value) == "backend_options.segment_trim debe ser un objeto; se recibió None."
 
@@ -217,14 +212,14 @@ def test_every_value_is_required(missing):
     block = {key: value for key, value in DECLARED.items() if key != missing}
 
     with pytest.raises(TtsVoiceConfigurationError) as error:
-        parse_segment_trim({"segment_trim": block}, required=False)
+        parse_segment_trim({"segment_trim": block})
 
     assert str(error.value) == f"backend_options.segment_trim debe declarar {missing}."
 
 
 def test_unknown_keys_are_rejected():
     with pytest.raises(TtsVoiceConfigurationError, match="no admite las claves: otra"):
-        parse_segment_trim({"segment_trim": {**DECLARED, "otra": 1}}, required=True)
+        parse_segment_trim({"segment_trim": {**DECLARED, "otra": 1}})
 
 
 @pytest.mark.parametrize(
@@ -246,7 +241,7 @@ def test_unknown_keys_are_rejected():
 )
 def test_values_out_of_range_are_rejected(key, value, message):
     with pytest.raises(TtsVoiceConfigurationError) as error:
-        parse_segment_trim({"segment_trim": {**DECLARED, key: value}}, required=True)
+        parse_segment_trim({"segment_trim": {**DECLARED, key: value}})
 
     assert str(error.value) == f"backend_options.segment_trim.{key} {message}"
 
@@ -254,7 +249,7 @@ def test_values_out_of_range_are_rejected(key, value, message):
 def test_edge_values_are_accepted():
     block = {"threshold_db": -0.5, "window_seconds": 1, "keep_seconds": 1, "min_sound_seconds": 0}
 
-    assert parse_segment_trim({"segment_trim": block}, required=True) == SegmentTrim(
+    assert parse_segment_trim({"segment_trim": block}) == SegmentTrim(
         -0.5, 1.0, 1.0, 0.0
     )
 

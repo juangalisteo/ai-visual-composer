@@ -12,30 +12,39 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   «1. Guion · 2. Studio · 3. Traductor». Ya no están el guion escrito por la IA a
   partir de un tema (`input/tema.txt`), los clips de Wan ni la imagen o el clip
   sueltos de DISEÑO (`input/guion_imagen.txt`, `input/guion_video.txt`). GUION
-  hace siempre un vídeo con imágenes («Generar con IA» o «Mis fotos»), así que ya
-  no pregunta DESTINO: después de Guion sale MODO. Sus demás menús, STUDIO y
-  TRADUCTOR no cambian. Salen también los perfiles `imagen` y `video`, el workflow
+  ya no pregunta DESTINO: después de Guion sale MODO. STUDIO y TRADUCTOR no
+  cambian. Salen también los perfiles `imagen` y `video`, el workflow
   y los prompts de Wan, los prompts del guion y la sección `script` de
   `config/ai.json`. La versión completa está en la
   [Release v3.2.0](https://github.com/juangalisteo/ai-visual-composer/releases/tag/v3.2.0).
+- **El programa deja de generar imágenes con IA.** GUION hace siempre el vídeo con
+  tus fotos («Mis fotos»): ya no salen IMÁGENES, CALIDAD DE IMAGEN ni
+  PROTAGONISTA, y ComfyUI (Flux, Turbo-Alpha y Flux Kontext) ya no hace falta para
+  nada. Salen los personajes, el control de desnudos (`nudenet`, también de
+  `requirements.txt`), los prompts de imagen, `config/comfyui*.json`,
+  `config/protagonist.json`, `images` de los perfiles de GUION, `image_guidance`
+  de `config/formats.json`, el menú de `config/image_source.json` y
+  `certification/`. La espera de las fotos queda en «1. Ya están las fotos» (`0`
+  cancela). «Eliminar output» ya no toca ComfyUI.
+- **Las voces de Kokoro (Alex y Dora).** VOZ queda en las voces clonadas,
+  Chatterbox, Piper Carlfm y Piper Davefx.
+- **El ritmo de las voces (`pacing`)**, un dato que ya no usaba nada: un documento
+  de voz que lo declare da error de configuración, como con cualquier clave que no
+  existe.
 
 ### Añadido
 
 - **«Mis fotos»: el vídeo con tus fotos en lugar de imágenes hechas con IA.**
-  En GUION → Imagen y en IMAGEN, después de MÚSICA sale IMÁGENES: «Generar con
-  IA» (lo de siempre), «Mis fotos» y «Volver». Con «Mis fotos» no se preguntan
-  CALIDAD DE IMAGEN ni PROTAGONISTA, no se saca semilla y las escenas se cortan
-  sin pedir descripciones a Ollama. Tras el guion, la voz, los subtítulos y las
+  En «Proyecto completo» (con o sin subtítulos), las escenas se cortan sin pedir
+  descripciones a Ollama. Tras el guion, la voz, los subtítulos y las
   escenas, el programa crea `output/<proyecto>/mis_fotos/` con `escenas.txt`
   (número, tiempos y lo que se dice en cada escena), pide «Mete N fotos
   verticales (9:16)» (u «horizontales (16:9)», según el formato) «llamadas 1, 2,
-  3… (JPG o PNG)» y espera con «1. Ya están las fotos · 2. Volver». Si faltan,
+  3… (JPG o PNG)» y espera con «1. Ya están las fotos». Si faltan,
   sobran, se repiten, tienen otro nombre u otra extensión o no se abren, lo
   dice y vuelve a esperar. Cada foto se adapta al tamaño del formato
   (`video_style` del perfil: 1080×1920 o 1920×1080): se escala hasta cubrir el
-  cuadro y se recorta al centro, sin deformar. El vídeo se monta como siempre,
-  sin ComfyUI. «Volver» en la espera muestra IMÁGENES sin perder lo hecho:
-  «Generar con IA» pregunta allí la calidad y el protagonista y genera. Menú,
+  cuadro y se recorta al centro, sin deformar. El vídeo se monta como siempre. Los
   textos, extensiones y carpeta, en `config/image_source.json`. El registro
   dice «Imágenes: mis fotos (N)», y el resumen lo mismo, con el tiempo de
   espera.
@@ -81,15 +90,14 @@ Aquí se registran los cambios importantes de AI Visual Composer.
   «2027» se lee y se pinta «dos mil veintisiete»; «25 %», «veinticinco por
   ciento»; «10:30», «diez y media»; «1.º», «primero»; «21 veces», «veintiuna
   veces». La voz clonada leía mal algunos años escritos con cifras. Vale para
-  las 6 voces, los subtítulos de GUION, IMAGEN, VIDEO y TRADUCTOR, y lo que
+  todas las voces, los subtítulos de GUION y TRADUCTOR, y lo que
   escribe Whisper en STUDIO SOLO VIDEO y EXPORTAR SRT → TRANSCRIBIR. No cambian
   `guion.txt`, el `_en.srt` del TRADUCTOR ni un SRT tuyo (SRT + VIDEO, VIDEO +
   AUDIO | SRT y CONVERTIR). «mp3», «H2O» o «COVID-19» se quedan como están. Un
   número no se parte entre dos líneas o grupos si cabe entero. Palabras y listas,
   en `config/numbers_to_words.json`; casos, en `docs/SUBTITLES.md`, apartado 10.
 - **«AIVC | Modo Estándar», el estilo de subtítulos por defecto del sistema en
-  horizontal.** Es el único horizontal en GUION, IMAGEN, VIDEO, STUDIO y
-  TRADUCTOR: el que se llamaba «Modo Conciencia | Línea única», con la misma
+  horizontal.** Es el único horizontal en GUION, STUDIO y TRADUCTOR: el que se llamaba «Modo Conciencia | Línea única», con la misma
   letra, tamaño, posición, sombra y cortes por frases (familia `aivc`, perfil
   `aivc_modo_estandar`). Salen del horizontal «Modo Conciencia | Línea única» y
   los dos de ESTILO ESTÁNDAR, «Línea única» y «Palabra por palabra»; los modos de
@@ -222,7 +230,7 @@ protagonista que se mantiene igual en todas sus escenas.
   - **Sin ruidos ni palabras cortadas:** ver «Corregido».
   - El nombre de la voz sale en el registro y en el resumen. Todo se declara
     en `config/cloned_voices.json`. **Uso responsable:** solo voces propias o
-    de alguien que haya dado su permiso (docs/VOICEOVER.md §10).
+    de alguien que haya dado su permiso (docs/VOICEOVER.md §9).
 - **«Mis personajes»: Hombre, Mujer, Alma y Juan, con retrato.** PROTAGONISTA
   → «Mis personajes» muestra «1. Hombre · 2. Mujer · 3. Alma · 4. Juan ·
   5. Volver». Cada ficha de `config/protagonist.json` declara su retrato en
@@ -276,14 +284,14 @@ protagonista que se mantiene igual en todas sus escenas.
   **Flux Kontext** (GGUF Q4_K_M) a partir del retrato, pidiendo que no mire a
   cámara ni copie la pose del retrato. Cada escena de Kontext tarda ~170 s en
   el portátil de 8 GB. Necesita el modelo y el nodo GGUF de ComfyUI
-  ([INSTALL.md](docs/INSTALL.md#flux-kontext-protagonista)); sin ellos, «Sí»
+  ([INSTALL.md](https://github.com/juangalisteo/ai-visual-composer/blob/v3.2.0/docs/INSTALL.md#flux-kontext-protagonista)); sin ellos, «Sí»
   se para con un error CONFIG antes de empezar.
 - **Clips con personas a más tamaño en VIDEO (vertical).** Las escenas con
   personas se generan con Wan a 576×1024 en vez de 448×800: la cara ya no
   cambia a lo largo del clip (unos 240 s por clip en vez de 135). Si a ese
   tamaño Wan se queda sin memoria, esa escena va con su imagen y un zoom suave
   en vez de parar el vídeo. Se declara en `people` del documento Wan
-  ([ARCHITECTURE.md §17](docs/ARCHITECTURE.md#17-limpieza-de-comfyui)).
+  ([ARCHITECTURE.md §17](https://github.com/juangalisteo/ai-visual-composer/blob/v3.2.0/docs/ARCHITECTURE.md)).
 - **Familia de subtítulos PREMIUM** (solo vertical, en GUION, IMAGEN, VIDEO y
   STUDIO; la última del menú FAMILIA), con dos perfiles:
   - **«Negrita con contorno»**: Montserrat Black en MAYÚSCULAS, blanca con
@@ -408,7 +416,7 @@ protagonista que se mantiene igual en todas sus escenas.
   descarga ahí. Vale para todos los sitios que usan Whisper: subtítulos de
   GUION, IMAGEN y VIDEO, STUDIO, EXPORTAR SRT → TRANSCRIBIR y el TRADUCTOR. El
   modelo (`medium`) y los subtítulos que salen no cambian. Ver
-  [INSTALL.md §11](docs/INSTALL.md#11-openai-whisper).
+  [INSTALL.md §7](docs/INSTALL.md#7-openai-whisper).
 
 ---
 
@@ -496,7 +504,7 @@ los temporales se quedan dentro del proyecto. Licencia GPL-3.0 o posterior.
   sola frase y de un largo razonable) y, si no vale, se pide otra vez esa
   frase, hasta 3 intentos. Ajustes en `config/translator.json` y en la sección
   `translator` de `config/ai.json`. Ver
-  [ARCHITECTURE.md §21](docs/ARCHITECTURE.md#21-traductor).
+  [ARCHITECTURE.md §19](docs/ARCHITECTURE.md#19-traductor).
 - TRADUCTOR, doblaje y vídeo final: la voz elegida lee cada frase donde
   empezaba en inglés; si no cabe en su hueco, se acelera sin cambiar el tono
   (hasta 1,25 veces) y, si aun así no cabe, retrasa las siguientes: nunca se
@@ -542,7 +550,7 @@ los temporales se quedan dentro del proyecto. Licencia GPL-3.0 o posterior.
   cada 30 s y «Clip 2/3 listo» al acabar cada uno.
 - Ajustes de Ollama en `config/ai.json`: `keep_alive`, modelo y razonamiento
   (`think`) del guion y opciones del storyboard, como el contexto (`num_ctx`).
-  Ver [ARCHITECTURE.md §19](docs/ARCHITECTURE.md#19-perfiles-y-configuración).
+  Ver [ARCHITECTURE.md §17](docs/ARCHITECTURE.md#17-perfiles-y-configuración).
 - Semilla opcional en cada voz (`seed` en `config/voice_configs/*.json`): con
   ella, Piper da el mismo audio byte a byte en cada ejecución, para rehacer un
   vídeo idéntico. Sin ella, todo sigue igual. Ver
@@ -553,7 +561,7 @@ los temporales se quedan dentro del proyecto. Licencia GPL-3.0 o posterior.
   sus pesos van en `models/tts/`, dentro del proyecto; rutas y ajustes en su
   documento de voz; admite la semilla (`seed`). Ver
   [VOICEOVER.md §7](docs/VOICEOVER.md#7-chatterbox-multilingual) e
-  [INSTALL.md §10](docs/INSTALL.md#10-voz-piper-onnx-chatterbox-y-kokoro).
+  [INSTALL.md §6](docs/INSTALL.md#6-voz-piper-onnx-y-chatterbox).
 - VIDEO + AUDIO | SRT: nueva opción «3. CORTAR EL VÍDEO DONDE ACABA EL AUDIO»
   en el menú AUDIO MÁS CORTO QUE EL VÍDEO, además de rellenar con silencio o
   con música: el vídeo dura lo que el audio. Ver
@@ -563,7 +571,7 @@ los temporales se quedan dentro del proyecto. Licencia GPL-3.0 o posterior.
   proceso aparte como Chatterbox, con su entorno y sus pesos en `models/tts/`;
   rutas, idioma (`lang_code`), voz y velocidad (`speed`) en su documento de voz;
   admiten la semilla (`seed`). Ver
-  [VOICEOVER.md §8](docs/VOICEOVER.md#8-kokoro).
+  [VOICEOVER.md §8](https://github.com/juangalisteo/ai-visual-composer/blob/v3.2.0/docs/VOICEOVER.md#8-kokoro).
 
 ### Cambiado
 
@@ -640,12 +648,12 @@ los temporales se quedan dentro del proyecto. Licencia GPL-3.0 o posterior.
   Los que dependen del tono tienen un archivo por tono y uno común. Si falta
   un archivo o un marcador, error de configuración con la ruta. Lo que llega a
   cada modelo no cambia. Ver
-  [ARCHITECTURE.md §19](docs/ARCHITECTURE.md#19-perfiles-y-configuración).
+  [ARCHITECTURE.md §17](docs/ARCHITECTURE.md#17-perfiles-y-configuración).
 - El prompt de cada imagen va en inglés y sin repeticiones: el storyboard
   escribe sus campos en inglés y la escena entra entera, desde la plantilla
   `prompts/image/scene.txt`, en vez de trozos de todos los campos partidos
   por las comas y recortados. La identidad visual no repite lo que ya dice la
-  escena. Ver [ARCHITECTURE.md §16](docs/ARCHITECTURE.md#16-imágenes).
+  escena. Ver [ARCHITECTURE.md §16](https://github.com/juangalisteo/ai-visual-composer/blob/v3.2.0/docs/ARCHITECTURE.md#16-imágenes).
 - El storyboard ya no propone objetos con letras (libros abiertos, periódicos,
   carteles, pantallas…); si alguno llega al prompt de la imagen, se cambia por
   su sustituto de `prompts/image/text_free_objects.json`.
@@ -659,7 +667,7 @@ los temporales se quedan dentro del proyecto. Licencia GPL-3.0 o posterior.
   `motion_intent_builder.py` a `prompts/video/motion.json` y
   `motion_storyboard_field.txt`; lo que llega a Wan no cambia. Si falta un
   archivo, un texto o un marcador, error de configuración con la ruta. Ver
-  [ARCHITECTURE.md §17](docs/ARCHITECTURE.md#17-limpieza-de-comfyui).
+  [ARCHITECTURE.md §17](https://github.com/juangalisteo/ai-visual-composer/blob/v3.2.0/docs/ARCHITECTURE.md).
 - Las restricciones de estabilidad de la imagen de origen de cada clip de Wan
   (conservar composición, geometría e identidad) pasan de
   `source_image_analysis.py` a `prompts/video/motion.json`
@@ -668,7 +676,7 @@ los temporales se quedan dentro del proyecto. Licencia GPL-3.0 o posterior.
   `Spanish`) se declaran en `config/whisper.json` en vez de estar en el
   código; la transcripción no cambia. Si falta una clave, error de
   configuración con la ruta. Ver
-  [ARCHITECTURE.md §19](docs/ARCHITECTURE.md#19-perfiles-y-configuración).
+  [ARCHITECTURE.md §17](docs/ARCHITECTURE.md#17-perfiles-y-configuración).
 
 - El programa borra de ComfyUI lo que deja en él (cada imagen de Flux, la
   copia de la imagen de cada clip y sus fotogramas) en cuanto lo ha copiado al
@@ -676,7 +684,7 @@ los temporales se quedan dentro del proyecto. Licencia GPL-3.0 o posterior.
   `cleanup_after_copy` en `config/comfyui.json`, que declara también las
   carpetas `input/` y `output/` de ComfyUI. Si un borrado falla, la terminal lo
   avisa y la ejecución sigue (antes, un fallo al limpiar la copia de la imagen
-  paraba el clip). Ver [ARCHITECTURE.md §19](docs/ARCHITECTURE.md#19-perfiles-y-configuración).
+  paraba el clip). Ver [ARCHITECTURE.md §17](docs/ARCHITECTURE.md#17-perfiles-y-configuración).
 - La corrección de extensión del guion por tema dice «Esa extensión es el
   presupuesto temporal…» en vez de hablar de un límite (cambia el texto que
   llega a Ollama, en `prompts/templates/script.txt`).
@@ -707,7 +715,7 @@ los temporales se quedan dentro del proyecto. Licencia GPL-3.0 o posterior.
   `models/whisper/_cache/triton` y `models/whisper/_cache/cuda`), y no en
   `~/.triton/cache` ni en `%APPDATA%\NVIDIA\ComputeCache`. Si falta una de las
   dos claves, error CONFIG. Ver
-  [INSTALL.md §12](docs/INSTALL.md#12-entorno-de-referencia-validado-en-windows-triton).
+  [INSTALL.md §8](docs/INSTALL.md#8-entorno-de-referencia-validado-en-windows-triton).
 
 ### Corregido
 
@@ -733,7 +741,7 @@ los temporales se quedan dentro del proyecto. Licencia GPL-3.0 o posterior.
   los planos YUV (que también mezclaban el color). El formato de la mezcla y
   las opciones de la conversión están en `config/video.json` (`layer_blend`);
   sin el archivo o una clave, error CONFIG con la ruta. Ver
-  [ARCHITECTURE.md §18](docs/ARCHITECTURE.md#18-composición-del-vídeo-final).
+  [ARCHITECTURE.md §16](docs/ARCHITECTURE.md#16-composición-del-vídeo-final).
 - Un proyecto que ya existe no se sobrescribe sin avisar: si
   `output/<proyecto>/` ya existe, el menú PROYECTO pregunta «1. Sobrescribir»
   (se borra solo esa carpeta) o «2. Poner otro nombre»; si el nombre es nuevo,

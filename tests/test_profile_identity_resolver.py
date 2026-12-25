@@ -787,7 +787,6 @@ class ProfileIdentityResolverTest(unittest.TestCase):
         paths = (
             Path("main.py"),
             *Path("app").rglob("*.py"),
-            *Path("certification").rglob("*.py"),
         )
 
         for path in paths:

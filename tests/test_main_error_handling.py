@@ -360,7 +360,6 @@ class MainErrorHandlingTest(unittest.TestCase):
                 "main.run_application",
                 side_effect=error,
             ),
-            patch("main._clean_pending_comfyui_files"),
             patch("builtins.print") as print_mock,
         ):
             controller_mock.return_value.run.return_value = self.guion_request()
@@ -521,7 +520,7 @@ class MainErrorHandlingTest(unittest.TestCase):
             inspect.getsource(main.main)
             + inspect.getsource(main._present_unexpected_error)
         ).lower()
-        for forbidden_name in ("ffmpeg", "comfyui", "ollama"):
+        for forbidden_name in ("ffmpeg", "ollama"):
             self.assertNotIn(forbidden_name, boundary_source)
 
     def test_studio_export_empty_input_is_user_visible_without_starting_runtime(self):

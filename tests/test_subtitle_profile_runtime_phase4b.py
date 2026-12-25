@@ -349,7 +349,6 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
         paths = (
             Path("main.py"),
             *Path("app").rglob("*.py"),
-            *Path("certification").rglob("*.py"),
         )
         forbidden = (
             "MC_SUBTITLE_CONFIG",

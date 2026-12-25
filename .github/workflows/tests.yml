@@ -1,6 +1,6 @@
 # Pruebas automáticas (fase F, lote F-7).
 # Solo comprueba: ruff y la suite de pytest. No cambia nada del repositorio.
-# Recursos fuera de Git (FFmpeg, voces Piper, ComfyUI, Ollama) no están: sus tests se omiten con guardas.
+# Recursos fuera de Git (FFmpeg, voces Piper, Ollama) no están: sus tests se omiten con guardas.
 name: Pruebas
 
 on:
@@ -55,15 +55,6 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r $ciRequirements ruff==0.17.5
           python -m pip list
-
-      # El modelo de models/ (fuera de Git) es el mismo archivo que trae el paquete nudenet.
-      - name: Copiar el modelo NudeNet del paquete instalado
-        run: |
-          $source = python -c "import importlib.util, pathlib; print(pathlib.Path(importlib.util.find_spec('nudenet').origin).parent / '320n.onnx')"
-          if (-not (Test-Path $source)) { throw "No se encuentra $source" }
-          New-Item -ItemType Directory -Force models/visual_safety | Out-Null
-          Copy-Item $source models/visual_safety/nudenet-320n.onnx
-          Get-FileHash models/visual_safety/nudenet-320n.onnx -Algorithm SHA256
 
       - name: Revisar el código con ruff
         run: ruff check --no-fix

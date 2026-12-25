@@ -68,20 +68,14 @@ from app.shared.config_manager import ConfigManager
 from app.shared.operational_error import OperationalError, create_operational_error
 from tests.test_execution_request import _operational_key
 from tests.test_menu_helpers import MenuAnswers
-from app.modules.images.image_source import ImageSourceOption
-from app.modules.images.protagonist import ProtagonistMenuOption
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 PROJECT_SETTINGS = REPOSITORY_ROOT / CLONED_VOICES_SETTINGS_PATH
-NO_PROTAGONIST = ProtagonistMenuOption(kind="none", label="No")
-GENERATE_WITH_AI = ImageSourceOption(kind="generate", label="Generar con IA")
 SERIES_MENU = [
     "1. Chatterbox (natural, GPU)",
     "2. Piper Carlfm (rápida, CPU)",
     "3. Piper Davefx (rápida, CPU)",
-    "4. Kokoro Alex (rápida, GPU)",
-    "5. Kokoro Dora (rápida, GPU)",
 ]
 RATE = 24_000
 
@@ -139,7 +133,7 @@ def _config_error(tmp_path, **changes):
 # --- config/cloned_voices.json -----------------------------------------------
 
 
-def test_project_declares_the_folder_first_position_label_and_measured_voice():
+def test_project_declares_the_folder_first_position_label_and_voice():
     document = _project_document()
     settings = load_cloned_voice_settings(PROJECT_SETTINGS, REPOSITORY_ROOT)
 
@@ -151,7 +145,6 @@ def test_project_declares_the_folder_first_position_label_and_measured_voice():
     assert settings.min_reference_seconds == document["min_reference_seconds"]
     voice = document["voice"]
     assert voice["backend_key"] == "chatterbox_multilingual"
-    assert set(voice["pacing"]) == {"letters_per_second", "words_per_second"}
     assert set(voice["loudness"]) == {
         "integrated_lufs",
         "true_peak_dbtp",
@@ -182,8 +175,6 @@ def test_cloned_voice_keeps_the_synthesis_of_the_built_in_chatterbox():
     assert trim["min_sound_seconds"] < built_in_trim["min_sound_seconds"]
     assert voice["prosody"] == built_in["prosody"]
     assert voice["language"] == built_in["language"]
-    # Its own pace (CV0: the cloned voice reads slower).
-    assert voice["pacing"] != built_in["pacing"]
     assert "loudness" not in built_in
 
 
@@ -273,14 +264,13 @@ def test_voice_template_cannot_declare_what_each_recording_gives(tmp_path, field
     assert f"«{field}»" in context.user_message
 
 
-@pytest.mark.parametrize("field", ("pacing", "loudness"))
-def test_voice_template_must_declare_its_pace_and_level(tmp_path, field):
+def test_voice_template_must_declare_its_level(tmp_path):
     voice = _project_document()["voice"]
-    del voice[field]
+    del voice["loudness"]
 
     context = _config_error(tmp_path, voice=voice)
 
-    assert f"«{field}»" in context.user_message
+    assert "«loudness»" in context.user_message
 
 
 def test_voice_template_cannot_declare_the_reference(tmp_path):
@@ -296,10 +286,7 @@ def test_voice_template_cannot_declare_the_reference(tmp_path):
     ("change", "expected"),
     (
         ({"prosody": {"speaking_rate": 1.0, "volume_gain_db": 0.0, "tono": 1}}, "tono"),
-        (
-            {"pacing": {"letters_per_second": 0, "words_per_second": 3}},
-            "letters_per_second",
-        ),
+        ({"pacing": {"words_per_second": 3}}, "pacing"),
         (
             {
                 "loudness": {
@@ -391,9 +378,6 @@ def test_configuration_of_a_cloned_voice_uses_its_recording(tmp_path):
         "audio_path": "test_voices/Prueba.wav"
     }
     voice = _project_document()["voice"]
-    assert (
-        configuration.pacing.letters_per_second == voice["pacing"]["letters_per_second"]
-    )
     assert configuration.loudness == parse_loudness(voice["loudness"])
 
 
@@ -516,7 +500,7 @@ def test_cloned_voices_can_go_last(tmp_path):
     ).select_voice_config()
 
     assert selected == ClonedVoiceChoice("Juan")
-    assert terminal.messages == ["\nVOZ\n", *SERIES_MENU, "6. Juan (voz clonada)"]
+    assert terminal.messages == ["\nVOZ\n", *SERIES_MENU, "4. Juan (voz clonada)"]
 
 
 def test_without_recordings_the_menu_is_the_one_of_always(tmp_path):
@@ -530,11 +514,11 @@ def test_without_recordings_the_menu_is_the_one_of_always(tmp_path):
 
 def test_a_built_in_voice_is_still_chosen_by_its_technical_id(tmp_path):
     _write_wav(tmp_path / "test_voices" / "Juan.wav", 0.1)
-    terminal = MenuAnswers("Kokoro Dora (rápida, GPU)")
+    terminal = MenuAnswers("Piper Davefx (rápida, CPU)")
 
     selected = _options(terminal, _settings(tmp_path)).select_voice_config()
 
-    assert selected == "kokoro_dora"
+    assert selected == "piper_davefx"
 
 
 def test_menu_reports_an_invalid_settings_file_as_config_error(tmp_path):
@@ -578,9 +562,6 @@ def _controller(terminal, settings, pipeline_mode="full"):
     )
     controller.select_music_category = Mock(return_value=None)
     controller.select_overlays_mode = Mock(return_value="off")
-    controller.select_image_source = Mock(return_value=GENERATE_WITH_AI)
-    controller.select_image_quality = Mock(return_value="normal")
-    controller.select_protagonist = Mock(return_value=NO_PROTAGONIST)
     controller.select_intro_outro = Mock(return_value=None)
     controller.ask_project = Mock(return_value=("Proyecto", False))
     return controller
@@ -1308,7 +1289,7 @@ def test_a_built_in_voice_is_not_loaded_before_the_project():
         def get_tts_voice_configuration(self):
             events.append("voice")
 
-        def get_ai_config(self):
+        def get_profile_config(self):
             raise RuntimeError("parar aquí")
 
     class _Project:

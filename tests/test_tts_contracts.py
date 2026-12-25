@@ -241,7 +241,7 @@ class TtsContractsTest(unittest.TestCase):
 
         source = inspect.getsource(tts_contracts).lower()
         for forbidden in (
-            "kokoro",
+            "chatterbox",
             "piper",
             "projectmanager",
             "display_name",

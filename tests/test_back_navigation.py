@@ -11,8 +11,6 @@ from app.controllers.interaction.back_navigation import (
     load_menu_navigation,
 )
 from app.controllers.run_controller import RunController
-from app.modules.images.image_source import ImageSourceOption
-from app.modules.images.protagonist import MENU_CHARACTERS, load_protagonist
 from app.shared.operational_error import OperationalError
 from tests.test_execution_request import _operational_key
 from tests.test_menu_helpers import option_number
@@ -213,19 +211,10 @@ def test_volver_in_the_first_step_shows_the_main_menu_again():
     assert request.route.pipeline_mode == "audio"
 
 
-def test_volver_in_my_characters_and_in_a_yes_no_step():
-    catalog = load_protagonist()
-    characters = next(
-        option.label for option in catalog.menu if option.kind == MENU_CHARACTERS
-    )
-    first = catalog.character_options()[0]
+def test_volver_in_a_yes_no_step():
     controller, screen = _controller(
         "Guion",
         "Proyecto completo",
-        characters,
-        "Volver",
-        characters,
-        first.label,
         "No",
         "Volver",
         "No",
@@ -236,28 +225,17 @@ def test_volver_in_my_characters_and_in_a_yes_no_step():
     )
     controller.select_voice_config = Mock(return_value="piper_davefx")
     controller.select_music_category = Mock(return_value=None)
-    controller.select_image_source = Mock(
-        return_value=ImageSourceOption(kind="generate", label="Generar con IA")
-    )
-    controller.select_image_quality = Mock(return_value="normal")
 
     request = controller.run()
 
     assert screen.titles() == [
         "AI VISUAL COMPOSER",
         "MODO",
-        "PROTAGONISTA",
-        catalog.characters_menu.title,
-        "PROTAGONISTA",
-        catalog.characters_menu.title,
         "OVERLAYS",
         "INTRO / OUTRO",
         "OVERLAYS",
         "INTRO / OUTRO",
     ]
-    # «Mis personajes» has one «Volver» only, the one of every menu.
-    assert screen.menus[3].count("Volver") == 1
-    assert screen.menus[6].splitlines()[-1] == "3. Volver"
-    assert request.route.protagonist == first.character_id
+    assert screen.menus[2].splitlines()[-1] == "3. Volver"
     assert request.route.overlays_mode == "off"
     assert request.route.intro_outro_plan is None

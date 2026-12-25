@@ -10,10 +10,6 @@ from app.providers.ollama_settings import ollama_call_settings
 # Section of config/ai.json with the storyboard's model, think and options
 # (num_ctx: the storyboard prompt grows with the number of scenes).
 STORYBOARD_AI_TASK = "storyboard"
-# Field of each scene with PROTAGONISTA: Sí (J2): true when it shows the
-# protagonist. The schema forbids any other field, so it must be declared
-# here too, not only asked in the prompt.
-PROTAGONIST_FIELD = "uses_protagonist"
 
 
 @dataclass(frozen=True)
@@ -28,11 +24,11 @@ class StoryboardRequestPolicy:
     )
 
     @classmethod
-    def from_settings(cls, settings, protagonist=False):
+    def from_settings(cls, settings):
         """Structured output plus what ``config/ai.json`` declares."""
         return cls(
             OllamaRequestPolicy(
-                format=storyboard_response_schema(protagonist),
+                format=storyboard_response_schema(),
                 think=(
                     False
                     if settings.think is None
@@ -43,11 +39,8 @@ class StoryboardRequestPolicy:
         )
 
 
-def storyboard_response_schema(protagonist=False):
-    """Return the existing PromptEngine storyboard response shape.
-
-    With ``protagonist`` each scene also requires ``uses_protagonist``.
-    """
+def storyboard_response_schema():
+    """Return the existing PromptEngine storyboard response shape."""
     text_fields = (
         "visible_subject",
         "visible_action",
@@ -92,11 +85,6 @@ def storyboard_response_schema(protagonist=False):
         *text_fields,
         *sequence_fields,
     ]
-    if protagonist:
-        properties[PROTAGONIST_FIELD] = {
-            "type": "boolean",
-        }
-        required.append(PROTAGONIST_FIELD)
     return {
         "type": "array",
         "items": {
@@ -115,7 +103,6 @@ class StoryboardAIBuilder:
         ai_config,
         provider=None,
         request_policy=None,
-        protagonist=False,
     ):
         settings = ollama_call_settings(
             ai_config,
@@ -129,7 +116,6 @@ class StoryboardAIBuilder:
             request_policy
             or StoryboardRequestPolicy.from_settings(
                 settings,
-                protagonist=protagonist,
             )
         )
         if not isinstance(self.request_policy, StoryboardRequestPolicy):

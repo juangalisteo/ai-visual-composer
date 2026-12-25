@@ -41,14 +41,10 @@ class StoryboardBuilder:
         config_manager=None,
         project=None,
         format_catalog=None,
-        protagonist=None,
     ):
         self.config_manager = config_manager
         self.project = project
         self.format_catalog = format_catalog
-        # ProtagonistChoice of PROTAGONISTA: Sí (J2): the storyboard marks
-        # «uses_protagonist» in each scene. None: the storyboard of always.
-        self.protagonist = protagonist
 
     def build(
         self,
@@ -226,36 +222,17 @@ class StoryboardBuilder:
         ai_config
     ):
         """The scenes with what each one shows, as Ollama describes them."""
-        # PROTAGONISTA: Sí only adds arguments: with «No» every call is the
-        # one of always.
-        protagonist_options = (
-            {}
-            if self.protagonist is None
-            else {"protagonist": True}
-        )
-        prompt_options = (
-            {}
-            if self.protagonist is None
-            else {
-                "protagonist_description": (
-                    self.protagonist.character.description
-                ),
-            }
-        )
-
         prompt = (
             PromptEngine()
             .build_storyboard_prompt(
                 scenes=base_scenes,
                 profile=profile,
-                **prompt_options,
             )
         )
 
         raw_response = (
             StoryboardAIBuilder(
                 ai_config,
-                **protagonist_options,
             )
             .build(
                 prompt
@@ -274,7 +251,6 @@ class StoryboardBuilder:
             .validate(
                 visual_scenes=parsed_response,
                 expected_scene_count=len(base_scenes),
-                **protagonist_options,
             )
         )
 

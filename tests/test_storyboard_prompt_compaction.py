@@ -14,7 +14,6 @@ from app.providers.ollama_provider import (
     OllamaResponseMetadata,
 )
 from app.shared.config_manager import ConfigManager
-from app.shared.prompt_metrics import estimate_conservative_tokens
 
 
 class StoryboardPromptCompactionTest(unittest.TestCase):
@@ -77,10 +76,6 @@ class StoryboardPromptCompactionTest(unittest.TestCase):
         )[1]
 
         self.assertEqual(one_scene_example, nine_scene_example)
-        self.assertEqual(
-            estimate_conservative_tokens(one_scene_example),
-            estimate_conservative_tokens(nine_scene_example),
-        )
 
     def test_builder_with_fake_provider_preserves_multi_scene_contract(self):
         response = json.dumps(

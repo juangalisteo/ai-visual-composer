@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from app.modules.audio.voice_configuration import (
-    SpeechPacing,
     TtsVoiceConfiguration,
     load_tts_voice_configuration,
 )
@@ -87,8 +86,6 @@ def test_piper_voice_documents_are_unique_native_baselines_and_resolve_by_backen
     )
     assert tuple(path.stem for path in sorted(VOICE_CONFIGS_PATH.glob("*.json"))) == (
         "chatterbox_multilingual",
-        "kokoro_alex",
-        "kokoro_dora",
         "piper_carlfm",
         "piper_davefx",
     )
@@ -227,69 +224,12 @@ def test_current_voice_documents_declare_sentence_and_paragraph_pauses():
         assert prosody.paragraph_pause_seconds == 0.35
 
 
-def test_current_voice_documents_declare_their_measured_pacing():
-    for stem in ("piper_davefx", "piper_carlfm"):
-        pacing = load_tts_voice_configuration(_document(stem)).pacing
-
-        assert isinstance(pacing, SpeechPacing)
-        assert pacing.letters_per_second > pacing.words_per_second > 0
-
-
-def test_voice_document_without_pacing_has_no_pacing():
+def test_the_removed_pacing_is_an_unknown_field():
     document = _document()
-    del document["pacing"]
+    document["pacing"] = {"letters_per_second": 13.0, "words_per_second": 2.5}
 
-    assert load_tts_voice_configuration(document).pacing is None
-
-
-def test_pacing_is_parsed_as_declared_data():
-    document = _document()
-    document["pacing"] = {"letters_per_second": 12.5, "words_per_second": 2.25}
-
-    assert load_tts_voice_configuration(document).pacing == SpeechPacing(
-        letters_per_second=12.5,
-        words_per_second=2.25,
-    )
-
-
-@pytest.mark.parametrize(
-    ("pacing", "message"),
-    (
-        (
-            "rápido",
-            "pacing debe ser un objeto con letters_per_second y words_per_second",
-        ),
-        ({"letters_per_second": 13.0}, "pacing debe declarar words_per_second"),
-        (
-            {"letters_per_second": 13.0, "words_per_second": 2.5, "speed": 1},
-            "pacing no admite las claves: speed",
-        ),
-        (
-            {"letters_per_second": 0, "words_per_second": 2.5},
-            "pacing.letters_per_second debe ser un número mayor que cero",
-        ),
-        (
-            {"letters_per_second": 13.0, "words_per_second": -1},
-            "pacing.words_per_second debe ser un número mayor que cero",
-        ),
-        (
-            {"letters_per_second": "13", "words_per_second": 2.5},
-            "pacing.letters_per_second debe ser un número",
-        ),
-        (
-            {"letters_per_second": True, "words_per_second": 2.5},
-            "pacing.letters_per_second debe ser un número",
-        ),
-    ),
-)
-def test_invalid_pacing_is_rejected_with_spanish_message(pacing, message):
-    document = _document()
-    document["pacing"] = pacing
-
-    with pytest.raises(TtsVoiceConfigurationError) as error:
+    with pytest.raises(ValueError, match="pacing"):
         load_tts_voice_configuration(document)
-
-    assert message in str(error.value)
 
 
 def test_current_voice_documents_share_the_same_slower_length_scale():
@@ -416,8 +356,8 @@ def test_invalid_explicit_voice_override_preserves_the_configuration_error():
     assert isinstance(error.value.__cause__, FileNotFoundError)
 
 
-@pytest.mark.parametrize("legacy_stem", ("femenina", "masculina", "masculina_santa"))
-def test_removed_kokoro_voice_override_preserves_the_configuration_error(legacy_stem):
+@pytest.mark.parametrize("legacy_stem", ("femenina", "masculina", "masculina_santa", "retired_voice"))
+def test_removed_voice_override_preserves_the_configuration_error(legacy_stem):
     with pytest.raises(OperationalError) as error:
         ConfigManager(voice_config_id=legacy_stem).get_tts_voice_configuration()
 

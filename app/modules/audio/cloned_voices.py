@@ -60,9 +60,9 @@ _REQUIRED_KEYS = (
 )
 # Each WAV gives these: the template of «voice» must not declare them.
 _PER_VOICE_FIELDS = ("voice_id", "display_name", "menu_order")
-# A cloned voice reads at its own pace and is brought to the level of the
-# built-in voices: the template must declare both.
-_REQUIRED_VOICE_FIELDS = ("pacing", "loudness")
+# A cloned voice is brought to the level of the built-in voices: the template
+# must declare it.
+_REQUIRED_VOICE_FIELDS = ("loudness",)
 _REFERENCE_OPTION = "reference"
 _OPERATION = "Preparar la voz clonada"
 _ACTION_RECORDING = (
@@ -285,7 +285,7 @@ def load_cloned_voice_settings(
         raise _config_error(
             f"En «{_display(path)}», «voice» debe declarar "
             f"{' y '.join(f'«{field}»' for field in missing)}: una voz clonada "
-            "lleva su propio ritmo medido y el volumen al que se iguala.",
+            "lleva el volumen al que se iguala.",
             f"Añada {' y '.join(f'«{field}»' for field in missing)} a «voice» "
             "(lea docs/VOICEOVER.md, «Voces clonadas»).",
             path,

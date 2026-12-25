@@ -66,11 +66,6 @@ class StoryboardComposer:
                 "visual_constraints": visual_truth["visual_constraints"],
                 "visual_truth_status": visual_truth["visual_truth_status"]
             }
-            # PROTAGONISTA: Sí (J2).
-            if "uses_protagonist" in visual_truth:
-                final_scene["uses_protagonist"] = (
-                    visual_truth["uses_protagonist"]
-                )
             final_scenes.append(final_scene)
 
         return final_scenes

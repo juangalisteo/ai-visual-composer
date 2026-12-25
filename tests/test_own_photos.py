@@ -1,4 +1,4 @@
-"""IMÁGENES «Mis fotos» (FOTOS): the owner's photos instead of ComfyUI."""
+"""«Mis fotos» (FOTOS): the owner's photos, the images of GUION."""
 
 import json
 from pathlib import Path
@@ -8,24 +8,16 @@ from unittest.mock import Mock, patch
 from PIL import Image
 import pytest
 
-from app.controllers.interaction.common_options import CommonOptions
 from app.controllers.interaction.own_photos_selection import OwnPhotosMenus
+from app.controllers.interaction.terminal import Terminal
 from app.controllers.run_controller import RunController
 from app.core.execution_request import StandardExecutionRequest
 from app.managers.pipeline_summary import PipelineSummary
 from app.managers.project_manager import ProjectManager
-from app.modules.images.image_quality import load_image_quality
-from app.modules.images.image_source import (
-    SOURCE_GENERATE,
-    SOURCE_OWN_PHOTOS,
-    ImageSourceOption,
-    load_image_source,
-)
+from app.modules.images.image_source import load_own_photos
 from app.modules.images.own_photos import (
-    GenerateInstead,
     PhotoCheck,
     PhotoScene,
-    PhotosReady,
     PhotosRequest,
     adapt_photo,
     build_own_photos_images,
@@ -33,19 +25,19 @@ from app.modules.images.own_photos import (
     read_scenes,
     write_scenes_file,
 )
-from app.modules.images.protagonist import ProtagonistMenuOption, load_protagonist
 from app.modules.standard.execution_coordinator import (
     StandardExecutionCoordinator,
     _final_image_size,
     _photo_shape,
 )
+from app.shared.error_context import ExitKind
 from app.shared.operational_error import OperationalError
 from tests.test_back_navigation import Screen
 from tests.test_execution_request import _operational_key
 from tests.test_storyboard_scene_timing import _build as _build_storyboard
 
 
-SETTINGS = load_image_source().own_photos
+SETTINGS = load_own_photos()
 COORDINATOR = "app.modules.standard.execution_coordinator"
 
 
@@ -62,19 +54,12 @@ def _photo(path, size, color=(40, 90, 160)):
 # --- config/image_source.json ---------------------------------------------------
 
 
-def test_the_repository_declares_the_images_menu_and_my_photos():
-    settings = load_image_source()
-
-    assert settings.menu_title == "IMÁGENES"
-    assert [(option.kind, option.label) for option in settings.options] == [
-        (SOURCE_GENERATE, "Generar con IA"),
-        (SOURCE_OWN_PHOTOS, "Mis fotos"),
-    ]
-    assert settings.own_photos.folder == "mis_fotos"
-    assert settings.own_photos.scenes_file == "escenas.txt"
-    assert {".jpg", ".png"} <= set(settings.own_photos.extensions)
-    assert settings.own_photos.photo_shape("portrait") == "verticales (9:16)"
-    assert settings.own_photos.photo_shape("landscape") == "horizontales (16:9)"
+def test_the_repository_declares_my_photos():
+    assert SETTINGS.folder == "mis_fotos"
+    assert SETTINGS.scenes_file == "escenas.txt"
+    assert {".jpg", ".png"} <= set(SETTINGS.extensions)
+    assert SETTINGS.photo_shape("portrait") == "verticales (9:16)"
+    assert SETTINGS.photo_shape("landscape") == "horizontales (16:9)"
 
 
 @pytest.mark.parametrize(
@@ -94,7 +79,7 @@ def test_the_repository_declares_the_images_menu_and_my_photos():
 )
 def test_the_size_and_the_words_come_from_the_chosen_format(profile_path, size, shape):
     profile = json.loads(Path(profile_path).read_text(encoding="utf-8"))
-    settings = load_image_source().own_photos
+    settings = load_own_photos()
 
     assert _final_image_size(profile) == size
     assert _photo_shape(settings, profile) == shape
@@ -117,7 +102,7 @@ def _without(document, *keys):
     [
         (lambda document: None, "Falta el archivo de configuración"),
         (lambda document: "{", "no es un JSON válido"),
-        (lambda document: _without(document, "menu"), "no declara «menu»"),
+        (lambda document: _without(document, "own_photos"), "no declara «own_photos»"),
         (
             lambda document: _without(document, "own_photos", "folder"),
             "no declara «own_photos.folder»",
@@ -125,26 +110,6 @@ def _without(document, *keys):
         (
             lambda document: _without(document, "own_photos", "texts", "request_line"),
             "no declara «own_photos.texts.request_line»",
-        ),
-        (
-            lambda document: {
-                **document,
-                "menu": {
-                    **document["menu"],
-                    "options": document["menu"]["options"][:1],
-                },
-            },
-            "le falta la opción «own_photos»",
-        ),
-        (
-            lambda document: {
-                **document,
-                "menu": {
-                    **document["menu"],
-                    "options": [{"option": "dummy_source", "label": "Dummy"}],
-                },
-            },
-            "debe ser «generate» u «own_photos»",
         ),
         (
             lambda document: {
@@ -185,7 +150,7 @@ def test_each_wrong_setting_is_a_spanish_config_error(tmp_path, change, message)
         )
 
     with pytest.raises(OperationalError) as caught:
-        load_image_source(path)
+        load_own_photos(path)
 
     assert caught.value.context.family == "CONFIG"
     assert message in caught.value.context.user_message
@@ -199,26 +164,7 @@ def test_an_orientation_without_words_is_a_config_error():
     assert "dummy_orientation" in caught.value.context.user_message
 
 
-def test_the_menu_texts_come_from_the_config(tmp_path):
-    document = _document()
-    document["menu"]["title"] = "TÍTULO DE PRUEBA"
-    document["menu"]["options"] = list(reversed(document["menu"]["options"]))
-    document["menu"]["options"][0]["label"] = "Opción de prueba"
-    path = tmp_path / "image_source.json"
-    path.write_text(json.dumps(document), encoding="utf-8")
-    lines = []
-
-    chosen = CommonOptions(
-        terminal=None,
-        on_cancel=None,
-        image_source_loader=lambda: load_image_source(path),
-    ).select_image_source(writer=lines.append, selector=lambda items: items[0])
-
-    assert lines == ["\nTÍTULO DE PRUEBA\n", "1. Opción de prueba", "2. Generar con IA"]
-    assert chosen.own_photos
-
-
-# --- the IMÁGENES menu at the start -------------------------------------------------
+# --- the menus of GUION -------------------------------------------------------------
 
 
 def _controller(*labels):
@@ -233,199 +179,48 @@ def _controller(*labels):
     return controller, screen
 
 
-def _quality_label():
-    return load_image_quality().modes[0].menu_label
-
-
-def _quality_id():
-    return load_image_quality().modes[0].mode_id
-
-
-def _no_protagonist_label():
-    return load_protagonist().menu[0].label
-
-
-def test_guion_asks_images_after_music_with_volver_last():
-    controller, screen = _controller(
-        "Guion",
-        "Proyecto completo",
-        "Sin música",
-        "Mis fotos",
-        "No",
-    )
-
-    controller.run()
-
-    assert screen.titles() == [
-        "AI VISUAL COMPOSER",
-        "MODO",
-        "MÚSICA",
-        "IMÁGENES",
-        "OVERLAYS",
-    ]
-    assert screen.menus[3].strip().splitlines() == [
-        "IMÁGENES",
-        "",
-        "1. Generar con IA",
-        "2. Mis fotos",
-        "3. Volver",
-    ]
-
-
-def test_my_photos_skips_image_quality_and_protagonist():
-    controller, screen = _controller(
-        "Guion",
-        "Proyecto completo",
-        "Sin música",
-        "Mis fotos",
-        "No",
-    )
+@pytest.mark.parametrize(
+    ("mode", "pipeline_mode"),
+    [
+        ("Proyecto completo", "full"),
+        ("Proyecto completo sin subtítulos", "full_without_subtitles"),
+    ],
+)
+def test_a_whole_video_goes_from_music_to_overlays(mode, pipeline_mode):
+    controller, screen = _controller("Guion", mode, "Sin música", "No")
 
     request = controller.run()
 
-    assert "CALIDAD DE IMAGEN" not in screen.titles()
-    assert "PROTAGONISTA" not in screen.titles()
-    assert request.route.own_photos is True
-    assert request.route.image_quality is None
-    assert request.route.protagonist is None
-    assert request.route.new_protagonist is False
-    assert request.route.overlays_mode == "off"
-
-
-def test_generate_with_ai_asks_and_builds_what_it_did_before():
-    controller, screen = _controller(
-        "Guion",
-        "Proyecto completo",
-        "Sin música",
-        "Generar con IA",
-        _quality_label(),
-        _no_protagonist_label(),
-        "No",
-    )
-
-    request = controller.run()
-
-    assert screen.titles() == [
-        "AI VISUAL COMPOSER",
-        "MODO",
-        "MÚSICA",
-        "IMÁGENES",
-        "CALIDAD DE IMAGEN",
-        "PROTAGONISTA",
-        "OVERLAYS",
-    ]
-    # The request of always: own_photos is not even given.
+    assert screen.titles() == ["AI VISUAL COMPOSER", "MODO", "MÚSICA", "OVERLAYS"]
     assert request.route == StandardExecutionRequest(
-        pipeline_mode="full",
+        pipeline_mode=pipeline_mode,
         voice_config_id="piper_davefx",
         music_category=None,
         overlays_mode="off",
         intro_outro_plan=None,
-        image_quality=_quality_id(),
-        protagonist=None,
-        new_protagonist=False,
     )
 
 
-def test_volver_in_images_shows_music_again():
+def test_volver_in_overlays_shows_music_again():
     controller, screen = _controller(
-        "Guion",
-        "Proyecto completo",
-        "Sin música",
-        "Volver",
-        "Sin música",
-        "Mis fotos",
-        "No",
+        "Guion", "Proyecto completo", "Sin música", "Volver", "Sin música", "No"
     )
 
-    request = controller.run()
+    controller.run()
 
-    assert screen.titles()[2:] == [
-        "MÚSICA",
-        "IMÁGENES",
-        "MÚSICA",
-        "IMÁGENES",
-        "OVERLAYS",
-    ]
-    assert request.route.own_photos is True
-
-
-def test_volver_after_my_photos_shows_images_again():
-    controller, screen = _controller(
-        "Guion",
-        "Proyecto completo",
-        "Sin música",
-        "Mis fotos",
-        "Volver",
-        "Generar con IA",
-        _quality_label(),
-        _no_protagonist_label(),
-        "No",
-    )
-
-    request = controller.run()
-
-    assert screen.titles()[2:] == [
-        "MÚSICA",
-        "IMÁGENES",
-        "OVERLAYS",
-        "IMÁGENES",
-        "CALIDAD DE IMAGEN",
-        "PROTAGONISTA",
-        "OVERLAYS",
-    ]
-    assert request.route.own_photos is False
-
-
-def test_guion_without_subtitles_also_asks_images():
-    controller, screen = _controller(
-        "Guion",
-        "Proyecto completo sin subtítulos",
-        "Sin música",
-        "Mis fotos",
-        "No",
-    )
-
-    request = controller.run()
-
-    assert "IMÁGENES" in screen.titles()
-    assert request.route.pipeline_mode == "full_without_subtitles"
-    assert request.route.own_photos is True
+    assert screen.titles()[2:] == ["MÚSICA", "OVERLAYS", "MÚSICA", "OVERLAYS"]
 
 
 @pytest.mark.parametrize(
     "mode",
     ["Solo audio", "Audio + subtítulos", "Audio + subtítulos + storyboard"],
 )
-def test_modes_without_images_never_ask_images(mode):
+def test_modes_without_images_end_after_music(mode):
     controller, screen = _controller("Guion", mode, "Sin música")
 
-    request = controller.run()
+    controller.run()
 
-    assert "IMÁGENES" not in screen.titles()
-    assert request.route.own_photos is False
-
-
-@pytest.mark.parametrize(
-    ("options", "error"),
-    [
-        ({"pipeline_mode": "storyboard"}, ValueError),
-        ({"image_quality": "normal"}, ValueError),
-        ({"protagonist": "dummy_character"}, ValueError),
-        ({"new_protagonist": True}, ValueError),
-        ({"own_photos": "yes"}, TypeError),
-    ],
-)
-def test_the_request_refuses_my_photos_where_it_does_not_fit(options, error):
-    fields = {
-        "pipeline_mode": "full",
-        "voice_config_id": "piper_davefx",
-        "own_photos": True,
-        **options,
-    }
-
-    with pytest.raises(error):
-        StandardExecutionRequest(**fields)
+    assert screen.titles() == ["AI VISUAL COMPOSER", "MODO", "MÚSICA"]
 
 
 # --- the waiting menu -----------------------------------------------------------------
@@ -455,9 +250,9 @@ def test_the_waiting_menu_shows_the_folder_and_what_to_put_in_it():
     screen = Screen("Ya están las fotos")
     check, _ = _checks(READY)
 
-    decision = OwnPhotosMenus(terminal=screen).wait(REQUEST, check)
+    photos = OwnPhotosMenus(terminal=screen).wait(REQUEST, check)
 
-    assert decision == PhotosReady(photos=READY.photos)
+    assert photos == READY.photos
     assert screen.menus[0].strip().splitlines() == [
         "MIS FOTOS",
         "",
@@ -466,7 +261,6 @@ def test_the_waiting_menu_shows_the_folder_and_what_to_put_in_it():
         "Lo que se dice en cada escena está en escenas.txt.",
         "",
         "1. Ya están las fotos",
-        "2. Volver",
     ]
 
 
@@ -476,7 +270,7 @@ def test_the_waiting_menu_asks_horizontal_photos_for_a_horizontal_format():
     request = PhotosRequest(
         folder=REQUEST.folder,
         count=3,
-        shape=load_image_source().own_photos.photo_shape("landscape"),
+        shape=SETTINGS.photo_shape("landscape"),
         scenes_file="escenas.txt",
     )
 
@@ -497,9 +291,9 @@ def test_photos_not_ready_say_why_and_show_the_same_menu_again():
         READY,
     )
 
-    decision = OwnPhotosMenus(terminal=screen).wait(REQUEST, check)
+    photos = OwnPhotosMenus(terminal=screen).wait(REQUEST, check)
 
-    assert decision == PhotosReady(photos=READY.photos)
+    assert photos == READY.photos
     assert len(calls) == 2
     second = screen.menus[1].strip().splitlines()
     assert second[:3] == [
@@ -511,73 +305,15 @@ def test_photos_not_ready_say_why_and_show_the_same_menu_again():
     assert second[4:] == screen.menus[0].strip().splitlines()
 
 
-def test_volver_shows_images_and_my_photos_waits_again():
-    screen = Screen("Volver", "Mis fotos", "Ya están las fotos")
-    check, calls = _checks(READY)
-
-    decision = OwnPhotosMenus(terminal=screen).wait(REQUEST, check)
-
-    assert screen.titles() == ["MIS FOTOS", "IMÁGENES", "MIS FOTOS"]
-    assert screen.menus[1].strip().splitlines()[-1] == "3. Volver"
-    assert decision == PhotosReady(photos=READY.photos)
-    assert len(calls) == 1
-
-
-def test_volver_of_images_goes_back_to_the_waiting_menu():
-    screen = Screen("Volver", "Volver", "Ya están las fotos")
-    check, _ = _checks(READY)
-
-    decision = OwnPhotosMenus(terminal=screen).wait(REQUEST, check)
-
-    assert screen.titles() == ["MIS FOTOS", "IMÁGENES", "MIS FOTOS"]
-    assert isinstance(decision, PhotosReady)
-
-
-def test_generate_with_ai_after_volver_asks_quality_and_protagonist():
-    protagonist = load_protagonist().menu[0]
-    screen = Screen("Volver", "Generar con IA", _quality_label(), protagonist.label)
-    check, calls = _checks()
-
-    decision = OwnPhotosMenus(terminal=screen).wait(REQUEST, check)
-
-    assert screen.titles() == [
-        "MIS FOTOS",
-        "IMÁGENES",
-        "CALIDAD DE IMAGEN",
-        "PROTAGONISTA",
-    ]
-    assert decision == GenerateInstead(
-        image_quality=_quality_id(), protagonist=protagonist
+def test_zero_cancels_the_wait():
+    menus = OwnPhotosMenus(
+        terminal=Terminal(reader=lambda prompt: "0", writer=lambda message: None)
     )
-    assert calls == []
 
+    with pytest.raises(OperationalError) as caught:
+        menus.wait(REQUEST, Mock(side_effect=AssertionError("No debe mirar las fotos")))
 
-def test_volver_among_the_generation_menus_shows_the_menu_before():
-    screen = Screen(
-        "Volver",
-        "Generar con IA",
-        "Volver",
-        "Generar con IA",
-        _quality_label(),
-        "Volver",
-        _quality_label(),
-        _no_protagonist_label(),
-    )
-    check, _ = _checks()
-
-    decision = OwnPhotosMenus(terminal=screen).wait(REQUEST, check)
-
-    assert screen.titles() == [
-        "MIS FOTOS",
-        "IMÁGENES",
-        "CALIDAD DE IMAGEN",
-        "IMÁGENES",
-        "CALIDAD DE IMAGEN",
-        "PROTAGONISTA",
-        "CALIDAD DE IMAGEN",
-        "PROTAGONISTA",
-    ]
-    assert isinstance(decision, GenerateInstead)
+    assert caught.value.context.exit_kind is ExitKind.CANCELLATION
 
 
 # --- the photos in the folder -------------------------------------------------------
@@ -971,7 +707,7 @@ def test_the_summary_says_my_photos_in_the_images_line():
     assert f"Imágenes{dots} mis fotos (3)" in summary.render()
 
 
-# --- the run: no ComfyUI with «Mis fotos»; «Generar con IA» as always ----------------
+# --- the run ---------------------------------------------------------------------------
 
 
 PROFILE = {
@@ -1006,7 +742,7 @@ class _PhotosArrive:
             _photo(request.folder / f"{number}.jpg", (90, 160))
         result = check()
         assert result.ready, result.problems
-        return PhotosReady(photos=result.photos)
+        return result.photos
 
 
 def _route(**options):
@@ -1038,21 +774,12 @@ def _run(tmp_path, route, menus, durations=(6.0, 5.5, 7.0), profile=PROFILE):
         )
         return path
 
-    def no_comfyui(*args, **kwargs):
-        raise AssertionError("ComfyUI no se usa con «Mis fotos».")
-
     with (
         patch(f"{COORDINATOR}.ScriptOperation") as script,
         patch(f"{COORDINATOR}.VoiceBuilder") as voice,
         patch(f"{COORDINATOR}.AudioMixer") as mixer,
         patch(f"{COORDINATOR}.StoryboardBuilder") as storyboard,
-        patch(f"{COORDINATOR}.ImageBuilder") as images,
         patch(f"{COORDINATOR}.VideoBuilder") as video,
-        patch(f"{COORDINATOR}.resolve_run_seeds") as seeds,
-        patch(
-            "app.modules.images.backends.comfyui_backend.ComfyUIBackend.__init__",
-            side_effect=no_comfyui,
-        ),
     ):
         script.return_value.execute.return_value = SimpleNamespace(
             text="Texto de prueba.", metadata=None
@@ -1062,10 +789,7 @@ def _run(tmp_path, route, menus, durations=(6.0, 5.5, 7.0), profile=PROFILE):
         voice.return_value.last_pauses = ()
         mixer.return_value.build.return_value = project.final_audio_path()
         storyboard.return_value.build.side_effect = write_storyboard
-        images.return_value.build.return_value = project.images_manifest_path()
         video.return_value.build.return_value = project.video_path()
-        seeds.return_value.image_base = 7
-        seeds.return_value.describe.return_value = "7 (fija)"
 
         StandardExecutionCoordinator(
             pipeline_telemetry=telemetry,
@@ -1082,25 +806,21 @@ def _run(tmp_path, route, menus, durations=(6.0, 5.5, 7.0), profile=PROFILE):
         project=project,
         telemetry=telemetry,
         storyboard=storyboard,
-        images=images,
         video=video,
-        seeds=seeds,
     )
 
 
-def test_my_photos_make_the_video_without_comfyui(tmp_path):
+def test_my_photos_make_the_video(tmp_path):
     menus = _PhotosArrive()
 
-    run = _run(tmp_path, _route(own_photos=True), menus)
+    run = _run(tmp_path, _route(), menus)
 
-    # Scenes without Ollama, and no ComfyUI nor seed.
+    # Scenes without Ollama.
     run.storyboard.return_value.build.assert_called_once_with(
         subtitle_path=None,
         voice_pauses=(),
         describe_scenes=False,
     )
-    run.images.assert_not_called()
-    run.seeds.assert_not_called()
     # The waiting menu: the folder with its scenes file.
     folder = run.project.base_path / "mis_fotos"
     assert menus.requests == [
@@ -1121,9 +841,6 @@ def test_my_photos_make_the_video_without_comfyui(tmp_path):
     # The final video is made as always.
     run.video.return_value.build.assert_called_once_with()
     summary = run.telemetry.summary
-    assert "Semilla" not in summary.details
-    assert "Calidad de imagen" not in summary.details
-    assert "Protagonista" not in summary.details
     assert "Espera de las fotos" in summary.details
     assert summary.image_count_text == "mis fotos ({count})"
     assert "Imágenes" in run.telemetry.stage_times
@@ -1137,68 +854,9 @@ def test_my_photos_in_a_horizontal_format_ask_and_make_horizontal_images(tmp_pat
         "video_style": {"width": 192, "height": 108, "fps": 30},
     }
 
-    run = _run(tmp_path, _route(own_photos=True), menus, profile=profile)
+    run = _run(tmp_path, _route(), menus, profile=profile)
 
     assert [request.shape for request in menus.requests] == ["horizontales (16:9)"]
     for number in (1, 2, 3):
         with Image.open(run.project.images_dir() / f"scene_{number:03d}.png") as image:
             assert image.size == (192, 108)
-    run.images.assert_not_called()
-
-
-def test_generate_with_ai_runs_as_always(tmp_path):
-    menus = Mock()
-
-    run = _run(tmp_path, _route(image_quality="normal"), menus)
-
-    menus.wait.assert_not_called()
-    run.storyboard.return_value.build.assert_called_once_with(
-        subtitle_path=None,
-        voice_pauses=(),
-    )
-    run.seeds.assert_called_once_with(PROFILE)
-    run.images.assert_called_once_with(
-        profile=PROFILE,
-        project=run.project,
-        image_quality="normal",
-        seeds=run.seeds.return_value,
-    )
-    assert not (run.project.base_path / "mis_fotos").exists()
-    summary = run.telemetry.summary
-    assert summary.details["Semilla"] == "7 (fija)"
-    assert summary.details["Protagonista"] == load_protagonist().menu[0].label
-    assert "Espera de las fotos" not in summary.details
-    assert summary.image_count_text is None
-
-
-def test_volver_and_generate_in_the_waiting_menu_generate_as_chosen(tmp_path):
-    menus = Mock()
-    menus.wait.return_value = GenerateInstead(
-        image_quality="rapida",
-        protagonist=ProtagonistMenuOption(kind="none", label="Dummy"),
-    )
-
-    run = _run(tmp_path, _route(own_photos=True), menus)
-
-    # First the scenes alone; after «Generar con IA», described by Ollama.
-    calls = run.storyboard.return_value.build.call_args_list
-    assert [call.kwargs for call in calls] == [
-        {"subtitle_path": None, "voice_pauses": (), "describe_scenes": False},
-        {"subtitle_path": None, "voice_pauses": ()},
-    ]
-    run.seeds.assert_called_once_with(PROFILE)
-    run.images.assert_called_once_with(
-        profile=PROFILE,
-        project=run.project,
-        image_quality="rapida",
-        seeds=run.seeds.return_value,
-    )
-    summary = run.telemetry.summary
-    assert "Semilla" in summary.details
-    assert "Protagonista" in summary.details
-    assert summary.image_count_text is None
-
-
-def test_the_image_source_option_says_if_it_is_my_photos():
-    assert ImageSourceOption(kind=SOURCE_OWN_PHOTOS, label="Dummy").own_photos
-    assert not ImageSourceOption(kind=SOURCE_GENERATE, label="Dummy").own_photos

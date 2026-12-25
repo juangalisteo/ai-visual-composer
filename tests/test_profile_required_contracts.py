@@ -6,7 +6,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from app.modules.standard.execution_coordinator import _required_builders
-from app.modules.images.image_builder import ImageBuilder
 from app.modules.storyboard.storyboard_builder import StoryboardBuilder
 from app.modules.subtitles.modes.single_line import SingleLineModel
 from app.modules.subtitles.modes.word_by_word import WordByWordModel
@@ -213,19 +212,15 @@ class RequiredProfileContractsTest(unittest.TestCase):
                     ):
                         self._video_config(profile_key, incomplete)
 
-    def test_image_storyboard_and_builder_contracts_fail_fast(self):
+    def test_storyboard_and_builder_contracts_fail_fast(self):
         _, profile = self._profile(
             ProfileComponent.GUION,
             "vertical",
         )
-        builder = ImageBuilder.__new__(ImageBuilder)
         storyboard = StoryboardBuilder()
 
         without_format = deepcopy(profile)
         del without_format["format"]
-        with self.assertRaisesRegex(ValueError, "format"):
-            builder._profile_format_guidance(without_format)
-
         with self.assertRaisesRegex(ValueError, "format"):
             storyboard._scene_seconds(without_format)
 

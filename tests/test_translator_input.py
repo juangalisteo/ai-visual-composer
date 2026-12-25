@@ -61,9 +61,7 @@ GUION_VOICE_MENU = (
     "1. Chatterbox (natural, GPU)",
     "2. Piper Carlfm (rápida, CPU)",
     "3. Piper Davefx (rápida, CPU)",
-    "4. Kokoro Alex (rápida, GPU)",
-    "5. Kokoro Dora (rápida, GPU)",
-    "6. Volver",
+    "4. Volver",
 )
 
 
@@ -452,7 +450,7 @@ def test_translator_asks_project_format_video_subtitles_and_voice(tmp_path, monk
     monkeypatch.chdir(tmp_path)
     answers = MenuAnswers(
         "Traductor", Typed("test_project"), "Alto", "Sí", "TEST SECOND", "Zeta",
-        "Kokoro Alex (rápida, GPU)",
+        "Piper Davefx (rápida, CPU)",
     )
     controller, folder = _controller(tmp_path, answers)
     request = controller.run()
@@ -465,16 +463,14 @@ def test_translator_asks_project_format_video_subtitles_and_voice(tmp_path, monk
             profile_format="test_tall",
             video=TranslatorVideo(Path("input/test_folder/A.mp4"), 12.5, 720, 1280, 0),
             subtitles=True,
-            voice_config_id="kokoro_alex",
+            voice_config_id="piper_davefx",
         ),
     )
     assert answers.messages[answers.messages.index("\nAI VISUAL COMPOSER\n"):] == [
         "\nAI VISUAL COMPOSER\n",
         "1. Guion",
-        "2. Imagen",
-        "3. Video",
-        "4. Studio",
-        "5. Traductor",
+        "2. Studio",
+        "3. Traductor",
         "\nPROYECTO\n",
         "\nFORMATO\n",
         "1. Alto",
@@ -496,7 +492,7 @@ def test_every_studio_style_of_the_format_can_be_chosen_and_volver_goes_back(
     monkeypatch.chdir(tmp_path)
     answers = MenuAnswers(
         "Traductor", Typed("test_project"), "Alto", "Sí", "TEST SECOND", "Volver",
-        "TEST FIRST", "Beta", "Kokoro Alex (rápida, GPU)",
+        "TEST FIRST", "Beta", "Piper Davefx (rápida, CPU)",
     )
     controller, _ = _controller(tmp_path, answers)
     request = controller.run()
@@ -532,13 +528,13 @@ def test_volver_goes_back_one_step_and_back_to_the_project_name(tmp_path, monkey
     monkeypatch.chdir(tmp_path)
     answers = MenuAnswers(
         "Traductor", Typed("test_project"), "Volver", Typed("other_project"), "Alto",
-        "No", "Volver", "Sí", "TEST SECOND", "Zeta", "Kokoro Alex (rápida, GPU)",
+        "No", "Volver", "Sí", "TEST SECOND", "Zeta", "Piper Davefx (rápida, CPU)",
     )
     controller, _ = _controller(tmp_path, answers)
     request = controller.run()
     assert request.project_name == "other_project"
-    assert (request.route.subtitles, request.route.voice_config_id) == (True, "kokoro_alex")
-    shown = answers.messages[answers.messages.index("5. Traductor") + 1:]
+    assert (request.route.subtitles, request.route.voice_config_id) == (True, "piper_davefx")
+    shown = answers.messages[answers.messages.index("3. Traductor") + 1:]
     assert shown == [
         "\nPROYECTO\n",
         "\nFORMATO\n", "1. Alto", "2. Ancho", "3. Volver",
