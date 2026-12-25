@@ -160,10 +160,9 @@ def test_the_translator_takes_it_too():
 
 
 def test_volver_after_the_line_goes_back_to_the_format():
-    # GUION → Imagen → … horizontal: the line, then VOZ.
+    # GUION → … horizontal: the line, then VOZ.
     screen = Screen(
         "Guion",
-        "Imagen",
         "Audio + subtítulos",
         "Horizontal 16:9",
         "Volver",

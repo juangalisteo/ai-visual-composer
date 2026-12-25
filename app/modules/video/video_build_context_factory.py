@@ -14,7 +14,6 @@ from app.modules.video.video_config import VideoConfigLoader
 
 
 class VideoBuildContextFactory:
-
     def __init__(
         self,
         subtitle_profile=None,
@@ -33,44 +32,23 @@ class VideoBuildContextFactory:
         subtitle_path=None,
         images_manifest_path=None,
         output_path=None,
-        video_clips_manifest_path=None,
         render_subtitles=True,
     ):
         project = self.project or ProjectManager()
 
-        resolved_audio_path = (
-            AudioResolver().resolve(
-                project=project,
-                audio_path=audio_path
-            )
+        resolved_audio_path = AudioResolver().resolve(
+            project=project, audio_path=audio_path
         )
 
         resolved_subtitle_path = (
-            Path(
-                subtitle_path
-                or project.subtitle_path()
-            )
-            if render_subtitles
-            else None
+            Path(subtitle_path or project.subtitle_path()) if render_subtitles else None
         )
 
-        media_manifest_type = "images"
-
-        if video_clips_manifest_path is not None:
-            resolved_manifest_path = Path(
-                video_clips_manifest_path
-            )
-            media_manifest_type = "video_clips"
-        else:
-            resolved_manifest_path = Path(
-                images_manifest_path
-                or project.images_manifest_path()
-            )
-
-        resolved_output_path = Path(
-            output_path
-            or project.video_path()
+        resolved_manifest_path = Path(
+            images_manifest_path or project.images_manifest_path()
         )
+
+        resolved_output_path = Path(output_path or project.video_path())
 
         config_loader = VideoConfigLoader(
             subtitle_profile=self.subtitle_profile,
@@ -79,22 +57,15 @@ class VideoBuildContextFactory:
         load_options = {}
         if not render_subtitles:
             load_options["render_subtitles"] = False
-        if media_manifest_type == "video_clips":
-            load_options["still_images"] = False
         video_config = config_loader.load(**load_options)
 
-        video_config = (
-            self._apply_overlay_mode(
-                video_config
-            )
-        )
+        video_config = self._apply_overlay_mode(video_config)
 
         media_options = {
             "audio_path": resolved_audio_path,
             "subtitle_path": resolved_subtitle_path,
             "images_manifest_path": resolved_manifest_path,
             "output_path": resolved_output_path,
-            "media_manifest_type": media_manifest_type,
             "storyboard_path": project.storyboard_path(),
         }
         if not render_subtitles:
@@ -104,38 +75,23 @@ class VideoBuildContextFactory:
             **media_options,
         )
 
-        image_count = len(
-            media.image_paths
-        )
+        image_count = len(media.image_paths)
 
-        ProgressLogger.detail(
-            f"Audio: {media.audio_path.name}"
-        )
+        ProgressLogger.detail(f"Audio: {media.audio_path.name}")
 
-        made_of_clips = media_manifest_type == "video_clips"
-        ProgressLogger.detail(
-            f"Escenas: {image_count}"
-            if made_of_clips
-            else f"Imágenes: {image_count}"
-        )
+        ProgressLogger.detail(f"Imágenes: {image_count}")
 
         timeline_options = {
             "audio_path": media.audio_path,
             "subtitle_path": media.subtitle_path,
             "image_count": image_count,
             "subtitle_offset": (
-                video_config.subtitle_offset
-                if render_subtitles
-                else 0.0
+                video_config.subtitle_offset if render_subtitles else 0.0
             ),
         }
         if not render_subtitles:
             timeline_options["render_subtitles"] = False
-        scene_durations = getattr(
-            media,
-            "scene_durations",
-            ()
-        )
+        scene_durations = getattr(media, "scene_durations", ())
         if scene_durations:
             timeline_options["scene_durations"] = scene_durations
 
@@ -144,22 +100,11 @@ class VideoBuildContextFactory:
         )
 
         ProgressLogger.detail(
-            f"Duración del audio: "
-            f"{timeline.audio_duration:.2f} segundos"
+            f"Duración del audio: {timeline.audio_duration:.2f} segundos"
         )
 
-        timed_scenes = getattr(
-            timeline,
-            "scene_durations",
-            ()
-        )
-        if made_of_clips:
-            scene_message = "Duración de cada escena: " + (
-                " · ".join(f"{duration:.2f}" for duration in timed_scenes)
-                if timed_scenes
-                else f"{timeline.image_duration:.2f}"
-            ) + " segundos"
-        elif timed_scenes:
+        timed_scenes = getattr(timeline, "scene_durations", ())
+        if timed_scenes:
             scene_message = (
                 f"Duración por imagen: "
                 f"de {min(timed_scenes):.2f} a {max(timed_scenes):.2f} "
@@ -167,31 +112,20 @@ class VideoBuildContextFactory:
             )
         else:
             scene_message = (
-                f"Duración por imagen: "
-                f"{timeline.image_duration:.2f} segundos"
+                f"Duración por imagen: {timeline.image_duration:.2f} segundos"
             )
         ProgressLogger.detail(scene_message)
 
         ProgressLogger.detail(
-            f"Duración de transición: "
-            f"{video_config.transitions.duration:.2f} segundos"
+            f"Duración de transición: {video_config.transitions.duration:.2f} segundos"
         )
 
-        ProgressLogger.detail(
-            f"Resolución: "
-            f"{video_config.width}x{video_config.height}"
-        )
+        ProgressLogger.detail(f"Resolución: {video_config.width}x{video_config.height}")
 
-        ProgressLogger.detail(
-            f"Fotogramas por segundo: "
-            f"{video_config.fps}"
-        )
+        ProgressLogger.detail(f"Fotogramas por segundo: {video_config.fps}")
 
         subtitle_timing = (
-            self._subtitle_timing(
-                subtitle_path=media.subtitle_path,
-                project=project
-            )
+            self._subtitle_timing(subtitle_path=media.subtitle_path, project=project)
             if render_subtitles
             else None
         )
@@ -205,42 +139,28 @@ class VideoBuildContextFactory:
         )
 
     @staticmethod
-    def _subtitle_timing(
-        subtitle_path,
-        project
-    ):
+    def _subtitle_timing(subtitle_path, project):
         """Return the word times for the subtitles.
 
         When the project has a script, its words go on the Whisper times
         with the same alignment the SRT got (``reconcile_timing_text``), so
         the word effects see the words of the SRT lines.
         """
-        timing = SubtitleTimingResolver().resolve(
-            subtitle_path=subtitle_path
-        )
+        timing = SubtitleTimingResolver().resolve(subtitle_path=subtitle_path)
 
         if timing is None:
             return None
 
-        script_path = Path(
-            project.script_path()
-        )
+        script_path = Path(project.script_path())
 
         if not script_path.is_file():
             return timing
 
         return reconcile_timing_text(
-            script_path.read_text(
-                encoding="utf-8"
-            ),
-            timing,
-            authoritative=True
+            script_path.read_text(encoding="utf-8"), timing, authoritative=True
         )
 
-    def _apply_overlay_mode(
-        self,
-        video_config
-    ):
+    def _apply_overlay_mode(self, video_config):
         overlays_mode = (self._overlays_mode or "").strip().lower()
 
         if not overlays_mode:
@@ -248,11 +168,7 @@ class VideoBuildContextFactory:
 
         if overlays_mode == "off":
             return replace(
-                video_config,
-                overlays=replace(
-                    video_config.overlays,
-                    enabled=False
-                )
+                video_config, overlays=replace(video_config.overlays, enabled=False)
             )
 
         if overlays_mode == "on":

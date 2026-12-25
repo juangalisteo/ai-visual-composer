@@ -24,8 +24,6 @@ class Navigation:
     def select_visual_pipeline(self, writer=None, selector=None):
         pipelines = [
             {"name": "Guion", "pipeline": "script"},
-            {"name": "Imagen", "pipeline": "image"},
-            {"name": "Video", "pipeline": "video"},
             {"name": "Studio", "pipeline": "studio"},
             {"name": "Traductor", "pipeline": "translator"},
         ]
@@ -39,58 +37,16 @@ class Navigation:
                 return selected["pipeline"]
             self._write("\nNo disponible.", writer)
 
-    def select_script_destination(self, writer=None, selector=None):
-        destinations = [
-            {"name": "Imagen", "pipeline": "image"},
-            {"name": "Video", "pipeline": "video"},
-            {"name": "Diseño", "pipeline": "design"},
-        ]
-        self._write("\nDESTINO\n", writer)
-        for index, destination in enumerate(destinations, start=1):
-            self._write(f"{index}. {destination['name']}", writer)
-
-        while True:
-            selected = self._select(destinations, selector)
-            if selected.get("available", True):
-                return selected["pipeline"]
-            self._write("\nNo disponible.", writer)
-
-    def select_design_target(self, writer=None, selector=None):
-        targets = [
-            {"name": "Imagen", "pipeline": "image"},
-            {"name": "Video", "pipeline": "video"},
-        ]
-
-        while True:
-            self._write("\nDISEÑO\n", writer)
-            for index, target in enumerate(targets, start=1):
-                self._write(f"{index}. {target['name']}", writer)
-
-            selected = self._select(targets, selector)
-            if selected.get("available", True):
-                return selected["pipeline"]
-            self._write("\nNo disponible.", writer)
-
-    def select_pipeline_mode(
-        self,
-        include_full_without_subtitles=False,
-        writer=None,
-        selector=None,
-    ):
+    def select_pipeline_mode(self, writer=None, selector=None):
         modes = [
             {"name": "Proyecto completo", "mode": "full"},
             {"name": "Solo audio", "mode": "audio"},
             {"name": "Audio + subtítulos", "mode": "subtitles"},
             {
-                "name": "Audio + subtítulos + storyboard",
-                "mode": "storyboard",
-            },
-        ]
-        if include_full_without_subtitles:
-            modes.append({
                 "name": "Proyecto completo sin subtítulos",
                 "mode": "full_without_subtitles",
-            })
+            },
+        ]
 
         self._write("\nMODO\n", writer)
         for index, mode in enumerate(modes, start=1):

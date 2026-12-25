@@ -16,7 +16,6 @@ from app.controllers.run_controller import RunController
 from app.core.execution_request import (
     STANDARD_PIPELINE_MODES,
     ApplicationExecutionRequest,
-    DesignExecutionRequest,
     StandardExecutionRequest,
     StudioExecutionRequest,
 )
@@ -29,15 +28,9 @@ from app.shared.profile_identity import (
     ProfileComponent,
 )
 from app.shared.subtitle_profile_identity import SubtitleProfileKey
-from app.modules.images.image_source import ImageSourceOption
-from app.modules.images.protagonist import ProtagonistMenuOption
 
 
-NO_PROTAGONIST = ProtagonistMenuOption(kind="none", label="No")
-GENERATE_WITH_AI = ImageSourceOption(kind="generate", label="Generar con IA")
-
-
-def _operational_key(component=ProfileComponent.VIDEO):
+def _operational_key(component=ProfileComponent.GUION):
     return OperationalProfileKey(
         component=component,
         format="vertical",
@@ -45,7 +38,7 @@ def _operational_key(component=ProfileComponent.VIDEO):
     )
 
 
-def _subtitle_key(component=ProfileComponent.VIDEO):
+def _subtitle_key(component=ProfileComponent.GUION):
     return SubtitleProfileKey(
         component=component,
         format="vertical",
@@ -57,8 +50,6 @@ def _subtitle_key(component=ProfileComponent.VIDEO):
 def _standard_route():
     return StandardExecutionRequest(
         pipeline_mode="full",
-        visual_pipeline="video",
-        script_source="generated",
         voice_config_id="piper_davefx",
         music_category="random",
         overlays_mode="off",
@@ -69,8 +60,6 @@ def test_standard_execution_request_is_immutable_and_preserves_technical_values(
     request = _standard_route()
 
     assert request.pipeline_mode == "full"
-    assert request.visual_pipeline == "video"
-    assert request.script_source == "generated"
     assert request.voice_config_id == "piper_davefx"
     assert request.music_category == "random"
     assert request.overlays_mode == "off"
@@ -82,8 +71,6 @@ def test_standard_execution_request_rejects_display_name_as_voice_identity():
     with pytest.raises(ValueError, match="identidad técnica"):
         StandardExecutionRequest(
             pipeline_mode="full",
-            visual_pipeline="video",
-            script_source="generated",
             voice_config_id="Masculina - Davefx",
         )
 
@@ -95,8 +82,6 @@ def test_standard_execution_request_rejects_a_mode_the_menu_does_not_offer(
     with pytest.raises(ValueError, match=f"no admite el modo {pipeline_mode}"):
         StandardExecutionRequest(
             pipeline_mode=pipeline_mode,
-            visual_pipeline="image",
-            script_source="manual",
         )
 
 
@@ -108,7 +93,6 @@ def test_standard_execution_request_accepts_exactly_the_modes_the_menu_offers():
         return modes[0]
 
     Navigation(None, None).select_pipeline_mode(
-        include_full_without_subtitles=True,
         writer=lambda _message: None,
         selector=capture,
     )
@@ -117,8 +101,6 @@ def test_standard_execution_request_accepts_exactly_the_modes_the_menu_offers():
     for pipeline_mode in offered:
         request = StandardExecutionRequest(
             pipeline_mode=pipeline_mode,
-            visual_pipeline="image",
-            script_source="manual",
         )
         assert request.pipeline_mode == pipeline_mode
 
@@ -163,14 +145,6 @@ def test_studio_execution_request_rejects_untyped_plan():
         )
 
 
-def test_design_execution_request_accepts_only_the_two_design_routes():
-    assert DesignExecutionRequest(mode="design_image").mode == "design_image"
-    assert DesignExecutionRequest(mode="design_video").mode == "design_video"
-
-    with pytest.raises(ValueError, match="design_image"):
-        DesignExecutionRequest(mode="design_target")
-
-
 def test_application_request_preserves_complete_operational_and_subtitle_keys():
     operational_key = _operational_key()
     subtitle_key = _subtitle_key()
@@ -187,28 +161,15 @@ def test_application_request_preserves_complete_operational_and_subtitle_keys():
     assert request.route == _standard_route()
 
 
-def test_application_request_rejects_incoherent_design_identity():
-    with pytest.raises(ValueError, match="no corresponde"):
-        ApplicationExecutionRequest(
-            project_name="Diseño",
-            overwrite_project=False,
-            operational_profile_key=_operational_key(ProfileComponent.VIDEO),
-            subtitle_profile_key=None,
-            route=DesignExecutionRequest(mode="design_image"),
-        )
-
-
-def test_application_request_rejects_a_special_route_in_standard_payload():
-    with pytest.raises(ValueError, match="no admite el modo design_video"):
+def test_application_request_rejects_an_unknown_mode_in_standard_payload():
+    with pytest.raises(ValueError, match="no admite el modo dummy_mode"):
         ApplicationExecutionRequest(
             project_name="Incoherente",
             overwrite_project=False,
             operational_profile_key=_operational_key(),
             subtitle_profile_key=None,
             route=StandardExecutionRequest(
-                pipeline_mode="design_video",
-                visual_pipeline="video",
-                script_source="manual_design",
+                pipeline_mode="dummy_mode",
             ),
         )
 
@@ -216,22 +177,18 @@ def test_application_request_rejects_a_special_route_in_standard_payload():
 def _menu_controller(
     *,
     profile,
-    visual_pipeline="video",
     pipeline_mode="full",
     music_category="random",
     project_name="Proyecto",
     overwrite_project=False,
 ):
     controller = RunController()
-    controller.select_visual_pipeline = Mock(return_value=visual_pipeline)
+    controller.select_visual_pipeline = Mock(return_value="script")
     controller.select_pipeline_mode = Mock(return_value=pipeline_mode)
     controller.select_profile = Mock(return_value=profile)
     controller.select_voice_config = Mock(return_value="piper_davefx")
     controller.select_music_category = Mock(return_value=music_category)
     controller.select_overlays_mode = Mock(return_value="off")
-    controller.select_image_source = Mock(return_value=GENERATE_WITH_AI)
-    controller.select_image_quality = Mock(return_value="normal")
-    controller.select_protagonist = Mock(return_value=NO_PROTAGONIST)
     controller.select_intro_outro = Mock(return_value=None)
     controller.ask_project = Mock(return_value=(project_name, False))
     return controller
@@ -260,10 +217,9 @@ def test_run_builds_the_standard_request_without_rebuilding_typed_keys():
 
 
 def test_run_transports_the_selected_operational_key_without_texts():
-    operational_key = _operational_key(ProfileComponent.IMAGEN)
+    operational_key = _operational_key(ProfileComponent.GUION)
     controller = _menu_controller(
         profile={"profile_key": operational_key},
-        visual_pipeline="image",
         pipeline_mode="audio",
         music_category=None,
         project_name="Audio",
@@ -272,13 +228,11 @@ def test_run_transports_the_selected_operational_key_without_texts():
     request = controller.run()
 
     assert request.operational_profile_key is operational_key
-    assert request.operational_profile_key == _operational_key(ProfileComponent.IMAGEN)
+    assert request.operational_profile_key == _operational_key(ProfileComponent.GUION)
     assert request.route.overlays_mode == "off"
     with pytest.raises(ValueError, match="overlays_mode debe ser texto no vacío"):
         StandardExecutionRequest(
             pipeline_mode="audio",
-            visual_pipeline="image",
-            script_source="generated",
             overlays_mode="",
         )
 
@@ -291,8 +245,6 @@ def test_request_keeps_a_standard_route_without_operational_identity():
         subtitle_profile_key=None,
         route=StandardExecutionRequest(
             pipeline_mode="full",
-            visual_pipeline="image",
-            script_source="manual",
             voice_config_id="piper_davefx",
         ),
     )
@@ -361,34 +313,6 @@ def test_run_studio_keeps_the_typed_plan_and_transports_paths_as_path():
     assert request.route.music_path == Path("input/music.mp3")
 
 
-def test_run_builds_the_design_route_and_carries_no_legacy_subtitle_fields():
-    controller = _menu_controller(
-        profile={"profile_key": _operational_key(ProfileComponent.IMAGEN)},
-        visual_pipeline="script",
-        project_name="Diseño",
-    )
-    controller.select_script_destination = Mock(return_value="design")
-    controller.select_design_target = Mock(return_value="image")
-
-    request = controller.run()
-
-    assert isinstance(request.route, DesignExecutionRequest)
-    field_names = {
-        field.name
-        for contract in (
-            ApplicationExecutionRequest,
-            StandardExecutionRequest,
-            StudioExecutionRequest,
-            DesignExecutionRequest,
-        )
-        for field in fields(contract)
-    }
-    assert "design_target" not in field_names
-    assert "subtitle_config" not in field_names
-    assert "profile_family" not in field_names
-    assert "profile_path" not in field_names
-
-
 def test_request_rejects_subtitle_string_and_carries_a_single_studio_plan():
     with pytest.raises(TypeError, match="SubtitleProfileKey"):
         ApplicationExecutionRequest(
@@ -398,6 +322,17 @@ def test_request_rejects_subtitle_string_and_carries_a_single_studio_plan():
             subtitle_profile_key="word_by_word",
             route=_standard_route(),
         )
+
+    field_names = {
+        field.name
+        for contract in (
+            ApplicationExecutionRequest,
+            StandardExecutionRequest,
+            StudioExecutionRequest,
+        )
+        for field in fields(contract)
+    }
+    assert field_names.isdisjoint({"subtitle_config", "profile_family", "profile_path"})
 
     studio_fields = {field.name for field in fields(StudioExecutionRequest)}
     assert "plan" in studio_fields

@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Mapping
 
-from app.core.script_length import SpeechPacing
 from app.modules.audio.loudness import LoudnessTarget, parse_loudness
 from app.modules.audio.tts_contracts import (
     ResolvedTtsVoice,
@@ -28,11 +27,6 @@ _PROSODY_FIELDS = (
 _OPTIONAL_PROSODY_FIELDS = frozenset(
     {"sentence_pause_seconds", "paragraph_pause_seconds"}
 )
-# Measured reading rate; needed only to size a script generated from a topic.
-_PACING_FIELDS = (
-    "letters_per_second",
-    "words_per_second",
-)
 _VOICE_CONFIGURATION_FIELDS = frozenset(
     {
         "kind",
@@ -42,7 +36,6 @@ _VOICE_CONFIGURATION_FIELDS = frozenset(
         "backend_voice_id",
         "language",
         "prosody",
-        "pacing",
         "backend_options",
         "seed",
         "menu_order",
@@ -58,8 +51,6 @@ class TtsVoiceConfiguration:
     voice: ResolvedTtsVoice
     display_name: str
     kind: str = _VOICE_CONFIGURATION_KIND
-    # None when the document does not declare its reading rate.
-    pacing: SpeechPacing | None = None
     # Position in the VOZ menu (presentation only); None goes after the
     # numbered ones.
     menu_order: int | None = None
@@ -72,18 +63,16 @@ class TtsVoiceConfiguration:
             raise ValueError(f"kind must be {_VOICE_CONFIGURATION_KIND}.")
         if not isinstance(self.voice, ResolvedTtsVoice):
             raise TypeError("voice must be a ResolvedTtsVoice.")
-        if self.pacing is not None and not isinstance(self.pacing, SpeechPacing):
-            raise TypeError("pacing must be a SpeechPacing or None.")
-        if self.loudness is not None and not isinstance(
-            self.loudness, LoudnessTarget
-        ):
+        if self.loudness is not None and not isinstance(self.loudness, LoudnessTarget):
             raise TypeError("loudness must be a LoudnessTarget or None.")
         if not isinstance(self.display_name, str) or not self.display_name.strip():
             raise ValueError("display_name must be text.")
         object.__setattr__(self, "display_name", self.display_name.strip())
 
 
-def load_tts_voice_configuration(document: Mapping[str, object]) -> TtsVoiceConfiguration:
+def load_tts_voice_configuration(
+    document: Mapping[str, object],
+) -> TtsVoiceConfiguration:
     """Parse one neutral voice document without consulting its filename or labels."""
     if not isinstance(document, Mapping):
         raise TypeError("voice configuration must be a mapping.")
@@ -116,7 +105,6 @@ def load_tts_voice_configuration(document: Mapping[str, object]) -> TtsVoiceConf
         kind=_required_text(document, "kind"),
         voice=voice,
         display_name=_required_text(document, "display_name"),
-        pacing=_optional_pacing(document),
         menu_order=_optional_menu_order(document),
         loudness=_optional_loudness(document),
     )
@@ -133,42 +121,6 @@ def _optional_loudness(document: Mapping[str, object]) -> LoudnessTarget | None:
         )
     except ValueError as error:
         raise TtsVoiceConfigurationError(str(error)) from error
-
-
-def _optional_pacing(document: Mapping[str, object]) -> SpeechPacing | None:
-    """Parse the optional measured reading rate with Spanish messages."""
-    if "pacing" not in document:
-        return None
-    pacing = document["pacing"]
-    if not isinstance(pacing, Mapping):
-        raise TtsVoiceConfigurationError(
-            "pacing debe ser un objeto con "
-            + " y ".join(_PACING_FIELDS)
-            + "."
-        )
-    unknown_fields = sorted(
-        str(field_name) for field_name in pacing if field_name not in _PACING_FIELDS
-    )
-    if unknown_fields:
-        raise TtsVoiceConfigurationError(
-            "pacing no admite las claves: "
-            + ", ".join(unknown_fields)
-            + ". Claves válidas: "
-            + ", ".join(_PACING_FIELDS)
-            + "."
-        )
-    missing_fields = [name for name in _PACING_FIELDS if name not in pacing]
-    if missing_fields:
-        raise TtsVoiceConfigurationError(
-            "pacing debe declarar " + " y ".join(missing_fields) + "."
-        )
-    try:
-        return SpeechPacing(
-            letters_per_second=pacing["letters_per_second"],
-            words_per_second=pacing["words_per_second"],
-        )
-    except (TypeError, ValueError) as error:
-        raise TtsVoiceConfigurationError(f"pacing.{error}") from error
 
 
 def _optional_menu_order(document: Mapping[str, object]) -> int | None:
@@ -227,9 +179,7 @@ def _optional_text(document: Mapping[str, object], name: str) -> str | None:
 
 def _reject_unknown_prosody_fields(prosody: Mapping[str, object]) -> None:
     unknown_fields = sorted(
-        str(field_name)
-        for field_name in prosody
-        if field_name not in _PROSODY_FIELDS
+        str(field_name) for field_name in prosody if field_name not in _PROSODY_FIELDS
     )
     if unknown_fields:
         raise TtsVoiceConfigurationError(
@@ -250,6 +200,5 @@ def _reject_unknown_fields(document: Mapping[str, object]) -> None:
             unknown_fields.append(field_name)
     if unknown_fields:
         raise ValueError(
-            "unknown tts_voice fields: "
-            + ", ".join(sorted(unknown_fields))
+            "unknown tts_voice fields: " + ", ".join(sorted(unknown_fields))
         )

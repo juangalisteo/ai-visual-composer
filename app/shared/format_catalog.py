@@ -44,7 +44,6 @@ class FormatDeclaration:
     display_name: str
     order: int
     orientation: str | None = None
-    image_guidance: str | None = None
     scene_seconds: SceneSeconds | None = None
 
 
@@ -54,9 +53,8 @@ class FormatCatalog:
     Un formato declarado sale con su display_name y en su order. Uno
     descubierto sin declaración sale con fallback_label y detrás de los
     declarados, por orden alfabético. Sin el archivo, todos salen así.
-    orientation (portrait o landscape), image_guidance y scene_seconds son
-    opcionales: sin orientation no se comprueba la orientación de sus
-    perfiles, sin image_guidance sus imágenes no se pueden generar y sin
+    orientation (portrait o landscape) y scene_seconds son opcionales: sin
+    orientation no se comprueba la orientación de sus perfiles y sin
     scene_seconds no se puede hacer su storyboard. Nunca decide qué formatos
     existen.
 
@@ -92,36 +90,12 @@ class FormatCatalog:
             return None
         return declaration.orientation
 
-    def image_guidance(self, profile_format):
-        """Guía de formato que se añade al prompt de cada imagen."""
-        declaration = self._load().get(profile_format)
-        if declaration is not None and declaration.image_guidance is not None:
-            return declaration.image_guidance
-        error = ValueError(
-            f"Sin formats.{profile_format}.image_guidance."
-        )
-        raise create_operational_error(
-            family="CONFIG",
-            user_message=(
-                "El catálogo de formatos no declara la guía de imagen "
-                f"(image_guidance) del formato «{profile_format}»."
-            ),
-            recommended_action=(
-                "Declare el formato en el catálogo de formatos con "
-                "image_guidance (texto)."
-            ),
-            operation="Leer catálogo de formatos",
-            resource=str(self.catalog_path),
-        ) from error
-
     def scene_seconds(self, profile_format):
         """Duración de las escenas del storyboard de ese formato."""
         declaration = self._load().get(profile_format)
         if declaration is not None and declaration.scene_seconds is not None:
             return declaration.scene_seconds
-        error = ValueError(
-            f"Sin formats.{profile_format}.scene_seconds."
-        )
+        error = ValueError(f"Sin formats.{profile_format}.scene_seconds.")
         raise create_operational_error(
             family="CONFIG",
             user_message=(
@@ -192,9 +166,7 @@ class FormatCatalog:
         except (OSError, TypeError, ValueError) as error:
             raise create_operational_error(
                 family="CONFIG",
-                user_message=(
-                    f"El catálogo de formatos no es válido: {error}"
-                ),
+                user_message=(f"El catálogo de formatos no es válido: {error}"),
                 recommended_action=(
                     "Corrija el archivo: cada formato necesita display_name "
                     "(texto) y order (entero)."
@@ -223,15 +195,6 @@ class FormatCatalog:
             display_name=display_name,
             order=order,
             orientation=orientation,
-            image_guidance=(
-                require_text(
-                    declaration,
-                    "image_guidance",
-                    f"{path}.image_guidance",
-                )
-                if "image_guidance" in declaration
-                else None
-            ),
             scene_seconds=(
                 _scene_seconds(declaration, f"{path}.scene_seconds")
                 if "scene_seconds" in declaration
@@ -248,10 +211,7 @@ def _scene_seconds(declaration, path):
             for key in ("min", "target_min", "target_max", "max")
         }
     )
-    if not (
-        0 < seconds.min <= seconds.target_min
-        <= seconds.target_max <= seconds.max
-    ):
+    if not (0 < seconds.min <= seconds.target_min <= seconds.target_max <= seconds.max):
         raise ValueError(
             f"La configuración {path} debe cumplir "
             "0 < min <= target_min <= target_max <= max."

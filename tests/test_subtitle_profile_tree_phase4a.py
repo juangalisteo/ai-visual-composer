@@ -12,7 +12,7 @@ from app.shared.subtitle_profile_identity import SubtitleProfileKey
 
 
 class SubtitleProfileTreePhase4ATest(unittest.TestCase):
-    COMPONENTS = ("guion", "imagen", "video")
+    COMPONENTS = ("guion",)
     # The horizontal format has no standard family: tests/test_aivc_style.py.
     FORMATS = ("vertical",)
     MODES = {
@@ -25,18 +25,6 @@ class SubtitleProfileTreePhase4ATest(unittest.TestCase):
         ),
         ("guion", "horizontal"): Path(
             "config/profiles/guion/horizontal/perfil_guion_horizontal.json"
-        ),
-        ("imagen", "vertical"): Path(
-            "config/profiles/imagen/vertical/perfil_imagen_vertical.json"
-        ),
-        ("imagen", "horizontal"): Path(
-            "config/profiles/imagen/horizontal/perfil_imagen_horizontal.json"
-        ),
-        ("video", "vertical"): Path(
-            "config/profiles/video/vertical/perfil_video_vertical.json"
-        ),
-        ("video", "horizontal"): Path(
-            "config/profiles/video/horizontal/perfil_video_horizontal.json"
         ),
     }
     EXPECTED_CUE_POLICIES = {

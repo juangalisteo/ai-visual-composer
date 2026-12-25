@@ -28,7 +28,6 @@ from app.modules.audio.tts_contracts import (
 )
 from app.modules.audio.voice_builder import VoiceBuilder
 from app.modules.audio.voice_configuration import load_tts_voice_configuration
-from app.modules.standard.execution_coordinator import _generated_script_pacing
 from app.shared.config_manager import ConfigManager
 from app.shared.operational_error import OperationalError
 from tests.test_piper_backend import (
@@ -42,8 +41,7 @@ from tests.test_piper_backend import (
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 VOICE_CONFIGS_PATH = REPOSITORY_ROOT / "config" / "voice_configs"
 DAVEFX_MODEL = (
-    REPOSITORY_ROOT
-    / "models/audio/piper/es_ES_davefx/es_ES-davefx-medium.onnx"
+    REPOSITORY_ROOT / "models/audio/piper/es_ES_davefx/es_ES-davefx-medium.onnx"
 )
 SEED_MESSAGE = (
     f"seed debe ser un número entero entre 0 y {TTS_SEED_MAX} "
@@ -63,9 +61,7 @@ def _document(**changes):
 def _write_voice_config(root, stem, document):
     voice_configs = root / "config" / "voice_configs"
     voice_configs.mkdir(parents=True, exist_ok=True)
-    (voice_configs / f"{stem}.json").write_text(
-        json.dumps(document), encoding="utf-8"
-    )
+    (voice_configs / f"{stem}.json").write_text(json.dumps(document), encoding="utf-8")
     return voice_configs
 
 
@@ -106,7 +102,9 @@ def test_resolved_voice_has_no_seed_by_default():
     assert voice.seed is None
 
 
-@pytest.mark.parametrize("seed", tuple(seed for seed in INVALID_SEEDS if seed is not None))
+@pytest.mark.parametrize(
+    "seed", tuple(seed for seed in INVALID_SEEDS if seed is not None)
+)
 def test_resolved_voice_rejects_an_invalid_seed(seed):
     with pytest.raises(TtsVoiceConfigurationError) as error:
         ResolvedTtsVoice(
@@ -133,8 +131,7 @@ def test_config_manager_names_the_relative_document_with_the_invalid_seed(
         ConfigManager(voice_config_id="test_voice_seed").get_tts_voice_configuration()
 
     assert str(error.value) == (
-        "en «config/voice_configs/test_voice_seed.json», "
-        f"{SEED_MESSAGE}'1234'."
+        f"en «config/voice_configs/test_voice_seed.json», {SEED_MESSAGE}'1234'."
     )
 
 
@@ -185,21 +182,6 @@ def test_voice_builder_reports_an_invalid_seed_as_config_error_with_path(
         f"{SEED_MESSAGE}-1."
     )
     assert backend.requests == []
-
-
-def test_topic_script_reports_an_invalid_seed_as_config_error_with_path(
-    tmp_path, monkeypatch
-):
-    _write_voice_config(tmp_path, "test_voice_seed", _document(seed=True))
-    monkeypatch.chdir(tmp_path)
-
-    with pytest.raises(OperationalError) as error:
-        _generated_script_pacing(ConfigManager(voice_config_id="test_voice_seed"))
-
-    assert error.value.context.family == "CONFIG"
-    assert "«config/voice_configs/test_voice_seed.json», seed debe ser" in (
-        error.value.context.user_message
-    )
 
 
 def test_voice_menu_reports_an_invalid_seed_as_config_error_with_path(

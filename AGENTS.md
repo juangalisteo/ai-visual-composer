@@ -43,7 +43,7 @@ cada archivo modificado.
   nunca como `if perfil == X`.
 - Flujo correcto: estructura/configuración → descubrimiento → identidad técnica →
   validación → capacidades → ejecución.
-- Componentes fijos: GUION, IMAGEN, VIDEO, STUDIO.
+- Componentes fijos: GUION, STUDIO, TRADUCTOR.
 - `OperationalProfileKey(component, format, profile_id)` y
   `SubtitleProfileKey(component, format, profile_id, family)` son dominios
   separados; no se fusionan.
@@ -112,8 +112,8 @@ AGENT_AI/
 Parecen mejorables, pero son así a propósito. No se cambian ni se proponen como
 mejora sin preguntar antes al propietario.
 
-- **Ollama y WAN no tienen tiempo límite (timeout).** Con límites como 180 s se
-  cortaban generaciones válidas y daba fallos. No añadas timeouts a esas llamadas.
+- **Sin timeouts para Ollama.** Con límites como 180 s se cortaban generaciones
+  válidas y daba fallos. No añadas timeouts a esas llamadas.
 - **STUDIO, SRT + VIDEO usa siempre el SRT tal cual (ORIGINAL, sin Whisper).** Si
   SOLO VIDEO transcribe mal una palabra, el propietario corrige el SRT y usa
   SRT + VIDEO. No es una opción que haya que ofrecer ni "mejorar" (decisión P1 de

@@ -1,5 +1,4 @@
 from app.controllers.run_controller import RunController
-from app.modules.standard.execution_coordinator import _resolve_single_video_operational_key
 from app.modules.studio.profile import StudioProfileLoader
 from app.shared.config_manager import ConfigManager
 from app.shared.profile_identity import (
@@ -58,13 +57,13 @@ def test_explicit_operational_key_is_returned_as_the_same_object():
 
 
 def test_m3_run_controller_selects_operational_key_without_family():
-    key = OperationalProfileKey("imagen", "test_format", "test_profile")
+    key = OperationalProfileKey("guion", "test_format", "test_profile")
     controller = RunController(profile_resolver=_OperationalResolver(key))
     controller._select_from_list = lambda values: tuple(values)[0]
     controller._print = lambda _message: None
 
     selected = controller._select_profile_identity(
-        ProfileComponent.IMAGEN,
+        ProfileComponent.GUION,
         select_subtitles=False,
     )
 
@@ -75,30 +74,12 @@ def test_m3_run_controller_selects_operational_key_without_family():
     assert not hasattr(selected["profile_key"], "family")
 
 
-def test_m3_studio_loader_and_guion_video_bridge_transport_operational_keys():
+def test_m3_studio_loader_transports_the_operational_key():
     resolver = ProfileResolver()
     studio_key = OperationalProfileKey("studio", "vertical", "studio_vertical")
     studio = StudioProfileLoader().load(
         resolver.load_operational(studio_key),
         studio_key,
     )
-    video_key = _resolve_single_video_operational_key(resolver, "vertical")
 
     assert studio.profile_id == studio_key.profile_id
-    assert video_key == OperationalProfileKey(
-        "video",
-        "vertical",
-        "video_vertical",
-    )
-
-
-def test_m3_wan_loader_remains_dedicated_but_accepts_operational_identity():
-    key = OperationalProfileKey("video", "vertical", "video_vertical")
-    document = ProfileResolver().load_video_component(
-        key,
-    )
-
-    assert document["kind"] == "video_component"
-    assert document["operational_profile_id"] == key.profile_id
-    assert document["format"] == key.format
-    assert "video_component" in document

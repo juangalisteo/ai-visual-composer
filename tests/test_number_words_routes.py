@@ -321,7 +321,7 @@ def _timing(entries):
     )
 
 
-@pytest.mark.parametrize("component", ["guion", "imagen", "video"])
+@pytest.mark.parametrize("component", ["guion"])
 @pytest.mark.parametrize(
     "profile_format, family, profile_id",
     [

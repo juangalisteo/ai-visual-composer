@@ -18,7 +18,6 @@ from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 
 
 class SubtitleTypographyPhaseETest(unittest.TestCase):
-
     BASE_STYLE = {
         "font": "unisans",
         "font_size": 14,
@@ -129,13 +128,9 @@ class SubtitleTypographyPhaseETest(unittest.TestCase):
     def test_optional_booleans_require_real_booleans(self):
         for field in ("italic", "underline", "strikeout"):
             with self.subTest(field=field, value=True):
-                self.assertTrue(
-                    self._load(**{field: True}).__getattribute__(field)
-                )
+                self.assertTrue(self._load(**{field: True}).__getattribute__(field))
             with self.subTest(field=field, value=False):
-                self.assertFalse(
-                    self._load(**{field: False}).__getattribute__(field)
-                )
+                self.assertFalse(self._load(**{field: False}).__getattribute__(field))
             self._assert_invalid(field, "true", f"render_style.{field}")
 
     def test_secondary_colour_uses_the_existing_ass_contract(self):
@@ -180,31 +175,39 @@ class SubtitleTypographyPhaseETest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "profiles"
             key = SubtitleProfileKey(
-                "video",
+                "guion",
                 "vertical",
-                "subtitulo_video_vertical_linea_unica",
+                "subtitulo_guion_vertical_linea_unica",
                 "estandar",
             )
             path = root / key.relative_path
             path.parent.mkdir(parents=True)
-            data = self._source_standard("video").copy()
+            data = self._source_standard("guion").copy()
             data["render_style"].update(self.EXTENDED_STYLE)
             path.write_text(json.dumps(data), encoding="utf-8")
 
             resolved = SubtitleProfileResolver(root).load(key)
-            self.assertIn("Italic=1", SubtitleStyleBuilder().build(resolved.render_style))
+            self.assertIn(
+                "Italic=1", SubtitleStyleBuilder().build(resolved.render_style)
+            )
 
     def _assert_design_profile(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "profiles"
             key = SubtitleProfileKey(
-                "video", "vertical", "modo_conciencia_palabra_unica", "design",
+                "guion",
+                "vertical",
+                "modo_conciencia_palabra_unica",
+                "design",
             )
-            path = root / "video/vertical/design/subtitulos/modo_conciencia_palabra_unica.json"
+            path = (
+                root
+                / "guion/vertical/design/subtitulos/modo_conciencia_palabra_unica.json"
+            )
             path.parent.mkdir(parents=True)
             data = json.loads(
                 Path(
-                    "config/profiles/video/vertical/design/"
+                    "config/profiles/guion/vertical/design/"
                     "subtitulos/modo_conciencia_palabra_unica.json"
                 ).read_text(encoding="utf-8")
             )
@@ -212,7 +215,9 @@ class SubtitleTypographyPhaseETest(unittest.TestCase):
             path.write_text(json.dumps(data), encoding="utf-8")
 
             resolved = SubtitleProfileResolver(root).load(key)
-            self.assertIn("MarginR=40", SubtitleStyleBuilder().build(resolved.render_style))
+            self.assertIn(
+                "MarginR=40", SubtitleStyleBuilder().build(resolved.render_style)
+            )
 
     def _assert_dynamic_profile(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -228,11 +233,15 @@ class SubtitleTypographyPhaseETest(unittest.TestCase):
 
             resolver = SubtitleProfileResolver(root)
             descriptor = resolver.discover_profiles_for_family(
-                "studio", "vertical", "estandar",
+                "studio",
+                "vertical",
+                "estandar",
             )[0]
             resolved = resolver.load(descriptor.key)
             self.assertEqual(profile_id, resolved.key.profile_id)
-            self.assertIn("Spacing=2.0", SubtitleStyleBuilder().build(resolved.render_style))
+            self.assertIn(
+                "Spacing=2.0", SubtitleStyleBuilder().build(resolved.render_style)
+            )
 
     def _assert_invalid(self, field, value, message):
         with self.assertRaisesRegex((TypeError, ValueError), message):
@@ -257,7 +266,6 @@ class SubtitleTypographyPhaseETest(unittest.TestCase):
     "FFmpeg es obligatorio para la prueba real ASS/libass.",
 )
 class SubtitleTypographyPhaseERealFfmpegTest(unittest.TestCase):
-
     def test_ffmpeg_libass_accepts_the_extended_force_style(self):
         style = {
             **SubtitleTypographyPhaseETest.EXTENDED_STYLE,
@@ -283,10 +291,18 @@ class SubtitleTypographyPhaseERealFfmpegTest(unittest.TestCase):
             )
             result = subprocess.run(
                 [
-                    "ffmpeg", "-y", "-f", "lavfi", "-i",
+                    "ffmpeg",
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
                     "color=c=black:s=320x180:r=25:d=1",
-                    "-vf", filter_value,
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-vf",
+                    filter_value,
+                    "-c:v",
+                    "libx264",
+                    "-pix_fmt",
+                    "yuv420p",
                     str(output_path),
                 ],
                 capture_output=True,
@@ -300,11 +316,7 @@ class SubtitleTypographyPhaseERealFfmpegTest(unittest.TestCase):
 
     @staticmethod
     def _escape_filter_path(path):
-        return (
-            Path(path).resolve().as_posix()
-            .replace(":", r"\:")
-            .replace("'", r"\'")
-        )
+        return Path(path).resolve().as_posix().replace(":", r"\:").replace("'", r"\'")
 
 
 if __name__ == "__main__":

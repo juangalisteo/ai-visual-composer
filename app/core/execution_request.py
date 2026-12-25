@@ -35,7 +35,6 @@ STANDARD_PIPELINE_MODES = (
     "full",
     "audio",
     "subtitles",
-    "storyboard",
     "full_without_subtitles",
 )
 _STUDIO_PLAN_TYPES = (
@@ -58,30 +57,14 @@ class StandardExecutionRequest:
     """Already-resolved technical decisions for the standard pipeline."""
 
     pipeline_mode: str
-    visual_pipeline: str
-    script_source: str
     voice_config_id: str | None = None
     music_category: str | None = None
     overlays_mode: str | None = None
     intro_outro_plan: IntroOutroPlan | None = None
-    # Technical id of the CALIDAD DE IMAGEN mode (config/comfyui.json);
-    # None: the default one.
-    image_quality: str | None = None
-    # Technical id of the character of «Mis personajes»
-    # (config/protagonist.json); None: «Escena según el guion», each scene
-    # shows what the script asks for.
-    protagonist: str | None = None
-    # PROTAGONISTA «Personaje aleatorio» (PRV): Ollama invents the
-    # character from the script. Never together with ``protagonist``.
-    new_protagonist: bool = False
     # VOZ, a cloned voice (CV1a): the name of its recording in the folder of
     # config/cloned_voices.json, exactly as the file is called. Never
     # together with ``voice_config_id``.
     cloned_voice: str | None = None
-    # IMÁGENES «Mis fotos» (FOTOS): the owner's photos instead of ComfyUI.
-    # Only for a video of still images, with no image quality nor
-    # protagonist; False: «Generar con IA», as always.
-    own_photos: bool = False
 
     def __post_init__(self):
         pipeline_mode = _require_non_empty_text(self.pipeline_mode, "pipeline_mode")
@@ -91,16 +74,6 @@ class StandardExecutionRequest:
                 f"Modos admitidos: {', '.join(STANDARD_PIPELINE_MODES)}."
             )
         object.__setattr__(self, "pipeline_mode", pipeline_mode)
-        object.__setattr__(
-            self,
-            "visual_pipeline",
-            _require_non_empty_text(self.visual_pipeline, "visual_pipeline"),
-        )
-        object.__setattr__(
-            self,
-            "script_source",
-            _require_non_empty_text(self.script_source, "script_source"),
-        )
         object.__setattr__(
             self,
             "voice_config_id",
@@ -116,16 +89,6 @@ class StandardExecutionRequest:
             "overlays_mode",
             _coerce_optional_text(self.overlays_mode, "overlays_mode"),
         )
-        object.__setattr__(
-            self,
-            "image_quality",
-            _coerce_technical_id(self.image_quality, "image_quality"),
-        )
-        object.__setattr__(
-            self,
-            "protagonist",
-            _coerce_technical_id(self.protagonist, "protagonist"),
-        )
         if self.cloned_voice is not None:
             _require_non_empty_text(self.cloned_voice, "cloned_voice")
             if self.voice_config_id is not None:
@@ -133,43 +96,10 @@ class StandardExecutionRequest:
                     "VOZ admite una sola voz: una de config/voice_configs o "
                     "una voz clonada."
                 )
-        if not isinstance(self.new_protagonist, bool):
-            raise TypeError("new_protagonist debe ser True o False.")
-        if self.new_protagonist and self.protagonist is not None:
-            raise ValueError(
-                "PROTAGONISTA admite una sola opción: un personaje de «Mis "
-                "personajes» o «Personaje aleatorio»."
-            )
-        if (
-            self.intro_outro_plan is not None
-            and not isinstance(self.intro_outro_plan, IntroOutroPlan)
+        if self.intro_outro_plan is not None and not isinstance(
+            self.intro_outro_plan, IntroOutroPlan
         ):
             raise TypeError("intro_outro_plan debe ser IntroOutroPlan o None.")
-        _validate_own_photos(self)
-
-
-def _validate_own_photos(route):
-    """«Mis fotos» only for a final video of still images, without ComfyUI."""
-    if not isinstance(route.own_photos, bool):
-        raise TypeError("own_photos debe ser True o False.")
-    if not route.own_photos:
-        return
-    if route.visual_pipeline != "image" or route.pipeline_mode not in {
-        "full",
-        "full_without_subtitles",
-    }:
-        raise ValueError(
-            "«Mis fotos» solo vale para el proyecto completo de un vídeo de "
-            "imágenes."
-        )
-    if (
-        route.image_quality is not None
-        or route.protagonist is not None
-        or route.new_protagonist
-    ):
-        raise ValueError(
-            "Con «Mis fotos» no se eligen calidad de imagen ni protagonista."
-        )
 
 
 @dataclass(frozen=True)
@@ -197,32 +127,11 @@ class StudioExecutionRequest:
         _require_optional_path(self.music_path, "music_path")
         if not isinstance(self.subtitle_original, bool):
             raise TypeError("subtitle_original debe ser booleano.")
-        if (
-            self.intro_outro_plan is not None
-            and not isinstance(self.intro_outro_plan, IntroOutroPlan)
+        if self.intro_outro_plan is not None and not isinstance(
+            self.intro_outro_plan, IntroOutroPlan
         ):
             raise TypeError("intro_outro_plan debe ser IntroOutroPlan o None.")
         object.__setattr__(self, "input_mode", input_mode)
-
-
-@dataclass(frozen=True)
-class DesignExecutionRequest:
-    """One already-selected DESIGN route without presentation metadata."""
-
-    mode: str
-    # Technical id of the CALIDAD DE IMAGEN mode; None: the default one.
-    image_quality: str | None = None
-
-    def __post_init__(self):
-        mode = _require_non_empty_text(self.mode, "mode")
-        if mode not in {"design_image", "design_video"}:
-            raise ValueError("mode debe ser design_image o design_video.")
-        object.__setattr__(self, "mode", mode)
-        object.__setattr__(
-            self,
-            "image_quality",
-            _coerce_technical_id(self.image_quality, "image_quality"),
-        )
 
 
 @dataclass(frozen=True)
@@ -270,10 +179,7 @@ class TranslatorExecutionRequest:
 
 
 ExecutionRoute: TypeAlias = (
-    StandardExecutionRequest
-    | StudioExecutionRequest
-    | DesignExecutionRequest
-    | TranslatorExecutionRequest
+    StandardExecutionRequest | StudioExecutionRequest | TranslatorExecutionRequest
 )
 
 
@@ -295,26 +201,21 @@ class ApplicationExecutionRequest:
         )
         if not isinstance(self.overwrite_project, bool):
             raise TypeError("overwrite_project debe ser booleano.")
-        if (
-            self.operational_profile_key is not None
-            and not isinstance(self.operational_profile_key, OperationalProfileKey)
+        if self.operational_profile_key is not None and not isinstance(
+            self.operational_profile_key, OperationalProfileKey
         ):
             raise TypeError(
                 "operational_profile_key debe ser OperationalProfileKey o None."
             )
-        if (
-            self.subtitle_profile_key is not None
-            and not isinstance(self.subtitle_profile_key, SubtitleProfileKey)
+        if self.subtitle_profile_key is not None and not isinstance(
+            self.subtitle_profile_key, SubtitleProfileKey
         ):
-            raise TypeError(
-                "subtitle_profile_key debe ser SubtitleProfileKey o None."
-            )
+            raise TypeError("subtitle_profile_key debe ser SubtitleProfileKey o None.")
         if not isinstance(
             self.route,
             (
                 StandardExecutionRequest,
                 StudioExecutionRequest,
-                DesignExecutionRequest,
                 TranslatorExecutionRequest,
             ),
         ):
@@ -350,19 +251,6 @@ def _validate_route_identity(
     route: ExecutionRoute,
     operational_profile_key: OperationalProfileKey | None,
 ) -> None:
-    if isinstance(route, DesignExecutionRequest):
-        if operational_profile_key is None:
-            raise ValueError("DESIGN requiere identidad operacional.")
-        expected_component = (
-            ProfileComponent.IMAGEN
-            if route.mode == "design_image"
-            else ProfileComponent.VIDEO
-        )
-        if operational_profile_key.component is not expected_component:
-            raise ValueError(
-                "La identidad operacional no corresponde a la ruta DESIGN."
-            )
-        return
     if isinstance(route, StudioExecutionRequest):
         if _studio_route_requires_identity(route) and operational_profile_key is None:
             raise ValueError("La ruta STUDIO requiere identidad operacional.")

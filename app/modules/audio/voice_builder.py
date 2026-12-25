@@ -503,7 +503,7 @@ class VoiceBuilder:
             recommended_action=(
                 "Elige otra voz en el menú VOZ y vuelve a lanzar la operación, "
                 "o revisa la instalación de esta voz (docs/INSTALL.md, "
-                "apartado 10). El programa no cambia de voz por su cuenta."
+                "apartado 6). El programa no cambia de voz por su cuenta."
             ),
             operation="Generar voz",
             resource=str(output_path),

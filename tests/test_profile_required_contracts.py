@@ -6,7 +6,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from app.modules.standard.execution_coordinator import _required_builders
-from app.modules.images.image_builder import ImageBuilder
 from app.modules.storyboard.storyboard_builder import StoryboardBuilder
 from app.modules.subtitles.modes.single_line import SingleLineModel
 from app.modules.subtitles.modes.word_by_word import WordByWordModel
@@ -31,10 +30,6 @@ from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 OPERATIONAL_PROFILE_IDS = {
     (ProfileComponent.GUION, "vertical"): "guion_vertical",
     (ProfileComponent.GUION, "horizontal"): "guion_horizontal",
-    (ProfileComponent.IMAGEN, "vertical"): "imagen_vertical",
-    (ProfileComponent.IMAGEN, "horizontal"): "imagen_horizontal",
-    (ProfileComponent.VIDEO, "vertical"): "video_vertical",
-    (ProfileComponent.VIDEO, "horizontal"): "video_horizontal",
 }
 
 SUBTITLE_PROFILES = {
@@ -43,25 +38,11 @@ SUBTITLE_PROFILES = {
         "subtitulo_guion_vertical_palabra_por_palabra",
     ),
     (ProfileComponent.GUION, "horizontal"): ("aivc", "aivc_modo_estandar"),
-    (ProfileComponent.IMAGEN, "vertical"): (
-        "estandar",
-        "subtitulo_imagen_vertical_palabra_por_palabra",
-    ),
-    (ProfileComponent.IMAGEN, "horizontal"): ("aivc", "aivc_modo_estandar"),
-    (ProfileComponent.VIDEO, "vertical"): (
-        "estandar",
-        "subtitulo_video_vertical_palabra_por_palabra",
-    ),
-    (ProfileComponent.VIDEO, "horizontal"): ("aivc", "aivc_modo_estandar"),
 }
 
 
 class RequiredProfileContractsTest(unittest.TestCase):
-    RUNTIME_COMPONENTS = (
-        ProfileComponent.GUION,
-        ProfileComponent.IMAGEN,
-        ProfileComponent.VIDEO,
-    )
+    RUNTIME_COMPONENTS = (ProfileComponent.GUION,)
 
     EXPECTED = {
         "vertical": {
@@ -98,8 +79,7 @@ class RequiredProfileContractsTest(unittest.TestCase):
         self.profile_resolver = ProfileResolver()
         self.subtitle_resolver = SubtitleProfileResolver()
 
-    def test_topic_profiles_ask_for_fifty_seconds_and_guion_has_no_duration(self):
-        # T0 (owner decision): 50 s by default; the old 10 s were tests.
+    def test_the_script_of_the_owner_has_no_duration_in_the_profile(self):
         for component in self.RUNTIME_COMPONENTS:
             for profile_format in self.EXPECTED:
                 with self.subTest(
@@ -107,10 +87,7 @@ class RequiredProfileContractsTest(unittest.TestCase):
                     profile_format=profile_format,
                 ):
                     _, profile = self._profile(component, profile_format)
-                    if component is ProfileComponent.GUION:
-                        self.assertNotIn("duration", profile)
-                    else:
-                        self.assertEqual(50, profile["duration"])
+                    self.assertNotIn("duration", profile)
 
     def test_official_profiles_preserve_effective_configuration(self):
         for component in self.RUNTIME_COMPONENTS:
@@ -155,19 +132,12 @@ class RequiredProfileContractsTest(unittest.TestCase):
                         expected["scene_seconds"],
                         StoryboardBuilder()._scene_seconds(profile),
                     )
-                    # Zoom and pan only act on still images: the VIDEO
-                    # profile only montages WAN clips and does not declare
-                    # them (I5b, N2).
-                    if component is ProfileComponent.VIDEO:
-                        self.assertNotIn("motion", profile["video_style"])
-                        self.assertIsNone(video_config.motion)
-                    else:
-                        self.assertIn("motion", profile["video_style"])
-                        self.assertIsNotNone(video_config.motion)
+                    self.assertIn("motion", profile["video_style"])
+                    self.assertIsNotNone(video_config.motion)
 
     def test_video_loader_rejects_every_missing_critical_key(self):
         profile_key, profile = self._profile(
-            ProfileComponent.VIDEO,
+            ProfileComponent.GUION,
             "vertical",
         )
         critical_paths = (
@@ -196,12 +166,10 @@ class RequiredProfileContractsTest(unittest.TestCase):
                     self._video_config(profile_key, incomplete)
 
     def test_visual_loaders_reject_missing_critical_keys(self):
-        # Motion is checked with a profile that montages still images; the
-        # other sections with the VIDEO profile, as its montage loads it.
         profiles = {
-            "motion": self._profile(ProfileComponent.IMAGEN, "vertical"),
-            "transitions": self._profile(ProfileComponent.VIDEO, "vertical"),
-            "fade": self._profile(ProfileComponent.VIDEO, "vertical"),
+            "motion": self._profile(ProfileComponent.GUION, "vertical"),
+            "transitions": self._profile(ProfileComponent.GUION, "vertical"),
+            "fade": self._profile(ProfileComponent.GUION, "vertical"),
         }
         critical_paths = {
             "motion": (
@@ -244,19 +212,15 @@ class RequiredProfileContractsTest(unittest.TestCase):
                     ):
                         self._video_config(profile_key, incomplete)
 
-    def test_image_storyboard_and_builder_contracts_fail_fast(self):
+    def test_storyboard_and_builder_contracts_fail_fast(self):
         _, profile = self._profile(
-            ProfileComponent.IMAGEN,
+            ProfileComponent.GUION,
             "vertical",
         )
-        builder = ImageBuilder.__new__(ImageBuilder)
         storyboard = StoryboardBuilder()
 
         without_format = deepcopy(profile)
         del without_format["format"]
-        with self.assertRaisesRegex(ValueError, "format"):
-            builder._profile_format_guidance(without_format)
-
         with self.assertRaisesRegex(ValueError, "format"):
             storyboard._scene_seconds(without_format)
 
@@ -290,7 +254,7 @@ class RequiredProfileContractsTest(unittest.TestCase):
 
     def test_subtitle_render_style_rejects_missing_critical_keys(self):
         profile_key, profile = self._profile(
-            ProfileComponent.VIDEO,
+            ProfileComponent.GUION,
             "vertical",
         )
         subtitle = self._subtitle_profile(profile_key, profile)
@@ -307,12 +271,12 @@ class RequiredProfileContractsTest(unittest.TestCase):
 
     def test_subtitle_cue_policy_rejects_missing_critical_keys(self):
         for style, subtitle_profile_id in (
-            ("single_line", "subtitulo_video_vertical_linea_unica"),
-            ("word_by_word", "subtitulo_video_vertical_palabra_por_palabra"),
+            ("single_line", "subtitulo_guion_vertical_linea_unica"),
+            ("word_by_word", "subtitulo_guion_vertical_palabra_por_palabra"),
         ):
             with self.subTest(style=style):
                 subtitle_key = SubtitleProfileKey(
-                    ProfileComponent.VIDEO,
+                    ProfileComponent.GUION,
                     "vertical",
                     subtitle_profile_id,
                     "estandar",
@@ -425,14 +389,10 @@ class RequiredProfileContractsTest(unittest.TestCase):
         manager = SimpleNamespace(
             get_profile_config=lambda: deepcopy(profile),
         )
-        # Each profile is loaded as its montage loads it: the VIDEO profile
-        # only montages video clips.
         return VideoConfigLoader(
             subtitle_profile=subtitle_profile,
             config_manager=manager,
-        ).load(
-            still_images=profile_key.component is not ProfileComponent.VIDEO,
-        )
+        ).load()
 
 
 if __name__ == "__main__":

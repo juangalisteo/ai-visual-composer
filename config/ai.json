@@ -1,23 +1,6 @@
 {
     "model": "qwen3:14b",
     "keep_alive": 0,
-    "script": {
-        "model": "qwen3:14b",
-        "think": false,
-        "duration_margin": {
-            "below": 0.10,
-            "above": null
-        }
-    },
-    "storyboard": {
-        "options": {
-            "num_ctx": 8192
-        }
-    },
-    "protagonist": {
-        "model": "qwen3:14b",
-        "think": false
-    },
     "translator": {
         "model": "qwen3:14b",
         "think": false,

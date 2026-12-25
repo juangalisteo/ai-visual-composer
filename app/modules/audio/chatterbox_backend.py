@@ -118,7 +118,7 @@ class ChatterboxBackend:
             raise TtsVoiceConfigurationError(
                 "el texto no tiene ninguna frase que leer."
             )
-        segment_trim = parse_segment_trim(voice.backend_options, required=True)
+        segment_trim = parse_segment_trim(voice.backend_options)
 
         workspace = request.workspace.path
         segment_paths, sample_rate_hz = self._process.run(
@@ -174,7 +174,7 @@ class ChatterboxBackend:
                     f"la frase {number} de {total} no tiene nada que leer."
                 )
             groups.append(segments)
-        segment_trim = parse_segment_trim(voice.backend_options, required=True)
+        segment_trim = parse_segment_trim(voice.backend_options)
 
         workspace = request.workspace.path
         grouped_paths, sample_rate_hz = self._process.run_groups(
@@ -252,7 +252,9 @@ class ChatterboxBackend:
                 "backend_options.synthesis debe ser un objeto; se recibió "
                 f"{synthesis!r}."
             )
-        reject_unknown_options(synthesis, _SYNTHESIS_FIELDS, "backend_options.synthesis")
+        reject_unknown_options(
+            synthesis, _SYNTHESIS_FIELDS, "backend_options.synthesis"
+        )
         engine_request = {
             "checkpoint_dir": str(checkpoint_dir),
             "language_id": _language_id(voice.language),

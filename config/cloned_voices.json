@@ -14,10 +14,6 @@
       "sentence_pause_seconds": 0.2,
       "paragraph_pause_seconds": 0.35
     },
-    "pacing": {
-      "letters_per_second": 15.17,
-      "words_per_second": 3.05
-    },
     "loudness": {
       "integrated_lufs": -16.9,
       "true_peak_dbtp": -1.5,

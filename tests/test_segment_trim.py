@@ -74,7 +74,9 @@ def test_silence_and_low_noise_at_both_edges_are_cut_keeping_the_margin():
 
 def test_a_short_burst_after_the_silence_counts_as_noise():
     speech = _level(-12, 1.0)
-    frames = _frames(_level(-14, 0.06), _silence(0.4), speech, _silence(0.6), _level(-14, 0.07))
+    frames = _frames(
+        _level(-14, 0.06), _silence(0.4), speech, _silence(0.6), _level(-14, 0.07)
+    )
 
     trimmed = trim_quiet_edges(frames, RATE, TRIM)
 
@@ -90,7 +92,13 @@ def test_a_sound_as_long_as_the_minimum_is_speech():
 
 
 def test_short_quiet_gaps_and_short_sounds_inside_the_speech_are_kept():
-    inside = (_level(-12, 0.3), _silence(0.2), _level(-14, 0.04), _silence(0.2), _level(-12, 0.3))
+    inside = (
+        _level(-12, 0.3),
+        _silence(0.2),
+        _level(-14, 0.04),
+        _silence(0.2),
+        _level(-12, 0.3),
+    )
     frames = _frames(_silence(1.0), *inside, _silence(1.0))
 
     trimmed = trim_quiet_edges(frames, RATE, TRIM)
@@ -163,9 +171,13 @@ def test_join_cuts_the_edges_and_writes_the_declared_pause_between_segments(tmp_
     with wave.open(str(tmp_path / "voz.wav"), "rb") as audio:
         joined = audio.readframes(audio.getnframes())
     assert joined == _frames(
-        _silence(0.1), _level(-12, 1.0), _silence(0.1),
+        _silence(0.1),
+        _level(-12, 1.0),
+        _silence(0.1),
         _silence(0.2),
-        _silence(0.1), _level(-12, 2.0), _level(-45, 0.1),
+        _silence(0.1),
+        _level(-12, 2.0),
+        _level(-45, 0.1),
     )
     assert [(p.start_seconds, p.end_seconds) for p in pauses] == [(1.2, 1.4)]
 
@@ -197,19 +209,17 @@ DECLARED = {
 
 
 def test_declared_values_are_read():
-    assert parse_segment_trim({"segment_trim": dict(DECLARED)}, required=True) == TRIM
-    assert parse_segment_trim({"segment_trim": dict(DECLARED)}, required=False) == TRIM
+    assert parse_segment_trim({"segment_trim": dict(DECLARED)}) == TRIM
 
 
-def test_an_optional_block_that_is_absent_means_no_trim():
-    assert parse_segment_trim({}, required=False) is None
-
-
-def test_a_required_block_that_is_absent_is_a_configuration_error():
+def test_a_block_that_is_absent_is_a_configuration_error():
     with pytest.raises(TtsVoiceConfigurationError) as error:
-        parse_segment_trim({}, required=True)
+        parse_segment_trim({})
 
-    assert str(error.value) == "backend_options.segment_trim debe ser un objeto; se recibió None."
+    assert (
+        str(error.value)
+        == "backend_options.segment_trim debe ser un objeto; se recibió None."
+    )
 
 
 @pytest.mark.parametrize("missing", sorted(DECLARED))
@@ -217,44 +227,65 @@ def test_every_value_is_required(missing):
     block = {key: value for key, value in DECLARED.items() if key != missing}
 
     with pytest.raises(TtsVoiceConfigurationError) as error:
-        parse_segment_trim({"segment_trim": block}, required=False)
+        parse_segment_trim({"segment_trim": block})
 
     assert str(error.value) == f"backend_options.segment_trim debe declarar {missing}."
 
 
 def test_unknown_keys_are_rejected():
     with pytest.raises(TtsVoiceConfigurationError, match="no admite las claves: otra"):
-        parse_segment_trim({"segment_trim": {**DECLARED, "otra": 1}}, required=True)
+        parse_segment_trim({"segment_trim": {**DECLARED, "otra": 1}})
 
 
 @pytest.mark.parametrize(
     ("key", "value", "message"),
     (
-        ("threshold_db", 0, "debe ser un nivel en dB menor que 0, como -40; se recibió 0."),
-        ("threshold_db", 3.5, "debe ser un nivel en dB menor que 0, como -40; se recibió 3.5."),
+        (
+            "threshold_db",
+            0,
+            "debe ser un nivel en dB menor que 0, como -40; se recibió 0.",
+        ),
+        (
+            "threshold_db",
+            3.5,
+            "debe ser un nivel en dB menor que 0, como -40; se recibió 3.5.",
+        ),
         ("threshold_db", "-40", "debe ser un número; se recibió '-40'."),
         ("threshold_db", True, "debe ser un número; se recibió True."),
         ("threshold_db", float("-inf"), "debe ser un número; se recibió -inf."),
         ("window_seconds", 0, "debe ser mayor que 0 y como mucho 1; se recibió 0."),
         ("window_seconds", 1.5, "debe ser mayor que 0 y como mucho 1; se recibió 1.5."),
-        ("window_seconds", -0.1, "debe ser un número mayor o igual que 0; se recibió -0.1."),
+        (
+            "window_seconds",
+            -0.1,
+            "debe ser un número mayor o igual que 0; se recibió -0.1.",
+        ),
         ("keep_seconds", 1.01, "debe estar entre 0 y 1; se recibió 1.01."),
         ("keep_seconds", -1, "debe ser un número mayor o igual que 0; se recibió -1."),
         ("min_sound_seconds", 2, "debe estar entre 0 y 1; se recibió 2."),
-        ("min_sound_seconds", None, "debe ser un número mayor o igual que 0; se recibió None."),
+        (
+            "min_sound_seconds",
+            None,
+            "debe ser un número mayor o igual que 0; se recibió None.",
+        ),
     ),
 )
 def test_values_out_of_range_are_rejected(key, value, message):
     with pytest.raises(TtsVoiceConfigurationError) as error:
-        parse_segment_trim({"segment_trim": {**DECLARED, key: value}}, required=True)
+        parse_segment_trim({"segment_trim": {**DECLARED, key: value}})
 
     assert str(error.value) == f"backend_options.segment_trim.{key} {message}"
 
 
 def test_edge_values_are_accepted():
-    block = {"threshold_db": -0.5, "window_seconds": 1, "keep_seconds": 1, "min_sound_seconds": 0}
+    block = {
+        "threshold_db": -0.5,
+        "window_seconds": 1,
+        "keep_seconds": 1,
+        "min_sound_seconds": 0,
+    }
 
-    assert parse_segment_trim({"segment_trim": block}, required=True) == SegmentTrim(
+    assert parse_segment_trim({"segment_trim": block}) == SegmentTrim(
         -0.5, 1.0, 1.0, 0.0
     )
 
@@ -325,7 +356,9 @@ def _noisy_worker(command, *, env, cwd, log_path, on_line):
     for segment in request["segments"]:
         _write_wav(
             Path(segment["output"]),
-            _frames(_silence(0.1), _level(-12, 1.0), _level(-45, 2.0), _level(-14, 0.07)),
+            _frames(
+                _silence(0.1), _level(-12, 1.0), _level(-45, 2.0), _level(-14, 0.07)
+            ),
         )
     Path(request["result"]).write_text(
         json.dumps({"status": "ok", "sample_rate": RATE}), encoding="utf-8"
@@ -368,6 +401,8 @@ def test_chatterbox_without_segment_trim_is_a_configuration_error(tmp_path):
         ),
     )
 
-    with pytest.raises(TtsVoiceConfigurationError, match="segment_trim debe ser un objeto"):
+    with pytest.raises(
+        TtsVoiceConfigurationError, match="segment_trim debe ser un objeto"
+    ):
         backend.synthesize(_chatterbox_request(root, None))
     assert calls == []

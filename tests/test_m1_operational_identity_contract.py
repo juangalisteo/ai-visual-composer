@@ -1,7 +1,6 @@
 import json
 from pathlib import Path
 
-from app.modules.standard.execution_coordinator import _resolve_single_video_operational_key
 from app.modules.studio.profile import StudioProfileLoader
 from app.shared.profile_identity import OperationalProfileKey
 from app.shared.profile_resolver import ProfileResolver
@@ -22,16 +21,15 @@ def test_m1_canonical_operational_identity_excludes_legacy_family():
     key = OperationalProfileKey("guion", "vertical", "guion_vertical")
 
     assert _canonical_operational_identity(key) == (
-        "guion", "vertical", "guion_vertical",
+        "guion",
+        "vertical",
+        "guion_vertical",
     )
     assert not hasattr(key, "family")
 
 
 def test_m1_root_operational_document_uses_canonical_discovery_only(tmp_path):
-    path = (
-        tmp_path / "guion" / "test_format"
-        / "perfil_guion_test_format.json"
-    )
+    path = tmp_path / "guion" / "test_format" / "perfil_guion_test_format.json"
     path.parent.mkdir(parents=True)
     path.write_text(
         json.dumps(
@@ -47,7 +45,9 @@ def test_m1_root_operational_document_uses_canonical_discovery_only(tmp_path):
 
     resolver = ProfileResolver(tmp_path)
 
-    assert resolver.discover_operational_profiles("guion", "test_format")[0].path == path
+    assert (
+        resolver.discover_operational_profiles("guion", "test_format")[0].path == path
+    )
     assert not hasattr(resolver, "discover_families")
 
 
@@ -67,38 +67,52 @@ def test_m1_subtitle_only_family_requires_no_operational_dummy(tmp_path):
         }
     )
     path = (
-        tmp_path / "guion" / "test_format" / "test_family"
-        / "subtitulos" / "test_profile.json"
+        tmp_path
+        / "guion"
+        / "test_format"
+        / "test_family"
+        / "subtitulos"
+        / "test_profile.json"
     )
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps(data), encoding="utf-8")
 
     resolver = SubtitleProfileResolver(tmp_path)
 
-    assert resolver.discover_families("guion", "test_format") == (
-        "test_family",
-    )
+    assert resolver.discover_families("guion", "test_format") == ("test_family",)
     descriptor = resolver.discover_profiles_for_family(
-        "guion", "test_format", "test_family",
+        "guion",
+        "test_format",
+        "test_family",
     )[0]
     assert descriptor.key == SubtitleProfileKey(
-        "guion", "test_format", "test_profile", "test_family",
+        "guion",
+        "test_format",
+        "test_profile",
+        "test_family",
     )
     assert resolver.load(descriptor.key).path == path
 
 
 def test_m1_subtitle_key_family_is_independent_of_operational_legacy_family():
     operational_key = OperationalProfileKey(
-        "studio", "vertical", "studio_vertical",
+        "studio",
+        "vertical",
+        "studio_vertical",
     )
     subtitle_key = SubtitleProfileKey(
-        "studio", "vertical", "modo_conciencia_palabra_unica", "design",
+        "studio",
+        "vertical",
+        "modo_conciencia_palabra_unica",
+        "design",
     )
 
     resolved = SubtitleProfileResolver().load(subtitle_key)
 
     assert _canonical_operational_identity(operational_key) == (
-        "studio", "vertical", "studio_vertical",
+        "studio",
+        "vertical",
+        "studio_vertical",
     )
     assert subtitle_key.family == "design"
     assert resolved.key == subtitle_key
@@ -114,27 +128,3 @@ def test_m1_studio_baseline_uses_general_operational_payload():
     assert resolved.fps == 30
     assert "cue_policy" not in profile
     assert "render_style" not in profile
-
-
-def test_m1_guion_video_bridge_remains_explicit_and_unambiguous():
-    key = _resolve_single_video_operational_key(
-        ProfileResolver(),
-        "vertical",
-    )
-
-    assert _canonical_operational_identity(key) == (
-        "video", "vertical", "video_vertical",
-    )
-
-
-def test_m1_wan_i2v_remains_outside_operational_profile_contract():
-    video_key = OperationalProfileKey("video", "vertical", "video_vertical")
-    document = ProfileResolver().load_video_component(video_key)
-
-    assert document["kind"] == "video_component"
-    assert document["operational_profile_id"] == video_key.profile_id
-    assert document["format"] == video_key.format
-    assert "video_component" in document
-    assert "component" not in document
-    assert "family" not in document
-    assert "profile_id" not in document

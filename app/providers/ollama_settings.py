@@ -5,11 +5,9 @@ applies its own default; the code never invents a value.
 
 - ``keep_alive`` (top level): how long Ollama keeps the model loaded after
   each answer, in seconds or as a duration text such as ``"5m"``. ``0``
-  unloads it as soon as it answers, which frees the GPU for Whisper and
-  ComfyUI.
-- One section per task (the caller names its own, e.g. ``script`` or
-  ``storyboard``) may override ``model`` and ``keep_alive`` and declare
-  ``think`` (true/false) and ``options``: Ollama options passed as they are,
+  unloads it as soon as it answers, which frees the GPU for Whisper.
+- One section per task (the caller names its own, e.g. ``translator``) may
+  override ``model`` and ``keep_alive`` and declare ``think`` (true/false) and ``options``: Ollama options passed as they are,
   such as ``num_ctx`` (context size in tokens). A task of many short calls in
   a row (the translator, phrase by phrase) keeps the model loaded with its own
   ``keep_alive`` and frees it itself at the end (``OllamaProvider.unload``).
@@ -123,14 +121,9 @@ def _options(value, *, key):
         )
     if "num_ctx" in value:
         num_ctx = value["num_ctx"]
-        if (
-            isinstance(num_ctx, bool)
-            or not isinstance(num_ctx, int)
-            or num_ctx <= 0
-        ):
+        if isinstance(num_ctx, bool) or not isinstance(num_ctx, int) or num_ctx <= 0:
             raise _config_error(
-                f"«{key}.num_ctx» debe ser un número entero de tokens mayor "
-                "que cero.",
+                f"«{key}.num_ctx» debe ser un número entero de tokens mayor que cero.",
                 key=f"{key}.num_ctx",
             )
     return dict(value)
@@ -143,9 +136,5 @@ def _config_error(message, *, key=None):
         recommended_action=f"Corrige {_RESOURCE} y vuelve a intentarlo.",
         operation="Cargar configuración de Ollama",
         resource=_RESOURCE,
-        technical_metadata=(
-            {"key": key}
-            if key is not None
-            else None
-        ),
+        technical_metadata=({"key": key} if key is not None else None),
     )

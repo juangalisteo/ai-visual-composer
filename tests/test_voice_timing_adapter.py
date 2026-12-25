@@ -6,7 +6,6 @@ from app.modules.audio.voice_timing_adapter import VoiceTimingAdapter
 
 
 class VoiceTimingAdapterTest(unittest.TestCase):
-
     def setUp(self):
         self.adapter = VoiceTimingAdapter()
 
@@ -25,8 +24,7 @@ class VoiceTimingAdapterTest(unittest.TestCase):
         self.assertEqual(
             (("Hola", 0.0, 0.4, "tts"), ("mundo", 0.5, 0.9, "tts")),
             tuple(
-                (word.text, word.start, word.end, word.source)
-                for word in timing.words
+                (word.text, word.start, word.end, word.source) for word in timing.words
             ),
         )
 
@@ -50,14 +48,12 @@ class VoiceTimingAdapterTest(unittest.TestCase):
 
         source = inspect.getsource(voice_timing_adapter).lower()
         for forbidden in (
-            "kokoro",
+            "chatterbox",
             "piper",
             "projectmanager",
             "start.py",
             "display_name",
             "guion",
-            "imagen",
-            "video",
         ):
             self.assertNotIn(forbidden, source)
 

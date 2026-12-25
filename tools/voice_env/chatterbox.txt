@@ -1,7 +1,7 @@
 # Entorno de la voz Chatterbox Multilingual (chatterbox-tts 0.1.7), con Python 3.11.18.
 # Lista exacta de I6 (las 112 versiones con que se probó de oído). Se instala sin resolver
 # dependencias (--no-deps): chatterbox-tts pide torch 2.6.0, que no funciona en las GPU
-# Blackwell (RTX 50xx); por eso va torch 2.8.0+cu128. Cómo montarlo: docs/INSTALL.md, apartado 10.
+# Blackwell (RTX 50xx); por eso va torch 2.8.0+cu128. Cómo montarlo: docs/INSTALL.md, apartado 6.
 --extra-index-url https://download.pytorch.org/whl/cu128
 aiofiles==24.1.0
 annotated-doc==0.0.7

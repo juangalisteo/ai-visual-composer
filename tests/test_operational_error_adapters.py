@@ -8,7 +8,7 @@ from unittest.mock import patch
 import main
 from app.core.execution_request import (
     ApplicationExecutionRequest,
-    DesignExecutionRequest,
+    StandardExecutionRequest,
 )
 from app.shared.config_manager import ConfigManager
 from app.shared.operational_error import OperationalError
@@ -19,7 +19,6 @@ from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 
 
 class OperationalErrorAdaptersTest(unittest.TestCase):
-
     def test_missing_and_invalid_general_json_are_contextualized(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -44,13 +43,13 @@ class OperationalErrorAdaptersTest(unittest.TestCase):
     def test_invalid_operational_profile_json_preserves_path_and_cause(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            path = root / "video/vertical/broken.json"
+            path = root / "guion/vertical/broken.json"
             path.parent.mkdir(parents=True)
             path.write_text("{invalid", encoding="utf-8")
 
             with self.assertRaises(OperationalError) as caught:
                 ProfileResolver(root).resolve_operational(
-                    OperationalProfileKey("video", "vertical", "test_profile")
+                    OperationalProfileKey("guion", "vertical", "test_profile")
                 )
 
         self.assertEqual("CONFIG", caught.exception.context.family)
@@ -60,11 +59,9 @@ class OperationalErrorAdaptersTest(unittest.TestCase):
     def test_missing_operational_and_subtitle_keys_are_profile_errors(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            operational_key = OperationalProfileKey(
-                "video", "vertical", "test_profile"
-            )
+            operational_key = OperationalProfileKey("guion", "vertical", "test_profile")
             subtitle_key = SubtitleProfileKey(
-                "video", "vertical", "test_profile", "estandar"
+                "guion", "vertical", "test_profile", "estandar"
             )
 
             with self.assertRaises(OperationalError) as operational:
@@ -82,11 +79,11 @@ class OperationalErrorAdaptersTest(unittest.TestCase):
     def test_duplicate_operational_profiles_are_ambiguity_errors(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            folder = root / "video/vertical"
+            folder = root / "guion/vertical"
             folder.mkdir(parents=True)
-            key = OperationalProfileKey("video", "vertical", "test_profile")
+            key = OperationalProfileKey("guion", "vertical", "test_profile")
             data = {
-                "component": "video",
+                "component": "guion",
                 "format": "vertical",
                 "profile_id": "test_profile",
             }
@@ -97,21 +94,21 @@ class OperationalErrorAdaptersTest(unittest.TestCase):
                 ProfileResolver(root).resolve_operational(key)
 
         self.assertEqual("AMBIGUITY", caught.exception.context.family)
-        self.assertEqual(2, len(caught.exception.context.technical_metadata["candidates"]))
+        self.assertEqual(
+            2, len(caught.exception.context.technical_metadata["candidates"])
+        )
         self.assertIsInstance(caught.exception.__cause__, ValueError)
 
     def test_invalid_subtitle_contract_is_a_validation_error(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            key = SubtitleProfileKey(
-                "video", "vertical", "test_profile", "estandar"
-            )
+            key = SubtitleProfileKey("guion", "vertical", "test_profile", "estandar")
             path = root / key.relative_path
             path.parent.mkdir(parents=True)
             path.write_text(
                 json.dumps(
                     {
-                        "component": "video",
+                        "component": "guion",
                         "format": "vertical",
                         "family": "estandar",
                         "profile_id": "test_profile",
@@ -135,7 +132,7 @@ class OperationalErrorAdaptersTest(unittest.TestCase):
             error = None
             try:
                 ProfileResolver(Path(directory)).resolve_operational(
-                    OperationalProfileKey("video", "vertical", "test_profile")
+                    OperationalProfileKey("guion", "vertical", "test_profile")
                 )
             except OperationalError as caught:
                 error = caught
@@ -144,19 +141,22 @@ class OperationalErrorAdaptersTest(unittest.TestCase):
                 project_name="adapter error",
                 overwrite_project=False,
                 operational_profile_key=OperationalProfileKey(
-                    "video",
+                    "guion",
                     "vertical",
                     "test_profile",
                 ),
                 subtitle_profile_key=None,
-                route=DesignExecutionRequest(mode="design_video"),
+                route=StandardExecutionRequest(pipeline_mode="full"),
             )
-            with patch.dict(os.environ, {}, clear=True), patch(
-                "main.RunController"
-            ) as controller_mock, patch(
-                "main.run_application",
-                side_effect=error,
-            ), patch("builtins.print") as print_mock:
+            with (
+                patch.dict(os.environ, {}, clear=True),
+                patch("main.RunController") as controller_mock,
+                patch(
+                    "main.run_application",
+                    side_effect=error,
+                ),
+                patch("builtins.print") as print_mock,
+            ):
                 controller_mock.return_value.run.return_value = request
 
                 result = main.main()

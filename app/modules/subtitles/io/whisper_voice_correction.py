@@ -1,10 +1,10 @@
 """Put the words of a Whisper transcription where they are said (SUB-T, SUB-T2).
 
 ``SubtitleBuilder`` calls it once, after Whisper and its repetition filter:
-every route that transcribes with Whisper (GUION, IMAGEN, VIDEO, STUDIO SOLO
-VIDEO, EXPORTAR SRT · TRANSCRIBIR and TRADUCTOR) gets the corrected times,
-and only those. STUDIO SRT + VIDEO and VIDEO + AUDIO | SRT do not transcribe:
-their SRT is painted as it is (AGENTS.md §8).
+every route that transcribes with Whisper (GUION, STUDIO SOLO VIDEO, EXPORTAR
+SRT · TRANSCRIBIR and TRADUCTOR) gets the corrected times, and only those.
+STUDIO SRT + VIDEO and VIDEO + AUDIO | SRT do not transcribe: their SRT is
+painted as it is (AGENTS.md §8).
 
 First each word is placed where its letters are heard (``CtcWordAligner``, if
 the language has a model); then the times are fitted to the voice. A word the

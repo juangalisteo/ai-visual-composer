@@ -87,12 +87,12 @@ class StudioPhase1Test(unittest.TestCase):
             resolver.resolve_operational(horizontal_operational_key),
         )
 
-    def test_studio_does_not_fall_back_to_video_profile(self):
+    def test_studio_does_not_fall_back_to_the_guion_profile(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            video_path = root / "video/vertical"
-            video_path.mkdir(parents=True)
-            (video_path / "perfil_video_vertical.json").write_text(
+            guion_path = root / "guion/vertical"
+            guion_path.mkdir(parents=True)
+            (guion_path / "perfil_guion_vertical.json").write_text(
                 "{}",
                 encoding="utf-8",
             )
@@ -679,7 +679,7 @@ class StudioPhase1Test(unittest.TestCase):
             patch("builtins.input", side_effect=answers.input),
             patch("builtins.print", side_effect=answers.print) as print_mock,
         ):
-            selected = RunController().select_profile("studio")
+            selected = RunController()._select_profile_identity(ProfileComponent.STUDIO)
 
         printed = "\n".join(
             str(call.args[0]) for call in print_mock.call_args_list if call.args

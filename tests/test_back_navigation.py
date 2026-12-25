@@ -11,7 +11,6 @@ from app.controllers.interaction.back_navigation import (
     load_menu_navigation,
 )
 from app.controllers.run_controller import RunController
-from app.modules.images.protagonist import MENU_CHARACTERS, load_protagonist
 from app.shared.operational_error import OperationalError
 from tests.test_execution_request import _operational_key
 from tests.test_menu_helpers import option_number
@@ -101,8 +100,8 @@ def test_the_label_comes_from_the_config(tmp_path):
     with pytest.raises(IndexError):  # no more answers: the main menu again
         controller.run()
 
-    assert screen.titles() == ["AI VISUAL COMPOSER", "DESTINO", "AI VISUAL COMPOSER"]
-    assert screen.menus[1].splitlines()[-1] == "4. Atrás de prueba"
+    assert screen.titles() == ["AI VISUAL COMPOSER", "MODO", "AI VISUAL COMPOSER"]
+    assert screen.menus[1].splitlines()[-1] == "5. Atrás de prueba"
 
 
 # --- replay -----------------------------------------------------------------------
@@ -138,11 +137,10 @@ def test_a_kept_answer_that_no_longer_fits_asks_again():
 def test_volver_twice_goes_two_steps_back_and_keeps_the_choices_before():
     controller, screen = _controller(
         "Guion",
-        "Video",
         "Solo audio",
+        "Horizontal 16:9",
         "Volver",
         "Volver",
-        "Imagen",
         "Solo audio",
         "Vertical 9:16",
         "Piper Davefx (rápida, CPU)",
@@ -153,11 +151,10 @@ def test_volver_twice_goes_two_steps_back_and_keeps_the_choices_before():
 
     assert screen.titles() == [
         "AI VISUAL COMPOSER",
-        "DESTINO",
         "MODO",
         "FORMATO",
-        "MODO",
-        "DESTINO",
+        "VOZ",
+        "FORMATO",
         "MODO",
         "FORMATO",
         "VOZ",
@@ -167,19 +164,16 @@ def test_volver_twice_goes_two_steps_back_and_keeps_the_choices_before():
     assert screen.menus[4] == screen.menus[2]
     assert screen.menus[5] == screen.menus[1]
     assert (
-        request.route.script_source,
-        request.route.visual_pipeline,
         request.route.pipeline_mode,
         request.route.voice_config_id,
         request.route.music_category,
-    ) == ("manual", "image", "audio", "piper_davefx", None)
+    ) == ("audio", "piper_davefx", None)
     assert request.operational_profile_key.format == "vertical"
 
 
 def test_every_menu_but_the_main_one_ends_with_volver():
     controller, screen = _controller(
         "Guion",
-        "Video",
         "Solo audio",
         "Vertical 9:16",
         "Piper Davefx (rápida, CPU)",
@@ -196,13 +190,13 @@ def test_every_menu_but_the_main_one_ends_with_volver():
 
 def test_volver_in_the_first_step_shows_the_main_menu_again():
     controller, screen = _controller(
-        "Imagen",
+        "Guion",
         "Volver",
         "Guion",
-        "Diseño",
-        "Imagen",
+        "Solo audio",
         "Vertical 9:16",
-        "Normal (mejor calidad)",
+        "Piper Davefx (rápida, CPU)",
+        "Sin música",
     )
 
     request = controller.run()
@@ -211,25 +205,16 @@ def test_volver_in_the_first_step_shows_the_main_menu_again():
         "AI VISUAL COMPOSER",
         "MODO",
         "AI VISUAL COMPOSER",
-        "DESTINO",
+        "MODO",
     ]
     assert screen.menus[2] == screen.menus[0]
-    assert request.route.mode == "design_image"
+    assert request.route.pipeline_mode == "audio"
 
 
-def test_volver_in_my_characters_and_in_a_yes_no_step():
-    catalog = load_protagonist()
-    characters = next(
-        option.label for option in catalog.menu if option.kind == MENU_CHARACTERS
-    )
-    first = catalog.character_options()[0]
+def test_volver_in_a_yes_no_step():
     controller, screen = _controller(
-        "Video",
+        "Guion",
         "Proyecto completo",
-        characters,
-        "Volver",
-        characters,
-        first.label,
         "No",
         "Volver",
         "No",
@@ -240,25 +225,17 @@ def test_volver_in_my_characters_and_in_a_yes_no_step():
     )
     controller.select_voice_config = Mock(return_value="piper_davefx")
     controller.select_music_category = Mock(return_value=None)
-    controller.select_image_quality = Mock(return_value="normal")
 
     request = controller.run()
 
     assert screen.titles() == [
         "AI VISUAL COMPOSER",
         "MODO",
-        "PROTAGONISTA",
-        catalog.characters_menu.title,
-        "PROTAGONISTA",
-        catalog.characters_menu.title,
         "OVERLAYS",
         "INTRO / OUTRO",
         "OVERLAYS",
         "INTRO / OUTRO",
     ]
-    # «Mis personajes» has one «Volver» only, the one of every menu.
-    assert screen.menus[3].count("Volver") == 1
-    assert screen.menus[6].splitlines()[-1] == "3. Volver"
-    assert request.route.protagonist == first.character_id
+    assert screen.menus[2].splitlines()[-1] == "3. Volver"
     assert request.route.overlays_mode == "off"
     assert request.route.intro_outro_plan is None

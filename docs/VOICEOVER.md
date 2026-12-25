@@ -1,18 +1,17 @@
 # Voz de AI Visual Composer
 
 Este documento es la referencia de la voz: qué voces hay, cómo se declara cada
-una, cuántas palabras se piden al guion generado, a qué ritmo lee de verdad
+una, cuánto dura un guion, a qué ritmo lee de verdad
 Piper, cómo hace las pausas, cómo repetir el mismo audio (semilla), cómo
-funcionan Chatterbox y Kokoro, qué licencia tiene cada voz y cómo se usa una
-voz clonada.
+funciona Chatterbox, qué licencia tiene cada voz y cómo se usa una voz clonada.
 
 Otros documentos:
 
 | Para saber… | Documento |
 |---|---|
 | Cómo se genera y se mezcla el audio (Piper, música, `audio_final.mp3`) | [ARCHITECTURE.md, apartado 13](ARCHITECTURE.md#13-voz-y-música) |
-| Cómo se escribe el guion y cómo se valida | [ARCHITECTURE.md, apartado 12](ARCHITECTURE.md#12-guion) |
-| Cómo se instalan Piper y sus modelos, y los entornos de Chatterbox y Kokoro | [INSTALL.md, apartado 10](INSTALL.md#10-voz-piper-onnx-chatterbox-y-kokoro) |
+| Cómo se prepara el guion | [ARCHITECTURE.md, apartado 12](ARCHITECTURE.md#12-guion) |
+| Cómo se instalan Piper y sus modelos, y el entorno de Chatterbox | [INSTALL.md, apartado 6](INSTALL.md#6-voz-piper-onnx-y-chatterbox) |
 | Subtítulos | [SUBTITLES.md](SUBTITLES.md) |
 
 ---
@@ -24,13 +23,10 @@ Otros documentos:
 | `config/voice_configs/chatterbox_multilingual.json` | Chatterbox (natural, GPU) | Chatterbox Multilingual, su voz de serie: `models/tts/chatterbox/weights/` (apartado 7) | `es-ES` |
 | `config/voice_configs/piper_carlfm.json` | Piper Carlfm (rápida, CPU) | `models/audio/piper/es_ES_carlfm/es_ES-carlfm-x_low.onnx` | `es-ES` |
 | `config/voice_configs/piper_davefx.json` | Piper Davefx (rápida, CPU) | `models/audio/piper/es_ES_davefx/es_ES-davefx-medium.onnx` | `es-ES` |
-| `config/voice_configs/kokoro_alex.json` | Kokoro Alex (rápida, GPU) | Kokoro 82M, voz `em_alex` (hombre): `models/tts/kokoro/weights/` (apartado 8) | `es-ES` |
-| `config/voice_configs/kokoro_dora.json` | Kokoro Dora (rápida, GPU) | Kokoro 82M, voz `ef_dora` (mujer): `models/tts/kokoro/weights/` (apartado 8) | `es-ES` |
 
 - El menú VOZ lista los documentos de `config/voice_configs/` por el
-  `menu_order` que declara cada uno (Chatterbox 1, Carlfm 2, Davefx 3, Alex 4,
-  Dora 5) y
-  muestra su `display_name`. Es el mismo menú en GUION, IMAGEN, VIDEO y
+  `menu_order` que declara cada uno (Chatterbox 1, Carlfm 2, Davefx 3) y
+  muestra su `display_name`, con «Volver» al final. Es el mismo menú en GUION y
   TRADUCTOR:
 
   ```text
@@ -39,14 +35,12 @@ Otros documentos:
   1. Chatterbox (natural, GPU)
   2. Piper Carlfm (rápida, CPU)
   3. Piper Davefx (rápida, CPU)
-  4. Kokoro Alex (rápida, GPU)
-  5. Kokoro Dora (rápida, GPU)
   ```
 
-- Las **voces clonadas** (un WAV en `assets/voces_clonadas/`, apartado 10) van
-  delante en GUION, IMAGEN, VIDEO y TRADUCTOR, por orden alfabético; con
+- Las **voces clonadas** (un WAV en `assets/voces_clonadas/`, apartado 9) van
+  delante en GUION y TRADUCTOR, por orden alfabético; con
   `Juan.wav`, el menú empieza por «1. Juan (voz clonada)» y las de arriba pasan
-  a ser 2–6.
+  a ser 2–4.
 
 - La voz por defecto es la primera del menú: la primera voz clonada si hay
   alguna («1. Juan (voz clonada)»); si no, la primera de serie («1. Chatterbox
@@ -65,11 +59,8 @@ Otros documentos:
   párrafos (apartado 5).
 - Chatterbox lee en la GPU con su propio entorno de Python, en un proceso
   aparte (apartado 7). Es más natural, pero más lento que Piper.
-- Kokoro (Alex y Dora) funciona igual, con su propio entorno y en un proceso
-  aparte (apartado 8): entona más que Piper y tarda unos 15 s por guion, casi
-  todo en arrancar; en la GPU usa poco más de 1 GB.
-- Los modelos (`.onnx` y su `.onnx.json`, y los pesos y los entornos de
-  Chatterbox y Kokoro) no están en el repositorio: se descargan al instalar
+- Los modelos (`.onnx` y su `.onnx.json`, y los pesos y el entorno de
+  Chatterbox) no están en el repositorio: se descargan al instalar
   ([INSTALL.md](INSTALL.md)).
 - Si la voz elegida falla, el programa para con un error que dice qué voz
   falló, qué pasó y qué hacer; nunca cambia de voz por su cuenta. Por ejemplo,
@@ -77,7 +68,7 @@ Otros documentos:
 
   ```text
   No se pudo generar la voz «Chatterbox (natural, GPU)»: Chatterbox falló: OutOfMemoryError: CUDA out of memory. …
-  Elige otra voz en el menú VOZ y vuelve a lanzar la operación, o revisa la instalación de esta voz (docs/INSTALL.md, apartado 10). El programa no cambia de voz por su cuenta.
+  Elige otra voz en el menú VOZ y vuelve a lanzar la operación, o revisa la instalación de esta voz (docs/INSTALL.md, apartado 6). El programa no cambia de voz por su cuenta.
   ```
 
 ---
@@ -94,13 +85,13 @@ que rechaza las claves que no conoce.
 | `voice_id` | Identidad técnica de la voz |
 | `display_name` | Nombre en el menú VOZ y en los errores de la voz; es solo presentación |
 | `menu_order` | Posición en el menú VOZ, opcional: un número entero desde 1. Las voces sin él van detrás, por nombre de archivo; con el mismo número, también por nombre de archivo. Es solo presentación |
-| `backend_key` | Qué programa sintetiza la voz: `piper_onnx` (Piper), `chatterbox_multilingual` (Chatterbox, apartado 7) o `kokoro` (Kokoro, apartado 8) |
-| `language` | Idioma de la voz. Con Piper tiene que coincidir con el del modelo (`espeak.voice` de su `.onnx.json`); Chatterbox usa su primera parte (`es`); Kokoro toma el idioma de `backend_options.voice.lang_code` |
+| `backend_key` | Qué programa sintetiza la voz: `piper_onnx` (Piper) o `chatterbox_multilingual` (Chatterbox, apartado 7) |
+| `language` | Idioma de la voz. Con Piper tiene que coincidir con el del modelo (`espeak.voice` de su `.onnx.json`); Chatterbox usa su primera parte (`es`) |
 | `prosody.speaking_rate` | Velocidad: 1.0 es la del modelo; con otro valor, Piper divide entre él el `length_scale` del modelo |
 | `prosody.volume_gain_db` | Volumen en dB: 0.0 deja el del modelo |
 | `prosody.sentence_pause_seconds` | Silencio extra, en segundos, tras cada final de frase. Opcional: sin la clave, 0 (sin pausa extra). Apartado 5 |
 | `prosody.paragraph_pause_seconds` | Silencio extra, en segundos, entre párrafos (una o más líneas en blanco). Opcional: sin la clave, 0. Apartado 5 |
-| `backend_options.model.onnx_path` | Piper: ruta del modelo `.onnx`, dentro de `models/audio/piper/`; su `.onnx.json` tiene que estar al lado. Las opciones de Chatterbox y de Kokoro están en los apartados 7 y 8 |
+| `backend_options.model.onnx_path` | Piper: ruta del modelo `.onnx`, dentro de `models/audio/piper/`; su `.onnx.json` tiene que estar al lado. Las opciones de Chatterbox están en el apartado 7 |
 | `backend_options.synthesis` | Piper: ajustes opcionales `length_scale`, `noise_scale`, `noise_w_scale`, `normalize_audio` y `volume`. `length_scale` y `volume` mandan sobre `prosody` |
 | `seed` | Semilla, opcional: un número entero de 0 a 4294967295. Con ella, el mismo texto da siempre el mismo audio; sin la clave, cada ejecución da un audio un poco distinto. Apartado 6 |
 
@@ -131,30 +122,7 @@ voz no se genera y el error CONFIG nombra `config/voice.json`
 
 ## 3. Cuánto dura un guion
 
-- **Guion generado (IMAGEN y VIDEO).** El prompt pide a Ollama un número de
-  palabras según la duración (`duration`, en segundos) del perfil operacional y
-  el ritmo (`pacing`) de la voz elegida (`PromptEngine`,
-  `app/core/prompt_engine.py`). El margen aceptado es
-  `script.duration_margin` de `config/ai.json` (`below` 0.10 y `above` null en
-  el proyecto: hasta un 10 % más corto y, por arriba, sin tope):
-
-  ```text
-  palabras objetivo = redondeo de (duration × words_per_second)
-  mínimo            = redondeo de (objetivo × (1 − below))   (al menos 1)
-  máximo            = sin máximo con above null; si no, objetivo × (1 + above)
-  ```
-
-  | `duration` | Voz (palabras/s) | Objetivo | Mínimo | Voz aceptada |
-  |---|---|---|---|---|
-  | 50 s | Chatterbox (3,17) | 158 palabras | 142 | 45 s o más |
-  | 50 s | Piper Davefx (2,53) | 126 palabras | 113 | 45 s o más |
-
-  Las palabras se cuentan con `count_script_words`
-  (`app/modules/script/validator.py`): cada secuencia de letras o cifras es una
-  palabra. La duración se comprueba con letras/s antes de la voz y con la voz
-  real después, con una sola corrección de Ollama en total:
-  [ARCHITECTURE.md, apartado 12](ARCHITECTURE.md#12-guion).
-- **Guion escrito a mano (GUION, `input/guion.txt`).** No hay rango: la voz lee
+- **El guion (`input/guion.txt`) manda.** No hay rango: la voz lee
   el texto tal cual, salvo los números, y la duración del vídeo la marca la voz.
 - **Números.** Todas las voces leen los números en palabras («2027» → «dos mil
   veintisiete»): `VoiceBuilder` convierte el texto antes de dárselo a la voz.
@@ -164,8 +132,7 @@ voz no se genera y el error CONFIG nombra `config/voice.json`
 
 ## 4. Ritmo real de Piper
 
-El cálculo del apartado 3 supone 2,6 palabras por segundo. Medido con las dos
-voces, Piper lee más deprisa:
+Ritmo medido con las dos voces:
 
 | Voz | Texto | Palabras | Duración | Palabras/s |
 |---|---|---|---|---|
@@ -179,9 +146,7 @@ voces, Piper lee más deprisa:
 | **Carlfm** | **total** | **428** | **134,8 s** | **3,18** |
 
 Con Davefx (la voz por defecto cuando se midió) son unas 3,15 palabras por segundo (unas 190
-por minuto), un 21 % más que las 2,6 del cálculo. Por eso un guion generado
-dura menos que su `duration`: con 30 s se piden 70–85 palabras, que Davefx lee
-en unos 22–27 s.
+por minuto).
 
 **Cómo se midió** (31-10-2026): desde la raíz del repositorio, con el
 `VoiceBuilder` del programa y cada voz
@@ -205,9 +170,6 @@ modelo. Con 1,10, medido el 01-11-2026 de la misma forma pero con las pausas a
 |---|---|---|---|
 | Davefx | 96,0 s (3,12 palabras/s) | 100,1 s (3,00 palabras/s) | 4,2 % |
 | Carlfm | 92,9 s (3,23 palabras/s) | 94,5 s (3,18 palabras/s) | 1,7 % |
-
-Así, con Davefx las 70–85 palabras de un guion de 30 s se leen en unos
-23–28 s, más sus pausas.
 
 ---
 
@@ -234,8 +196,7 @@ La voz hace dos pausas, que declara cada documento de voz en `prosody`:
 - **Un salto de línea simple no hace nada especial:** las dos líneas se leen
   seguidas, como una sola frase si no hay punto entre ellas. Un texto sin
   líneas en blanco solo lleva las pausas de frase.
-- Es la misma regla para el guion escrito a mano (`input/guion.txt`) y para el
-  generado. Las pausas solo cambian el audio: el guion guardado
+- Las pausas solo cambian el audio: el guion guardado
   (`scripts/guion.txt`) y el texto de los subtítulos son los mismos.
 
 **Cómo se hacen (Piper).** `PiperBackend`
@@ -301,16 +262,13 @@ genera después otra voz sin `seed`, también parte de ella.
 de Python, NumPy y torch (también en la GPU) antes de cargar el modelo. Como
 cada voz se genera en su propio proceso, no afecta a nada más.
 
-**Cómo se hace (Kokoro).** Igual que Chatterbox: el proceso de Kokoro fija las
-semillas de Python, NumPy y torch antes de cargar el modelo.
-
 ---
 
 ## 7. Chatterbox Multilingual
 
 Chatterbox Multilingual (Resemble AI) lee con una entonación más viva que
 Piper. Las voces de `config/voice_configs/` usan su voz de serie; una voz
-clonada (apartado 10) usa el mismo programa con una grabación de referencia.
+clonada (apartado 9) usa el mismo programa con una grabación de referencia.
 Necesita su propio Python
 con torch para CUDA, así que no corre dentro del programa: `ChatterboxBackend`
 (`app/modules/audio/chatterbox_backend.py`) lo lanza como un **proceso aparte**
@@ -320,8 +278,8 @@ con el Python de su entorno:
 2. Escribe la petición en la carpeta de trabajo privada de la voz y lanza
    `app/modules/audio/workers/chatterbox_worker.py` con el Python declarado.
 3. El proceso carga el modelo, lee cada trozo, escribe un WAV por trozo y su
-   resultado, y **termina**: la GPU queda libre para Whisper, Ollama y ComfyUI.
-   No tiene tiempo límite (como Ollama y Wan).
+   resultado, y **termina**: la GPU queda libre para Whisper y Ollama.
+   No tiene tiempo límite (como Ollama).
 4. El programa une los WAV con las pausas declaradas y publica `voz.mp3` como
    con Piper.
 
@@ -351,8 +309,7 @@ no iría a `%APPDATA%\NVIDIA\ComputeCache`) y sus archivos temporales, los de
 torch incluidos (que si no irían al `%TEMP%` del sistema). Las crea al lanzar
 el proceso. La capacidad de lanzar una voz en su
 propio proceso (`app/modules/audio/external_tts_process.py`) es común: otra voz
-que necesite su propio entorno solo añade su script y sus opciones: así entra
-Kokoro (apartado 8).
+que necesite su propio entorno solo añade su script y sus opciones.
 
 ### Opciones (`backend_options`)
 
@@ -376,7 +333,7 @@ Kokoro (apartado 8).
   ejemplo:
 
   ```text
-  La configuración de la voz «Chatterbox (natural, GPU)» no es válida: no existe «models/tts/chatterbox/env/Scripts/python.exe» (backend_options.runtime.python_path). Monta el entorno de la voz (docs/INSTALL.md, apartado 10) o corrige la ruta en el documento de la voz.
+  La configuración de la voz «Chatterbox (natural, GPU)» no es válida: no existe «models/tts/chatterbox/env/Scripts/python.exe» (backend_options.runtime.python_path). Monta el entorno de la voz (docs/INSTALL.md, apartado 6) o corrige la ruta en el documento de la voz.
   ```
 
   Si falta `runtime.cuda_cache_dir` o `runtime.temp_dir`:
@@ -421,8 +378,7 @@ trozo (0,28–0,34 s); la voz, de 34,5 a 30,4 s.
 
 ### Ritmo, tiempo y memoria
 
-Ritmo declarado en su `pacing` (sirve para calcular cuánto texto pedir a
-Ollama en un guion por tema): **15,71 letras/s y 3,17 palabras/s**, medido el
+Ritmo: **15,71 letras/s y 3,17 palabras/s**, medido el
 23-11-2026 con el `VoiceBuilder` del programa, sin semilla, con 8 guiones reales
 de Ollama (los de I2: 4 de 30 s y 4 de 60 s), la configuración de arriba y la
 duración del `voz.mp3` publicado (pausas incluidas):
@@ -456,135 +412,26 @@ Piper (con el mismo guion de 30 s, de 23,6 a 25,3 s).
 
 ---
 
-## 8. Kokoro
-
-Kokoro (hexgrad, modelo de 82 M de parámetros) lee en español con dos voces de
-serie: **Alex** (`em_alex`, hombre) y **Dora** (`ef_dora`, mujer). No se clona
-ninguna. Entona más que Piper, apenas usa memoria de la GPU y tarda poco. Como
-Chatterbox, necesita su propio Python con torch, así que `KokoroBackend`
-(`app/modules/audio/kokoro_backend.py`) lo lanza como un **proceso aparte**
-(`app/modules/audio/workers/kokoro_worker.py`), con la misma capacidad común
-(`external_tts_process.py`): parte el texto en trozos de frases enteras, el
-proceso carga el modelo y la voz, escribe un WAV por trozo y termina (sin tiempo
-límite), y el programa une los WAV y publica `voz.mp3`.
-
-```text
-GENERANDO VOCES...
-  Parte 1 de 2
-  Parte 2 de 2
-Finalizado (13,52 s)
-```
-
-### Opciones (`backend_options`)
-
-| Clave | Para qué sirve | Valor (Alex / Dora) |
-|---|---|---|
-| `runtime.python_path` | Python del entorno de la voz | `models/tts/kokoro/env/Scripts/python.exe` |
-| `runtime.cache_dir` | Carpeta de las cachés del proceso (Hugging Face, torch) | `models/tts/_cache` |
-| `runtime.cuda_cache_dir` | Caché de CUDA (kernels compilados para la GPU). Obligatoria | `models/tts/_cache/cuda` |
-| `runtime.temp_dir` | Archivos temporales del proceso (`TEMP`, `TMP`, `TMPDIR`), los de torch incluidos. Obligatoria | `tmp/tts` |
-| `runtime.device` | `cuda` (GPU) o `cpu` | `cuda` |
-| `model.repo_id` | Nombre del modelo en Hugging Face; no se descarga nada, solo lo pide Kokoro al cargar | `hexgrad/Kokoro-82M` |
-| `model.config_path` | Configuración del modelo | `models/tts/kokoro/weights/config.json` |
-| `model.weights_path` | Pesos del modelo | `models/tts/kokoro/weights/kokoro-v1_0.pth` |
-| `voice.path` | Archivo de la voz | `models/tts/kokoro/weights/voices/em_alex.pt` / `…/ef_dora.pt` |
-| `voice.lang_code` | Idioma de Kokoro (`e` = español; vale también su alias `es`) | `e` |
-| `segmentation.max_characters` | Máximo de caracteres de un trozo | 400 |
-| `segment_trim` | Opcional: recorte de los bordes de cada trozo, como en Chatterbox (§7). Las dos voces no lo declaran | — |
-| `synthesis.speed` | Velocidad (número mayor que 0; 1 = la del modelo) | 1.0 |
-
-- Las rutas son relativas a la carpeta del proyecto y no pueden salir de ella.
-- La velocidad va en `synthesis.speed`: `prosody.speaking_rate` tiene que ser
-  1.0 y `prosody.volume_gain_db` 0.0, y no se usa `backend_voice_id` (la voz es
-  el archivo de `voice.path`).
-- Si falta algo, la voz no se genera y el error CONFIG dice qué ruta falta, por
-  ejemplo:
-
-  ```text
-  La configuración de la voz «Kokoro Alex (rápida, GPU)» no es válida: no existe «models/tts/kokoro/weights/voices/em_alex.pt» (backend_options.voice.path). Monta el entorno de la voz (docs/INSTALL.md, apartado 10) o corrige la ruta en el documento de la voz.
-  ```
-
-- Un `lang_code` que Kokoro no conoce también es un error CONFIG, con la lista
-  de los válidos. Si el proceso falla, el error dice qué pasó; el programa para
-  y no cambia de voz.
-
-### Trozos y pausas
-
-Kokoro lee como mucho 510 fonemas por llamada y, si son más, **corta el resto
-sin avisar**. Por eso el texto se parte en trozos de frases enteras de hasta
-`segmentation.max_characters` caracteres (400, el mismo tamaño con el que Kokoro
-trocea por su cuenta), sin juntar nunca dos párrafos, y el proceso comprueba
-cada trozo: si llega a 510 fonemas, para con un error que pide bajar
-`max_characters` o partir esa frase, en vez de perder palabras.
-
-| Clave | Dónde | Valor |
-|---|---|---|
-| `sentence_pause_seconds` | Entre dos trozos de un mismo párrafo | 0 s |
-| `paragraph_pause_seconds` | Entre párrafos | 0,35 s |
-
-Con 0 s entre trozos, Kokoro suena exactamente como la muestra que se eligió de
-oído en I6: con la misma semilla, el audio de las dos voces es el mismo byte a
-byte (comprobado el 24-11-2026 con el texto de esa muestra).
-
-Kokoro deja unos 0,2 s de silencio al principio de cada trozo y 0,3–0,4 s al
-final (medido en A1 con `input/guion.txt`: unos 0,55 s entre trozos), sin ruido
-ni golpes: no necesita `segment_trim` y no lo declara.
-
-### Ritmo, tiempo y memoria
-
-Ritmo declarado en su `pacing`: **Alex 14,42 letras/s y 2,87 palabras/s; Dora
-14,40 letras/s y 2,86 palabras/s**, medido el 24-11-2026 con el `VoiceBuilder`
-del programa, sin semilla, con 8 guiones reales de Ollama (los de I2: 4 de 30 s y
-4 de 60 s) y la duración del `voz.mp3` publicado:
-
-| Guion | Palabras | Letras | Alex | Dora |
-|---|---:|---:|---:|---:|
-| Tesla, 30 s | 85 | 405 | 28,88 s | 28,65 s |
-| Neuroplasticidad, 30 s | 82 | 449 | 31,28 s | 31,33 s |
-| Estoicismo, 30 s | 95 | 445 | 30,80 s | 31,00 s |
-| Neuroplasticidad, 30 s (otro) | 67 | 381 | 26,40 s | 26,30 s |
-| Tesla, 60 s | 164 | 825 | 56,90 s | 57,13 s |
-| Neuroplasticidad, 60 s | 139 | 714 | 50,33 s | 50,53 s |
-| Estoicismo, 60 s | 176 | 819 | 56,65 s | 56,88 s |
-| Neuroplasticidad, 60 s (otro) | 167 | 864 | 58,68 s | 58,53 s |
-
-- Estimando cada guion con los otros siete, las letras aciertan con un error
-  medio del 1,1 % (ninguno fuera de ±10 %) y las palabras, del 6 %.
-- Lee algo más deprisa que Piper (Davefx: 13,14 letras/s) y más despacio que
-  Chatterbox (15,71).
-- **Tiempo:** de 12 a 18 s por guion, de 30 o de 60 s: casi todo es arrancar el
-  proceso y cargar el modelo; leer un guion de 30 s le lleva unos 3 s en la GPU.
-- **Memoria de la GPU:** unos 1,3 GB mientras dura el proceso; al terminar
-  queda libre. Con `runtime.device` `cpu` va casi igual de rápido (I6).
-
-### Repetir el mismo audio
-
-Con `seed`, el mismo texto da el mismo audio byte a byte (apartado 6). Sin
-ella, cada ejecución da un audio algo distinto, pero de la misma duración.
-
----
-
-## 9. Licencias de las voces
+## 8. Licencias de las voces
 
 | Voz | Programa | Modelo | Notas |
 |---|---|---|---|
 | Carlfm y Davefx | `piper-tts` 1.8.0: GPL-3.0 o posterior | Davefx: CC0; Carlfm: dominio público (fichas de `rhasspy/piper-voices`) | — |
-| Kokoro (Alex y Dora) | `kokoro` 0.9.4 y `misaki` 0.9.4: Apache-2.0; usan espeak-ng (dentro de `espeakng-loader`) y `phonemizer-fork`, GPL-3.0 o posterior, como este proyecto | `hexgrad/Kokoro-82M` (revisión `f3ff357`), con sus voces `em_alex` y `ef_dora`: Apache-2.0 | Permite uso comercial. Última versión del paquete: abril de 2025 |
 | Chatterbox | `chatterbox-tts` 0.1.7: MIT | `ResembleAI/chatterbox` (checkpoint multilingüe v2): MIT | Permite uso comercial. **Proyecto retirado:** desde agosto de 2026 es un archivo de investigación sin mantenimiento ni arreglos. **Marca de agua:** cada audio lleva una marca de agua inaudible (Perth, de Resemble AI) que identifica la voz como generada por IA |
 
-Los modelos y los entornos no se reparten con el proyecto: cada persona los
+Los modelos y el entorno no se reparten con el proyecto: cada persona los
 descarga al instalar ([INSTALL.md](INSTALL.md)).
 
 ---
 
-## 10. Voces clonadas
+## 9. Voces clonadas
 
 Una voz clonada lee con el timbre de una persona a partir de una grabación
 suya. La lee Chatterbox (apartado 7), con su mismo entorno y sus mismos ajustes.
 
 **Uso responsable: clona solo tu propia voz o la de alguien que te haya dado su
 permiso.** No la uses para hacerte pasar por otra persona ni para engañar. Cada
-audio de Chatterbox lleva su marca de agua inaudible (Perth, apartado 9), que
+audio de Chatterbox lleva su marca de agua inaudible (Perth, apartado 8), que
 el programa no quita.
 
 ### Cómo se añade
@@ -620,7 +467,7 @@ Git con el proyecto: `Juan.wav` es la voz del propio autor del proyecto.
 | `menu_position` | `first`: delante de las voces de serie; `last`: detrás | `first` |
 | `menu_label` | Cómo se muestra una voz clonada; `{name}` es el nombre del archivo | `{name} (voz clonada)` |
 | `min_reference_seconds` | Duración mínima de la grabación | 6 |
-| `voice` | El documento de voz (apartado 2) de todas las voces clonadas, sin `voice_id`, `display_name` ni `menu_order` (los da cada grabación). Tiene que declarar `pacing` y `loudness` | Chatterbox con los mismos `prosody` y `backend_options` que la voz de serie, salvo `segment_trim` (abajo) |
+| `voice` | El documento de voz (apartado 2) de todas las voces clonadas, sin `voice_id`, `display_name` ni `menu_order` (los da cada grabación). Tiene que declarar `loudness` | Chatterbox con los mismos `prosody` y `backend_options` que la voz de serie, salvo `segment_trim` (abajo) |
 | `segment_check` | Cómo se comprueba cada trozo con Whisper después de leerlo (abajo, «Comprobación de cada trozo») | ver abajo |
 
 Todas las claves son obligatorias. Un valor que no vale da un error CONFIG que
@@ -669,7 +516,7 @@ de la última palabra del texto del trozo no suene nada**:
   arriba; si tras `max_rereads` lecturas siguen faltando, el programa para con
   un error que dice el trozo y la frase que falta (`… no leyó bien el trozo 2
   de 4 en 4 lecturas (falta «Las conexiones neuronales…»; palabras sin oír:
-  26)`). Nunca sigue con un audio incompleto. Vale para GUION, IMAGEN, VIDEO y
+  26)`). Nunca sigue con un audio incompleto. Vale para GUION y
   el TRADUCTOR.
 
 Dónde acaba la última palabra: Whisper dice qué palabra oída es la última del
@@ -737,9 +584,7 @@ iguala la voz (FFmpeg `loudnorm`, dos pasadas) antes de publicar `voz.mp3`:
 
 El objetivo es el volumen de las voces de serie, medido el 07-12-2026 con el
 `VoiceBuilder` del programa sobre el `voz.mp3` publicado de tres guiones de 30 s:
-Chatterbox −16,9 LUFS, Piper Carlfm −17,0, Piper Davefx −15,5 (la mediana de
-las cinco, −17,0). Kokoro Alex y Dora salen mucho más bajas (−26,3 y −26,7 LUFS)
-y no se tocan.
+Chatterbox −16,9 LUFS, Piper Carlfm −17,0 y Piper Davefx −15,5.
 
 En la práctica la voz clonada queda en **−17,8 a −18,1 LUFS, con el pico real
 entre −1,3 y −1,5 dBTP** (12 guiones con `Juan.wav`): a 1 dB del objetivo, en
@@ -778,7 +623,7 @@ serie, 0,95 s).
 
 ### Ritmo
 
-Ritmo declarado en `voice.pacing`: **15,17 letras/s y 3,05 palabras/s**, medido
+Ritmo: **15,17 letras/s y 3,05 palabras/s**, medido
 el 07-12-2026 con `Juan.wav`, el `VoiceBuilder` del programa (una carga del
 modelo para todos los guiones), sin semilla, y la duración del `voz.mp3`
 publicado, sobre 12 guiones reales de Ollama (los de I2: (c) y (d) de 30 y de
@@ -791,9 +636,8 @@ del 7,6 % (3 fuera). Con los 12, 14,72 letras/s.
 - Lee algo más despacio que Chatterbox de serie (15,71 letras/s): un 3,5 %
   menos de media; con los mismos tres guiones de 30 s en la misma tarde, la
   clonada tardó entre un 15 y un 18 % más.
-- El ritmo solo sirve para calcular cuánto texto pedir a Ollama en un guion por
-  tema (y su reajuste). Las escenas y los subtítulos siguen, como con
-  cualquier voz, los tiempos reales de la voz (Whisper).
+- Las escenas y los subtítulos siguen, como con cualquier voz, los tiempos reales
+  de la voz (Whisper).
 - **Tiempo:** 801 s para los 12 guiones (unos 9 min 40 s de voz). **Memoria de
   la GPU:** unos 5 GB mientras dura el proceso.
 - Chatterbox mete a veces sonidos que no son palabras o repite una frase (los

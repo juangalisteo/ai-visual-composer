@@ -352,9 +352,7 @@ class ClonedSegmentCheck:
     ):
         start = time.perf_counter()
         max_characters = parse_segmentation(voice.backend_options)
-        keep_seconds = parse_segment_trim(
-            voice.backend_options, required=True
-        ).keep_seconds
+        keep_seconds = parse_segment_trim(voice.backend_options).keep_seconds
         text_count = len(texts)
         # One entry per segment of every text: (text, segment, its text).
         segments = []

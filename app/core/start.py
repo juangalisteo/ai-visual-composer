@@ -4,14 +4,12 @@ from app.controllers.interaction.own_photos_selection import OwnPhotosMenus
 from app.core.pipeline_telemetry import PipelineTelemetry
 from app.core.execution_request import (
     ApplicationExecutionRequest,
-    DesignExecutionRequest,
     StandardExecutionRequest,
     StudioExecutionRequest,
     TranslatorExecutionRequest,
 )
 from app.managers.project_manager import ProjectManager
 
-from app.modules.design import DesignExecutionCoordinator
 from app.modules.standard import StandardExecutionCoordinator
 from app.modules.studio.execution_coordinator import (
     StudioExecutionCoordinator,
@@ -26,12 +24,9 @@ from app.shared.config_manager import ConfigManager
 _PIPELINE_TELEMETRY = PipelineTelemetry()
 _STUDIO_EXECUTION_COORDINATOR = StudioExecutionCoordinator()
 _TRANSLATOR_EXECUTION_COORDINATOR = TranslatorExecutionCoordinator()
-_DESIGN_EXECUTION_COORDINATOR = DesignExecutionCoordinator(
-    pipeline_telemetry=_PIPELINE_TELEMETRY,
-)
 _STANDARD_EXECUTION_COORDINATOR = StandardExecutionCoordinator(
     pipeline_telemetry=_PIPELINE_TELEMETRY,
-    # IMÁGENES «Mis fotos» (FOTOS): its waiting menu, on the terminal.
+    # «Mis fotos» (FOTOS): its waiting menu, on the terminal.
     own_photos_menus=OwnPhotosMenus(),
 )
 
@@ -40,9 +35,7 @@ def run_application(request):
     pipeline_start = time.perf_counter()
 
     if not isinstance(request, ApplicationExecutionRequest):
-        raise TypeError(
-            "request debe ser ApplicationExecutionRequest."
-        )
+        raise TypeError("request debe ser ApplicationExecutionRequest.")
     route = request.route
     if isinstance(route, StudioExecutionRequest):
         config_manager = _config_manager_for_operational_key(
@@ -63,25 +56,6 @@ def run_application(request):
             project=project,
             subtitle_profile_key=request.subtitle_profile_key,
         )
-    if isinstance(route, DesignExecutionRequest):
-        design_config = _config_manager_for_operational_key(
-            request.operational_profile_key
-        )
-        if route.mode == "design_image":
-            return _DESIGN_EXECUTION_COORDINATOR.run_image(
-                pipeline_start=pipeline_start,
-                project=project,
-                profile=design_config.get_profile_config(),
-                ai_config=design_config.get_ai_config(),
-                image_quality=route.image_quality,
-            )
-        return _DESIGN_EXECUTION_COORDINATOR.run_video(
-            pipeline_start=pipeline_start,
-            project=project,
-            profile_key=request.operational_profile_key,
-            config_manager=design_config,
-            image_quality=route.image_quality,
-        )
 
     if not isinstance(route, StandardExecutionRequest):
         raise TypeError("request contiene una ruta de ejecución no soportada.")
@@ -93,7 +67,6 @@ def run_application(request):
     return _STANDARD_EXECUTION_COORDINATOR.run(
         route=route,
         subtitle_profile_key=request.subtitle_profile_key,
-        operational_profile_key=request.operational_profile_key,
         config_manager=config,
         project=project,
         pipeline_start=pipeline_start,

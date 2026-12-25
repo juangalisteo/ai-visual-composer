@@ -2,7 +2,6 @@
 
 import pytest
 
-from app.core.script_length import DurationMargin
 from app.shared.progress_logger import ProgressLogger
 from app.shared.screen_number import screen_decimal
 from app.shared.time_formatter import TimeFormatter
@@ -38,7 +37,9 @@ def test_elapsed_time_on_screen_and_in_the_record(seconds, screen, record):
     assert TimeFormatter.format(seconds, screen=False) == record
 
 
-def test_finished_step_on_screen_has_a_comma_and_in_the_record_a_point(capsys, run_log_text):
+def test_finished_step_on_screen_has_a_comma_and_in_the_record_a_point(
+    capsys, run_log_text
+):
     ProgressLogger.finish("Finalizado", 1.5)
     ProgressLogger.detail_finish("FFMPEG PREPARADO", 1.5)
 
@@ -46,8 +47,3 @@ def test_finished_step_on_screen_has_a_comma_and_in_the_record_a_point(capsys, r
     record = run_log_text()
     assert "Finalizado (1,50 s)" in record
     assert "FFMPEG PREPARADO (1.50 s)" in record
-
-
-def test_script_margin_is_described_with_a_comma():
-    margin = DurationMargin(below=0.125, above=None)
-    assert "12,5 %" in margin.describe()

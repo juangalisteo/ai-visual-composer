@@ -96,7 +96,9 @@ class StoppingWorker(FakeWorker):
     def __call__(self, command, *, env, cwd, log_path, on_line):
         request = json.loads(Path(command[-1]).read_text(encoding="utf-8"))
         self.calls.append({"request": request})
-        log_path.write_text("Traceback\nRuntimeError: CUDA out of memory\n", encoding="utf-8")
+        log_path.write_text(
+            "Traceback\nRuntimeError: CUDA out of memory\n", encoding="utf-8"
+        )
         segments = request["segments"]
         for index, segment in enumerate(segments[: self.written]):
             from tests.test_chatterbox_backend import _write_wav
@@ -104,7 +106,9 @@ class StoppingWorker(FakeWorker):
             _write_wav(Path(segment["output"]), self.frames[index])
             on_line(f"AIVC_PROGRESS {index + 1} {len(segments)}")
         if self.result != {}:
-            Path(request["result"]).write_text(json.dumps(self.result), encoding="utf-8")
+            Path(request["result"]).write_text(
+                json.dumps(self.result), encoding="utf-8"
+            )
         return self.exit_code
 
 
@@ -130,9 +134,14 @@ def test_every_text_is_read_in_one_process_and_joined_as_if_read_alone(tmp_path)
     ]
     first, second = results
     assert first.pauses[0].start_seconds == pytest.approx(1200 / RATE)
-    assert first.pauses[0].end_seconds == pytest.approx((1200 + SENTENCE_PAUSE_FRAMES) / RATE)
+    assert first.pauses[0].end_seconds == pytest.approx(
+        (1200 + SENTENCE_PAUSE_FRAMES) / RATE
+    )
     assert second.pauses == ()
-    assert len(_frames(first.staged_audio.path)) // 2 == 1200 + SENTENCE_PAUSE_FRAMES + 2400
+    assert (
+        len(_frames(first.staged_audio.path)) // 2
+        == 1200 + SENTENCE_PAUSE_FRAMES + 2400
+    )
     assert len(_frames(second.staged_audio.path)) // 2 == 3600
 
     # The same bytes as each text read alone with ``synthesize``.
@@ -189,7 +198,9 @@ def test_only_the_first_segment_of_each_later_text_restores_the_random_state(
 
     request = worker.calls[0]["request"]
     assert request["seed"] == seed
-    assert [segment.get("restore_random", False) for segment in request["segments"]] == [
+    assert [
+        segment.get("restore_random", False) for segment in request["segments"]
+    ] == [
         False,
         False,
         True,
@@ -205,7 +216,9 @@ def test_the_second_segment_of_a_later_text_keeps_the_random_state_running(tmp_p
     worker = FakeWorker(frames=FRAMES)
 
     # The second text is two segments: only its first restores the state.
-    _backend(root, worker).synthesize_many(_batch(root, texts=(TEXTS[1], TEXTS[0]), seed=5))
+    _backend(root, worker).synthesize_many(
+        _batch(root, texts=(TEXTS[1], TEXTS[0]), seed=5)
+    )
 
     assert [
         segment.get("restore_random", False)
@@ -219,7 +232,10 @@ def test_one_text_alone_never_asks_to_restore_the_random_state(tmp_path):
 
     _backend(root, worker).synthesize(_request(root, seed=7))
 
-    assert all("restore_random" not in segment for segment in worker.calls[0]["request"]["segments"])
+    assert all(
+        "restore_random" not in segment
+        for segment in worker.calls[0]["request"]["segments"]
+    )
 
 
 # --- errors -------------------------------------------------------------------
@@ -228,17 +244,33 @@ def test_one_text_alone_never_asks_to_restore_the_random_state(tmp_path):
 @pytest.mark.parametrize(
     ("written", "expected"),
     (
-        (0, "Chatterbox se paró en la frase 1 de 2: Chatterbox falló: RuntimeError: CUDA out of memory"),
-        (1, "Chatterbox se paró en la frase 1 de 2: Chatterbox falló: RuntimeError: CUDA out of memory"),
-        (2, "Chatterbox se paró en la frase 2 de 2: Chatterbox falló: RuntimeError: CUDA out of memory"),
-        (3, "Chatterbox leyó las 2 frases, pero falló al terminar: Chatterbox falló: RuntimeError: CUDA out of memory"),
+        (
+            0,
+            "Chatterbox se paró en la frase 1 de 2: Chatterbox falló: RuntimeError: CUDA out of memory",
+        ),
+        (
+            1,
+            "Chatterbox se paró en la frase 1 de 2: Chatterbox falló: RuntimeError: CUDA out of memory",
+        ),
+        (
+            2,
+            "Chatterbox se paró en la frase 2 de 2: Chatterbox falló: RuntimeError: CUDA out of memory",
+        ),
+        (
+            3,
+            "Chatterbox leyó las 2 frases, pero falló al terminar: Chatterbox falló: RuntimeError: CUDA out of memory",
+        ),
     ),
 )
 def test_a_worker_that_stops_says_in_which_phrase(tmp_path, written, expected):
     root = _project(tmp_path)
     worker = StoppingWorker(
         written,
-        {"status": "error", "kind": "synthesis", "message": "RuntimeError: CUDA out of memory"},
+        {
+            "status": "error",
+            "kind": "synthesis",
+            "message": "RuntimeError: CUDA out of memory",
+        },
     )
 
     with pytest.raises(TtsBackendError) as caught:
@@ -328,7 +360,7 @@ def test_a_batch_request_of_another_type_or_backend_is_rejected(tmp_path):
         backend.synthesize_many(_request(root))
     assert caught.value.diagnostic.kind is TtsBackendErrorKind.CONFIGURATION
     with pytest.raises(TtsBackendError, match="otro backend") as caught:
-        backend.synthesize_many(_batch(root, backend_key="kokoro"))
+        backend.synthesize_many(_batch(root, backend_key="dummy_backend"))
     assert caught.value.diagnostic.kind is TtsBackendErrorKind.CONFIGURATION
 
 
@@ -364,14 +396,18 @@ def test_run_groups_needs_segments_in_every_group(tmp_path):
 
 def test_batch_request_contract(tmp_path):
     workspace = TtsSynthesisWorkspace(workspace_id="w", path=tmp_path)
-    request = TtsBatchSynthesisRequest(texts=[" Uno ", "Dos"], voice=_voice(), workspace=workspace)
+    request = TtsBatchSynthesisRequest(
+        texts=[" Uno ", "Dos"], voice=_voice(), workspace=workspace
+    )
     assert request.texts == ("Uno", "Dos")
     with pytest.raises(TypeError):
         TtsBatchSynthesisRequest(texts="Uno", voice=_voice(), workspace=workspace)
     with pytest.raises(ValueError):
         TtsBatchSynthesisRequest(texts=(), voice=_voice(), workspace=workspace)
     with pytest.raises(ValueError):
-        TtsBatchSynthesisRequest(texts=("Uno", " "), voice=_voice(), workspace=workspace)
+        TtsBatchSynthesisRequest(
+            texts=("Uno", " "), voice=_voice(), workspace=workspace
+        )
     with pytest.raises(TypeError):
         TtsBatchSynthesisRequest(texts=("Uno",), voice=None, workspace=workspace)
     with pytest.raises(TypeError):
@@ -381,7 +417,9 @@ def test_batch_request_contract(tmp_path):
 # --- the record of the run ----------------------------------------------------
 
 
-def test_the_load_and_reading_times_go_to_the_record_only(tmp_path, capsys, run_log_text):
+def test_the_load_and_reading_times_go_to_the_record_only(
+    tmp_path, capsys, run_log_text
+):
     root = _project(tmp_path)
     worker = FakeWorker(
         frames=FRAMES,
@@ -412,9 +450,13 @@ def test_the_load_and_reading_times_go_to_the_record_only(tmp_path, capsys, run_
         {"load_seconds": "1", "generation_seconds": 1.0},
     ),
 )
-def test_a_result_without_both_times_writes_no_time_line(tmp_path, run_log_text, timings):
+def test_a_result_without_both_times_writes_no_time_line(
+    tmp_path, run_log_text, timings
+):
     root = _project(tmp_path)
-    worker = FakeWorker(frames=FRAMES, result={"status": "ok", "sample_rate": RATE, **timings})
+    worker = FakeWorker(
+        frames=FRAMES, result={"status": "ok", "sample_rate": RATE, **timings}
+    )
 
     _backend(root, worker).synthesize_many(_batch(root))
 
@@ -466,7 +508,9 @@ def _fake_engine(monkeypatch, events):
     numpy.asarray = lambda data, dtype=None: _Array(data)
 
     soundfile = types.ModuleType("soundfile")
-    soundfile.write = lambda path, audio, rate, subtype: events.append(("write", list(audio)))
+    soundfile.write = lambda path, audio, rate, subtype: events.append(
+        ("write", list(audio))
+    )
 
     torch_state = {"value": 0}
     torch = types.ModuleType("torch")
@@ -536,7 +580,9 @@ def _worker_request(tmp_path, seed):
     }
 
 
-def test_with_a_seed_each_text_starts_from_the_state_after_loading(tmp_path, monkeypatch, capsys):
+def test_with_a_seed_each_text_starts_from_the_state_after_loading(
+    tmp_path, monkeypatch, capsys
+):
     events = []
     _fake_engine(monkeypatch, events)
     python_state = random.getstate()
@@ -660,7 +706,9 @@ class _BatchBackend:
 
     def synthesize(self, request):
         self.single.append(request.text)
-        raise AssertionError("a backend with synthesize_many is not called text by text")
+        raise AssertionError(
+            "a backend with synthesize_many is not called text by text"
+        )
 
     def synthesize_many(self, request, on_text_read=None):
         self.batches.append(request)
@@ -688,7 +736,7 @@ class _BatchBackend:
 
 
 class _SingleBackend(_BatchBackend):
-    """A backend without ``synthesize_many`` (Piper, Kokoro): text by text."""
+    """A backend without ``synthesize_many`` (Piper): text by text."""
 
     synthesize_many = None
 
@@ -721,7 +769,9 @@ def test_build_many_reads_every_text_in_one_call_and_publishes_each(tmp_path, ca
     outputs = [tmp_path / "out" / "voz_001.wav", tmp_path / "out" / "voz_002.wav"]
     read = []
 
-    paths = _builder(tmp_path, backend).build_many(TEXTS, outputs, on_text_read=read.append)
+    paths = _builder(tmp_path, backend).build_many(
+        TEXTS, outputs, on_text_read=read.append
+    )
 
     assert paths == tuple(outputs)
     assert len(backend.batches) == 1
@@ -739,7 +789,9 @@ def test_build_many_reads_text_by_text_when_the_voice_cannot_batch(tmp_path):
     outputs = [tmp_path / "voz_001.wav", tmp_path / "voz_002.wav"]
     read = []
 
-    paths = _builder(tmp_path, backend).build_many(TEXTS, outputs, on_text_read=read.append)
+    paths = _builder(tmp_path, backend).build_many(
+        TEXTS, outputs, on_text_read=read.append
+    )
 
     assert paths == tuple(outputs)
     assert backend.single == list(TEXTS)
@@ -759,22 +811,32 @@ def test_build_many_without_a_listener(tmp_path):
     (
         (("Uno",), ("a.wav", "b.wav"), "Cada texto necesita su archivo de voz."),
         ((), (), "No se puede generar voz a partir de un texto vacío."),
-        (("Uno", "  "), ("a.wav", "b.wav"), "No se puede generar voz a partir de un texto vacío."),
+        (
+            ("Uno", "  "),
+            ("a.wav", "b.wav"),
+            "No se puede generar voz a partir de un texto vacío.",
+        ),
     ),
 )
 def test_build_many_rejects_wrong_input(tmp_path, texts, outputs, message):
     backend = _BatchBackend()
 
     with pytest.raises(ValueError) as caught:
-        _builder(tmp_path, backend).build_many(texts, [tmp_path / name for name in outputs])
+        _builder(tmp_path, backend).build_many(
+            texts, [tmp_path / name for name in outputs]
+        )
 
     assert str(caught.value) == message
     assert backend.batches == []
 
 
-def test_a_batch_that_fails_is_an_audio_error_naming_the_voice_and_never_changes_it(tmp_path):
+def test_a_batch_that_fails_is_an_audio_error_naming_the_voice_and_never_changes_it(
+    tmp_path,
+):
     error = TtsBackendError(
-        __import__("app.modules.audio.tts_contracts", fromlist=["x"]).TtsBackendDiagnostic(
+        __import__(
+            "app.modules.audio.tts_contracts", fromlist=["x"]
+        ).TtsBackendDiagnostic(
             kind=TtsBackendErrorKind.SYNTHESIS,
             detail="Chatterbox se paró en la frase 2 de 2: Chatterbox falló: sin memoria.",
         )
@@ -831,7 +893,9 @@ def test_a_batch_config_error_is_a_config_error(tmp_path):
     backend = _BatchBackend(error=TtsVoiceConfigurationError("falta algo."))
 
     with pytest.raises(OperationalError) as caught:
-        _builder(tmp_path, backend).build_many(TEXTS, [tmp_path / "a.wav", tmp_path / "b.wav"])
+        _builder(tmp_path, backend).build_many(
+            TEXTS, [tmp_path / "a.wav", tmp_path / "b.wav"]
+        )
 
     assert caught.value.context.family == "CONFIG"
     assert caught.value.context.user_message == (

@@ -12,7 +12,7 @@ runtime, splitting the text into segments with their pauses, running the
 process and joining the segment WAVs with the declared silences. A backend
 only adds its worker script and its own options.
 
-A voice may declare ``backend_options.segment_trim``: before the join, the
+A voice declares ``backend_options.segment_trim``: before the join, the
 quiet start and end of every segment (silence and low noise under
 ``threshold_db``, measured as RMS in windows of ``window_seconds``) is cut,
 keeping ``keep_seconds`` of margin around the speech, so the silence between
@@ -73,7 +73,7 @@ REQUEST_FILE_NAME = "tts_request.json"
 RESULT_FILE_NAME = "tts_result.json"
 LOG_FILE_NAME = "tts_worker.log"
 SETUP_HINT = (
-    "Monta el entorno de la voz (docs/INSTALL.md, apartado 10) o corrige la "
+    "Monta el entorno de la voz (docs/INSTALL.md, apartado 6) o corrige la "
     "ruta en el documento de la voz."
 )
 
@@ -251,8 +251,7 @@ def require_non_negative_number(value: object, label: str) -> float:
         or value < 0
     ):
         raise TtsVoiceConfigurationError(
-            f"{label} debe ser un número mayor o igual que 0; se recibió "
-            f"{value!r}."
+            f"{label} debe ser un número mayor o igual que 0; se recibió {value!r}."
         )
     return float(value)
 
@@ -274,29 +273,19 @@ def parse_segmentation(options: Mapping[str, object]) -> int:
     return value
 
 
-def parse_segment_trim(
-    options: Mapping[str, object],
-    *,
-    required: bool,
-) -> SegmentTrim | None:
-    """Read ``backend_options.segment_trim``.
-
-    A backend that needs it passes ``required=True`` and its absence is a
-    configuration error; otherwise an absent block means no trimming (None).
+def parse_segment_trim(options: Mapping[str, object]) -> SegmentTrim:
+    """Read ``backend_options.segment_trim``; its absence is a configuration error.
 
     ``threshold_db`` is a level in dBFS below 0 (RMS of each window);
     ``window_seconds`` is greater than 0 and at most 1; ``keep_seconds`` and
     ``min_sound_seconds`` are from 0 to 1.
     """
-    if "segment_trim" not in options and not required:
-        return None
     trim = require_options_mapping(options, "segment_trim", "backend_options")
     reject_unknown_options(trim, _SEGMENT_TRIM_FIELDS, "backend_options.segment_trim")
     missing = sorted(_SEGMENT_TRIM_FIELDS - set(trim))
     if missing:
         raise TtsVoiceConfigurationError(
-            "backend_options.segment_trim debe declarar "
-            f"{', '.join(missing)}."
+            f"backend_options.segment_trim debe declarar {', '.join(missing)}."
         )
     threshold_db = _require_finite_number(
         trim["threshold_db"], "backend_options.segment_trim.threshold_db"
@@ -368,7 +357,7 @@ def trim_quiet_edges(
     keep = round(trim.keep_seconds * sample_rate_hz)
     begin = max(0, runs[0][0] - keep)
     end = min(total, runs[-1][1] + keep)
-    return frames[begin * 2:end * 2]
+    return frames[begin * 2 : end * 2]
 
 
 def _sound_runs(samples: array, window: int, threshold: float) -> list[tuple[int, int]]:
@@ -376,7 +365,7 @@ def _sound_runs(samples: array, window: int, threshold: float) -> list[tuple[int
     runs = []
     total = len(samples)
     for start in range(0, total, window):
-        piece = samples[start:start + window]
+        piece = samples[start : start + window]
         rms = math.sqrt(sum(value * value for value in piece) / len(piece))
         if rms < threshold:
             continue
@@ -419,10 +408,7 @@ def split_speech_segments(
     """
     normalized = str(text).replace("\r\n", "\n").replace("\r", "\n")
     paragraphs = [
-        [
-            " ".join(sentence.split())
-            for sentence in _split_sentences(paragraph)
-        ]
+        [" ".join(sentence.split()) for sentence in _split_sentences(paragraph)]
         for paragraph in _PARAGRAPH_BREAK.split(normalized)
         if paragraph.strip()
     ]
@@ -568,8 +554,7 @@ class ExternalTtsProcess:
         except TtsBackendError as error:
             raise _backend_error(
                 error.diagnostic.kind,
-                f"{progress.where_it_stopped(engine_label)}: "
-                f"{error.diagnostic.detail}",
+                f"{progress.where_it_stopped(engine_label)}: {error.diagnostic.detail}",
             ) from error
         grouped = []
         start = 0
@@ -752,9 +737,7 @@ class _GroupProgress:
         if self._done >= self.ends[-1]:
             return f"{engine_label} leyó las {total} frases, pero falló al terminar"
         stopped = next(
-            number
-            for number, end in enumerate(self.ends, start=1)
-            if self._done < end
+            number for number, end in enumerate(self.ends, start=1) if self._done < end
         )
         return f"{engine_label} se paró en la frase {stopped} de {total}"
 

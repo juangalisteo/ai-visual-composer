@@ -35,7 +35,6 @@ GLOBAL_SUBTITLE_FORBIDDEN_KEYS = frozenset(
     {
         "resolution",
         "duration",
-        "tone",
         "builders",
         "video_style",
         "validation",
@@ -49,10 +48,6 @@ GLOBAL_SUBTITLE_FORBIDDEN_KEYS = frozenset(
 OPERATIONAL_PROFILE_IDS = {
     (ProfileComponent.GUION, "vertical"): "guion_vertical",
     (ProfileComponent.GUION, "horizontal"): "guion_horizontal",
-    (ProfileComponent.IMAGEN, "vertical"): "imagen_vertical",
-    (ProfileComponent.IMAGEN, "horizontal"): "imagen_horizontal",
-    (ProfileComponent.VIDEO, "vertical"): "video_vertical",
-    (ProfileComponent.VIDEO, "horizontal"): "video_horizontal",
     (ProfileComponent.STUDIO, "vertical"): "studio_vertical",
     (ProfileComponent.STUDIO, "horizontal"): "studio_horizontal",
 }
@@ -79,7 +74,6 @@ def _operational_projection(profile, component):
     return {
         "format": profile["format"],
         "duration": profile.get("duration"),
-        "tone": profile["tone"],
         "builders": deepcopy(profile["builders"]),
         "video_style": deepcopy(profile["video_style"]),
         "validation": deepcopy(profile["validation"]),
@@ -290,9 +284,9 @@ def test_phase0_design_subtitle_choice_must_not_replace_system_profile_key():
 
 def test_phase0_static_srt_renderer_baseline_uses_force_style(tmp_path):
     subtitle_key = SubtitleProfileKey(
-        "video",
+        "guion",
         "vertical",
-        "subtitulo_video_vertical_palabra_por_palabra",
+        "subtitulo_guion_vertical_palabra_por_palabra",
         "estandar",
     )
     subtitle_profile = SubtitleProfileResolver().load(subtitle_key)

@@ -10,58 +10,41 @@ from app.core.execution_request import (
 from app.shared.profile_identity import OperationalProfileKey
 
 
-class MainOverlaysModeTest(
-    unittest.TestCase
-):
-
-    def test_main_transports_overlay_mode_only_in_typed_request(
-        self
-    ):
+class MainOverlaysModeTest(unittest.TestCase):
+    def test_main_transports_overlay_mode_only_in_typed_request(self):
         controller_request = ApplicationExecutionRequest(
             project_name="project",
             overwrite_project=False,
             operational_profile_key=OperationalProfileKey(
-                "imagen",
+                "guion",
                 "horizontal",
-                "imagen_horizontal",
+                "guion_horizontal",
             ),
             subtitle_profile_key=None,
             route=StandardExecutionRequest(
                 pipeline_mode="full",
-                visual_pipeline="image",
-                script_source="generated",
                 voice_config_id="masculina",
                 music_category=None,
                 overlays_mode="on",
             ),
         )
 
-        with patch.dict(
-            os.environ,
-            {},
-            clear=True
-        ), patch(
-            "main.RunController"
-        ) as controller_class, patch(
-            "main.run_application"
-        ) as run_application_mock, patch(
-            "main.OutputManager"
-        ) as output_manager_class:
-            controller_class.return_value.run.return_value = (
-                controller_request
-            )
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("main.RunController") as controller_class,
+            patch("main.run_application") as run_application_mock,
+            patch("main.OutputManager") as output_manager_class,
+        ):
+            controller_class.return_value.run.return_value = controller_request
 
             main.main()
 
         run_application_mock.assert_called_once()
         request = run_application_mock.call_args.kwargs["request"]
         self.assertEqual("on", request.route.overlays_mode)
-        self.assertEqual("imagen_horizontal", request.operational_profile_key.profile_id)
+        self.assertEqual("guion_horizontal", request.operational_profile_key.profile_id)
         self.assertEqual({"request"}, set(run_application_mock.call_args.kwargs))
-        self.assertNotIn(
-            "MC_SUBTITLE_CONFIG",
-            os.environ
-        )
+        self.assertNotIn("MC_SUBTITLE_CONFIG", os.environ)
         for direct_key in (
             "MC_PIPELINE_MODE",
             "MC_VISUAL_PIPELINE",

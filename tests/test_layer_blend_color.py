@@ -43,40 +43,64 @@ def _mixed_rgb(base_colour, layer_colour, blend_mode, layer_blend, tmp_path):
         output_pixel_format="yuv420p",
     )
     command = [
-        "ffmpeg", "-v", "error", "-nostdin",
-        "-f", "lavfi", "-i", f"color=c={base_colour}:s={SIZE}x{SIZE}:r=24:d=1",
-        "-f", "lavfi", "-i", f"color=c={layer_colour}:s={SIZE}x{SIZE}:r=24:d=1",
-        "-filter_complex", ";".join(parts),
-        "-map", output_stream,
-        "-frames:v", "1",
-        "-pix_fmt", "rgb24",
-        "-f", "rawvideo", "-",
+        "ffmpeg",
+        "-v",
+        "error",
+        "-nostdin",
+        "-f",
+        "lavfi",
+        "-i",
+        f"color=c={base_colour}:s={SIZE}x{SIZE}:r=24:d=1",
+        "-f",
+        "lavfi",
+        "-i",
+        f"color=c={layer_colour}:s={SIZE}x{SIZE}:r=24:d=1",
+        "-filter_complex",
+        ";".join(parts),
+        "-map",
+        output_stream,
+        "-frames:v",
+        "1",
+        "-pix_fmt",
+        "rgb24",
+        "-f",
+        "rawvideo",
+        "-",
     ]
     pixels = subprocess.run(
         command, cwd=tmp_path, capture_output=True, check=True
     ).stdout
     assert len(pixels) == SIZE * SIZE * 3
-    return tuple(
-        sum(pixels[channel::3]) / (SIZE * SIZE) for channel in range(3)
-    )
+    return tuple(sum(pixels[channel::3]) / (SIZE * SIZE) for channel in range(3))
 
 
 def _reference_rgb(colour, tmp_path):
     """Mean RGB of the base alone after the same trip through yuv420p."""
     pixels = subprocess.run(
         [
-            "ffmpeg", "-v", "error", "-nostdin",
-            "-f", "lavfi", "-i", f"color=c={colour}:s={SIZE}x{SIZE}:r=24:d=1",
-            "-vf", "format=yuv420p",
-            "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-",
+            "ffmpeg",
+            "-v",
+            "error",
+            "-nostdin",
+            "-f",
+            "lavfi",
+            "-i",
+            f"color=c={colour}:s={SIZE}x{SIZE}:r=24:d=1",
+            "-vf",
+            "format=yuv420p",
+            "-frames:v",
+            "1",
+            "-pix_fmt",
+            "rgb24",
+            "-f",
+            "rawvideo",
+            "-",
         ],
         cwd=tmp_path,
         capture_output=True,
         check=True,
     ).stdout
-    return tuple(
-        sum(pixels[channel::3]) / (SIZE * SIZE) for channel in range(3)
-    )
+    return tuple(sum(pixels[channel::3]) / (SIZE * SIZE) for channel in range(3))
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="FFmpeg no disponible")
@@ -110,14 +134,30 @@ def test_mixing_on_yuv_planes_tints_the_picture(tmp_path):
     expected = _reference_rgb("0x808080", tmp_path)
     pixels = subprocess.run(
         [
-            "ffmpeg", "-v", "error", "-nostdin",
-            "-f", "lavfi", "-i", f"color=c=0x808080:s={SIZE}x{SIZE}:r=24:d=1",
-            "-f", "lavfi", "-i", f"color=c=black:s={SIZE}x{SIZE}:r=24:d=1",
+            "ffmpeg",
+            "-v",
+            "error",
+            "-nostdin",
+            "-f",
+            "lavfi",
+            "-i",
+            f"color=c=0x808080:s={SIZE}x{SIZE}:r=24:d=1",
+            "-f",
+            "lavfi",
+            "-i",
+            f"color=c=black:s={SIZE}x{SIZE}:r=24:d=1",
             "-filter_complex",
             "[0:v]format=yuv420p[b];[1:v]format=yuv420p[l];"
             "[b][l]blend=all_mode=screen:all_opacity=0.150[o]",
-            "-map", "[o]", "-frames:v", "1", "-pix_fmt", "rgb24",
-            "-f", "rawvideo", "-",
+            "-map",
+            "[o]",
+            "-frames:v",
+            "1",
+            "-pix_fmt",
+            "rgb24",
+            "-f",
+            "rawvideo",
+            "-",
         ],
         cwd=tmp_path,
         capture_output=True,
@@ -137,7 +177,7 @@ class _ProfileConfigManager:
         return self._profile
 
 
-@pytest.mark.parametrize("component", ("guion", "imagen", "video"))
+@pytest.mark.parametrize("component", ("guion",))
 def test_the_video_settings_carry_the_declared_mixing(component, monkeypatch):
     from app.modules.video.video_config import VideoConfigLoader
     from app.shared.profile_identity import OperationalProfileKey
@@ -150,7 +190,7 @@ def test_the_video_settings_carry_the_declared_mixing(component, monkeypatch):
     config = VideoConfigLoader(
         subtitle_profile=None,
         config_manager=_ProfileConfigManager(profile),
-    ).load(render_subtitles=False, still_images=component != "video")
+    ).load(render_subtitles=False)
 
     assert config.layer_blend == load_layer_blend_settings(
         REPOSITORY_ROOT / "config" / "video.json"

@@ -1,21 +1,15 @@
-"""IMÁGENES (FOTOS): generate the images with AI or use the owner's photos.
+"""Settings of «Mis fotos» (FOTOS): the owner's photos, the images of GUION.
 
-``config/image_source.json`` declares:
-
-- ``menu``: the ``title`` of the IMÁGENES menu and its ``options`` in their
-  order, each with its ``option`` (``generate``: ComfyUI as always;
-  ``own_photos``: the owner's photos, without ComfyUI) and its ``label``. Its
-  «Volver» is the one of every menu (config/menu_navigation.json).
-- ``own_photos``: the ``folder`` the program creates in the project for the
-  photos, the ``scenes_file`` it writes there (what is said in each scene),
-  the ``extensions`` a photo may have (with their dot, any case), the
-  ``photo_shapes`` (the words of «Mete N fotos …» for each orientation of
-  config/formats.json) and the ``texts``: menus, warnings, record and summary.
-  The templates take the fields in braces of ``_TEMPLATE_FIELDS``.
+``config/image_source.json`` declares in ``own_photos`` the ``folder`` the
+program creates in the project for the photos, the ``scenes_file`` it writes
+there (what is said in each scene), the ``extensions`` a photo may have (with
+their dot, any case), the ``photo_shapes`` (the words of «Mete N fotos …» for
+each orientation of config/formats.json) and the ``texts``: menu, warnings,
+record and summary. The templates take the fields in braces of
+``_TEMPLATE_FIELDS``.
 
 Every key is required: the code never invents a value. The size a photo is
-adapted to is the one of the profile (``video_style.width`` and ``height``),
-the same the generated images have.
+adapted to is the one of the profile (``video_style.width`` and ``height``).
 """
 
 from dataclasses import dataclass
@@ -26,11 +20,9 @@ from app.shared.operational_error import create_operational_error
 
 
 IMAGE_SOURCE_SETTINGS_PATH = Path("config/image_source.json")
-# Options of the IMÁGENES menu (config/image_source.json, «menu.options»).
-SOURCE_GENERATE = "generate"
+# ``source`` of each image in the images manifest.
 SOURCE_OWN_PHOTOS = "own_photos"
-_SOURCES = (SOURCE_GENERATE, SOURCE_OWN_PHOTOS)
-_OPERATION = "Leer la configuración de IMÁGENES"
+_OPERATION = "Leer la configuración de «Mis fotos»"
 # Fields each text takes (and the only ones it may use).
 _TEMPLATE_FIELDS = {
     "scene_line": ("number", "start", "end", "text"),
@@ -60,18 +52,6 @@ _TEMPLATE_FIELDS = {
 }
 # Texts that are written as they are, spaces included.
 _RAW_TEXTS = ("names_separator",)
-
-
-@dataclass(frozen=True)
-class ImageSourceOption:
-    """One line of the IMÁGENES menu: its ``kind`` and its ``label``."""
-
-    kind: str
-    label: str
-
-    @property
-    def own_photos(self):
-        return self.kind == SOURCE_OWN_PHOTOS
 
 
 @dataclass(frozen=True)
@@ -109,70 +89,11 @@ class OwnPhotosSettings:
         return suffix.lower() in self.extensions
 
 
-@dataclass(frozen=True)
-class ImageSourceSettings:
-    menu_title: str
-    options: tuple[ImageSourceOption, ...]
-    own_photos: OwnPhotosSettings
-
-    def option(self, kind):
-        for option in self.options:
-            if option.kind == kind:
-                return option
-        raise ValueError(f"IMÁGENES no tiene la opción {kind!r}.")
-
-
-def load_image_source(path=IMAGE_SOURCE_SETTINGS_PATH) -> ImageSourceSettings:
-    """The menu and the settings of «Mis fotos» of ``config/image_source.json``."""
+def load_own_photos(path=IMAGE_SOURCE_SETTINGS_PATH) -> OwnPhotosSettings:
+    """The settings of «Mis fotos» of ``config/image_source.json``."""
     path = Path(path)
     document = _load(path)
-    menu = _object(document, "menu", path, "menu")
-    return ImageSourceSettings(
-        menu_title=_text(menu, "title", path, "menu.title"),
-        options=_options(menu, path),
-        own_photos=_own_photos(
-            _object(document, "own_photos", path, "own_photos"), path
-        ),
-    )
-
-
-def _options(menu, path):
-    raw_options = _required(menu, "options", path, "menu.options")
-    if not isinstance(raw_options, list):
-        raise _menu_error(path, "«menu.options» debe ser una lista de opciones")
-    options = []
-    for index, raw_option in enumerate(raw_options):
-        where = f"menu.options[{index}]"
-        if not isinstance(raw_option, dict):
-            raise _menu_error(path, f"«{where}» debe ser un objeto", key=where)
-        kind = raw_option.get("option")
-        if kind not in _SOURCES:
-            raise _menu_error(
-                path,
-                f"«{where}.option» debe ser «generate» u «own_photos» (tiene {kind!r})",
-                key=f"{where}.option",
-            )
-        if any(option.kind == kind for option in options):
-            raise _menu_error(
-                path,
-                f"la opción «{kind}» está repetida en «menu.options»",
-                key=f"{where}.option",
-            )
-        options.append(
-            ImageSourceOption(
-                kind=kind, label=_text(raw_option, "label", path, f"{where}.label")
-            )
-        )
-    missing = [
-        kind for kind in _SOURCES if kind not in {option.kind for option in options}
-    ]
-    if missing:
-        raise _menu_error(
-            path,
-            "a «menu.options» le falta la opción "
-            + ", ".join(f"«{kind}»" for kind in missing),
-        )
-    return tuple(options)
+    return _own_photos(_object(document, "own_photos", path, "own_photos"), path)
 
 
 def _own_photos(section, path):
@@ -318,16 +239,6 @@ def _text(document, key, path, where):
             key=where,
         )
     return value.strip()
-
-
-def _menu_error(path, problem, *, key="menu.options"):
-    return _config_error(
-        f"En «{_display(path)}», {problem}.",
-        "Declare en «menu.options» una vez cada opción («generate» y "
-        "«own_photos») con su «label».",
-        path,
-        key=key,
-    )
 
 
 def _display(path):

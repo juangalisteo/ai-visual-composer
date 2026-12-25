@@ -31,13 +31,12 @@ Aceleración de GPU: entorno compatible con CUDA
 
 El sistema necesita además suficiente:
 
-- VRAM de GPU para la generación local de imagen e I2V;
+- VRAM de GPU para Whisper, Ollama y la voz Chatterbox;
 - RAM del sistema;
 - espacio en disco para los modelos de IA;
 - espacio en disco para el contenido audiovisual generado.
 
-Los requisitos de hardware reales dependen de los modelos y los perfiles de
-generación que se usen.
+Los requisitos de hardware reales dependen de los modelos que se usen.
 
 ---
 
@@ -49,13 +48,9 @@ AI Visual Composer se apoya en los siguientes componentes externos principales:
 Python
 FFmpeg
 Ollama
-ComfyUI
 Piper ONNX
 Chatterbox Multilingual (opcional, con su propio entorno de Python)
-Kokoro (opcional, con su propio entorno de Python)
 OpenAI Whisper
-Modelos Flux
-Modelos Wan I2V
 ```
 
 Cada componente cumple una función distinta: no son dependencias
@@ -101,10 +96,10 @@ pip install -r requirements.txt
 Visual Composer:
 
 - `requests`: peticiones HTTP al servicio local de Ollama;
-- `Pillow`: métricas de fuente para el renderizado de subtítulos;
-- `nudenet==3.4.2` y `onnxruntime==1.30.0`: control de calidad de imagen
-  (filtro de desnudos); `onnxruntime` es también el runtime ONNX que necesita
-  Piper;
+- `Pillow`: métricas de fuente para el renderizado de subtítulos y adaptación
+  de tus fotos al tamaño del vídeo;
+- `onnxruntime==1.30.0`: el runtime ONNX de Piper, del detector de voz y del
+  alineador de palabras (trae `numpy`);
 - `piper-tts==1.8.0`: voz local (ver Piper ONNX);
 - `openai-whisper`: transcripción y tiempos de subtítulos, invocado como el
   comando `whisper` (ver OpenAI Whisper);
@@ -158,6 +153,7 @@ del sistema.
 ## 5. Ollama
 
 AI Visual Composer usa Ollama para la ejecución local de modelos de lenguaje.
+Solo lo necesita el TRADUCTOR.
 
 Instala Ollama para Windows con la distribución oficial.
 
@@ -186,12 +182,12 @@ ollama pull qwen3:14b
 ```
 
 El modelo configurado en AI Visual Composer y el modelo instalado en Ollama
-tienen que coincidir. El guion puede usar otro modelo (`script.model`): también
-tiene que estar instalado. Qué significa cada clave de `config/ai.json`:
-[ARCHITECTURE.md §19](ARCHITECTURE.md#19-perfiles-y-configuración).
+tienen que coincidir. El TRADUCTOR (sección `translator`) puede usar otro modelo
+(su propio `model`): también tiene que estar instalado. Qué significa cada clave de `config/ai.json`:
+[ARCHITECTURE.md §17](ARCHITECTURE.md#17-perfiles-y-configuración).
 
 Con `keep_alive` a `0` (el valor del proyecto), Ollama descarga el modelo de la
-GPU en cuanto responde, para que Whisper y ComfyUI la tengan entera.
+GPU en cuanto responde, para que Whisper y la voz la tengan entera.
 
 Para el uso normal basta con abrir la aplicación de Ollama para Windows ya
 instalada.
@@ -209,185 +205,7 @@ Ver [START.md](START.md) para el procedimiento de arranque normal.
 
 ---
 
-## 6. ComfyUI
-
-AI Visual Composer usa ComfyUI como runtime local de generación para:
-
-```text
-Generación de imagen
-Generación de vídeo I2V
-```
-
-ComfyUI se mantiene como runtime externo local y no forma parte del
-repositorio público.
-
-La estructura local esperada del proyecto es:
-
-```text
-AI Visual Composer/
-│
-├── app/
-├── config/
-├── assets/
-├── main.py
-│
-└── ComfyUI/
-```
-
-La carpeta `ComfyUI/` está excluida de Git.
-
-Instala y configura ComfyUI aparte, dentro del entorno local del proyecto.
-
-El comando normal de arranque en Windows con NVIDIA es:
-
-```powershell
-cd ComfyUI
-.\run_nvidia_gpu.bat
-```
-
-El endpoint local esperado es:
-
-```text
-http://127.0.0.1:8188
-```
-
-Comprueba que ComfyUI arranca correctamente antes de intentar una generación
-real de imagen o de I2V.
-
----
-
-## 7. Generación de imagen con Flux
-
-AI Visual Composer usa Flux a través de ComfyUI para la generación local de
-imagen. El workflow configurado está en `config/comfyui_flux_workflow_api.json`.
-
-Los modelos Flux necesarios deben instalarse en las carpetas de modelos
-locales de ComfyUI que correspondan.
-
-Responsabilidades típicas de los modelos:
-
-```text
-Modelo Flux
-Codificador de texto
-VAE
-```
-
-Los archivos de modelo quedan excluidos del repositorio público por su
-tamaño y por sus condiciones de distribución externa.
-
-Extensiones habituales de estos archivos:
-
-```text
-*.safetensors
-*.ckpt
-*.pt
-*.pth
-```
-
-No subas archivos de modelo locales al repositorio público.
-
-La configuración de AI Visual Composer y la instalación real de ComfyUI
-deben apuntar a archivos de modelo compatibles entre sí.
-
-### LoRA de la calidad de imagen «Rápida»
-
-La CALIDAD DE IMAGEN «2. Rápida» usa la LoRA
-[FLUX.1-Turbo-Alpha](https://huggingface.co/alimama-creative/FLUX.1-Turbo-Alpha)
-(694 MB, misma licencia que Flux dev) sobre el Flux de siempre, con 8 pasos.
-Descárgala en:
-
-```text
-ComfyUI/ComfyUI/models/loras/FLUX.1-Turbo-Alpha.safetensors
-```
-
-Sin ella, «Normal» funciona igual y «Rápida» se para con un error CONFIG antes
-de generar la primera imagen. El archivo y la carpeta se cambian en
-`image_quality` de `config/comfyui.json`
-([ARCHITECTURE.md, apartado 19](ARCHITECTURE.md#19-perfiles-y-configuración)).
-
-### Flux Kontext (PROTAGONISTA)
-
-Toda opción de PROTAGONISTA menos «1. Escena según el guion» genera las escenas del protagonista con **Flux Kontext
-dev**, en GGUF Q4_K_M, a partir de un retrato de referencia. Usa los mismos
-codificadores de texto y VAE que Flux, y sus nodos de Kontext vienen con
-ComfyUI. Hacen falta tres piezas más:
-
-| Pieza | De dónde | Dónde va |
-|---|---|---|
-| `flux1-kontext-dev-Q4_K_M.gguf` (6,93 GB; sha256 `ebd4e92c44c47f104ad64e4353692f37addf06eb99420c9b459334d871c8b750`) | [QuantStack/FLUX.1-Kontext-dev-GGUF](https://huggingface.co/QuantStack/FLUX.1-Kontext-dev-GGUF) | `ComfyUI/ComfyUI/models/unet/` |
-| Nodo [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF) (Apache-2.0; probado en el commit `6ea2651`) | `git clone` | `ComfyUI/ComfyUI/custom_nodes/ComfyUI-GGUF/` |
-| Paquete `gguf` (0.19.0) | `python_embeded\python.exe -m pip install --no-deps gguf==0.19.0` | el Python de ComfyUI |
-
-Después de instalar el nodo, reinicia ComfyUI. El modelo tiene la misma licencia
-que Flux dev (FLUX.1 [dev] Non-Commercial License). Sin el modelo, «PROTAGONISTA:
-1. Escena según el guion» funciona igual y las demás se paran con un error CONFIG antes de empezar; sin el
-nodo, ComfyUI rechaza el workflow al generar la primera escena del protagonista.
-El modelo, sus pasos y su guía se cambian en `config/protagonist.json`
-([ARCHITECTURE.md, apartado 16](ARCHITECTURE.md#16-imágenes)).
-
-### Control de calidad de imagen (NudeNet)
-
-El control de calidad de las imágenes generadas incluye siempre un filtro de
-desnudos (NudeNet), con independencia del perfil. Espera el modelo ONNX en:
-
-```text
-models/visual_safety/nudenet-320n.onnx
-```
-
----
-
-## 8. Wan I2V
-
-AI Visual Composer usa Wan a través de ComfyUI para la generación de vídeo
-Imagen-a-Vídeo (I2V). El workflow configurado está en
-`config/comfyui_wan22_ti2v_i2v_workflow_api.json`.
-
-El workflow configurado se mantiene dentro de la configuración del proyecto.
-
-El modelo externo correspondiente debe instalarse en local, en la carpeta de
-modelos de ComfyUI que corresponda.
-
-Los archivos del modelo Wan no se guardan en el repositorio público.
-
-Antes de ejecutar un flujo completo de Vídeo, comprueba que:
-
-```text
-ComfyUI arranca correctamente
-El modelo Wan está disponible
-Los nodos necesarios están disponibles
-El workflow configurado se carga correctamente
-La generación I2V se puede ejecutar
-```
-
-Wan tampoco tiene tiempo límite de respuesta en AI Visual Composer.
-
----
-
-## 9. Workflows de ComfyUI
-
-AI Visual Composer se comunica con ComfyUI a través de workflows de API
-configurados.
-
-La configuración relevante de los workflows se mantiene bajo:
-
-```text
-config/
-```
-
-Los workflows definen el grafo de generación que espera la aplicación.
-
-No modifiques identificadores de nodo, referencias de modelo ni la estructura
-del grafo sin entender cómo AI Visual Composer traduce sus parámetros en
-tiempo de ejecución a ese workflow.
-
-Que un workflow se abra correctamente en ComfyUI no demuestra por sí solo que
-la integración con la aplicación siga siendo compatible.
-
-La integración real debe comprobarse a través de AI Visual Composer.
-
----
-
-## 10. Voz: Piper ONNX, Chatterbox y Kokoro
+## 6. Voz: Piper ONNX y Chatterbox
 
 AI Visual Composer usa Piper ONNX como proveedor de voz local declarativo.
 Se instala a través de `requirements.txt` como `piper-tts==1.8.0`.
@@ -426,14 +244,12 @@ menú una voz de Piper; si eliges Chatterbox sin su entorno, el programa para
 con un error CONFIG que nombra la ruta que falta.
 
 Todo va dentro de la carpeta del proyecto, en `models/tts/` (ignorada por Git):
-nada en la carpeta de usuario ni en el registro de Windows. Kokoro (más abajo)
-usa la misma carpeta.
+nada en la carpeta de usuario ni en el registro de Windows.
 
 ```text
 models/tts/
   _tools/uv/uv.exe          uv 0.13.9 (binario suelto), para montar los entornos
-  _python/                  Python de los entornos de voz (lo instala uv):
-                            3.11 para Chatterbox y 3.12 para Kokoro
+  _python/                  Python 3.11 del entorno de voz (lo instala uv)
   _cache/uv/                caché de uv; los paquetes de cada entorno son enlaces
                             duros a ella, así que no ocupan dos veces y el próximo
                             entorno de voz reutiliza torch sin descargarlo
@@ -442,8 +258,6 @@ models/tts/
                             temporales van a tmp/tts/, también en el proyecto)
   chatterbox/env/           entorno de Chatterbox (Python 3.11.18)
   chatterbox/weights/       pesos del modelo
-  kokoro/env/               entorno de Kokoro (Python 3.12.16)
-  kokoro/weights/           pesos de Kokoro y sus dos voces
 ```
 
 Requisitos: GPU NVIDIA con unos 5 GB libres de VRAM (con las RTX 50xx, torch
@@ -500,58 +314,12 @@ Las rutas del entorno, de los pesos y de las cachés están en
 carpeta del proyecto, cambia allí las rutas. Cómo funciona la voz y sus
 ajustes: [VOICEOVER.md](VOICEOVER.md).
 
-Para quitarlo, borra `models\tts\chatterbox\`; para quitar todas las voces con
-entorno propio, `models\tts\` entera (en `_python\` hay un enlace de carpeta
-que uv crea para cada versión, 3.11 y 3.12; el Explorador de Windows lo borra
-como enlace).
-
-### Kokoro (opcional)
-
-Las voces «Kokoro Alex (rápida, GPU)» y «Kokoro Dora (rápida, GPU)» del menú VOZ usan Kokoro 0.9.4
-(hexgrad, licencia Apache-2.0). Como Chatterbox, necesita su propio Python
-(3.12) con torch: no se instala en el entorno del proyecto. Si eliges una de
-sus voces sin montarlo, el programa para con un error CONFIG que nombra la ruta
-que falta.
-
-Requisitos: GPU NVIDIA con 1,5 GB libres de VRAM (o solo el procesador, con
-`runtime.device` `cpu` en su documento de voz), unos 8 GB de disco (el entorno
-en la caché de uv, casi todo torch para Python 3.12, y 0,3 GB de pesos) y
-conexión a internet solo durante la instalación.
-
-Pasos, en PowerShell desde la raíz del proyecto:
-
-1. Si no lo hiciste para Chatterbox, descarga uv (paso 1 de Chatterbox).
-2. Prepara las mismas variables que para Chatterbox (paso 2).
-3. Instala Python 3.12.16, crea el entorno e instala la lista exacta de
-   paquetes (`tools/voice_env/kokoro.txt`), sin resolver dependencias:
-
-   ```powershell
-   & $uv python install 3.12.16 --no-bin --no-registry
-   & $uv venv --python 3.12.16 "$T\kokoro\env"
-   & $uv pip install --python "$T\kokoro\env\Scripts\python.exe" --no-deps --index-strategy unsafe-best-match -r tools\voice_env\kokoro.txt
-   ```
-
-4. Descarga los pesos (`hexgrad/Kokoro-82M`, la revisión probada) y las dos
-   voces en `models\tts\kokoro\weights\`:
-
-   ```powershell
-   & "$T\kokoro\env\Scripts\python.exe" -c "from huggingface_hub import snapshot_download; snapshot_download('hexgrad/Kokoro-82M', revision='f3ff3571791e39611d31c381e3a41a3af07b4987', allow_patterns=['config.json', 'kokoro-v1_0.pth', 'voices/em_alex.pt', 'voices/ef_dora.pt'], local_dir=r'models\tts\kokoro\weights')"
-   ```
-
-5. Comprueba que el entorno ve la GPU (debe decir `2.8.0+cu128 True`):
-
-   ```powershell
-   & "$T\kokoro\env\Scripts\python.exe" -I -c "import torch; print(torch.__version__, torch.cuda.is_available())"
-   ```
-
-Las rutas están en `config/voice_configs/kokoro_alex.json` y `kokoro_dora.json`
-(`backend_options.runtime`, `model` y `voice`). Cómo funciona y sus ajustes:
-[VOICEOVER.md, apartado 8](VOICEOVER.md#8-kokoro). Para quitarlo, borra
-`models\tts\kokoro\`.
+Para quitarlo, borra `models\tts\` entera (en `_python\` hay un enlace de
+carpeta que crea uv; el Explorador de Windows lo borra como enlace).
 
 ---
 
-## 11. OpenAI Whisper
+## 7. OpenAI Whisper
 
 AI Visual Composer usa OpenAI Whisper para la transcripción y los tiempos de
 los subtítulos, invocado como el comando `whisper`.
@@ -571,7 +339,7 @@ El modelo, el dispositivo y el idioma que usa AI Visual Composer están en
 `config/whisper.json` (en el proyecto, `medium`, `cuda` y `Spanish`; el
 TRADUCTOR transcribe en inglés, con `source_language` de
 `config/translator.json`). Qué significa cada clave:
-[ARCHITECTURE.md §19](ARCHITECTURE.md#19-perfiles-y-configuración).
+[ARCHITECTURE.md §17](ARCHITECTURE.md#17-perfiles-y-configuración).
 
 Los modelos de Whisper van dentro del proyecto, en `models/whisper/weights/`
 (clave `model_dir` de `config/whisper.json`; Git ignora `models/`). El programa
@@ -585,8 +353,8 @@ borrarla si ningún otro programa tuyo usa Whisper.
 ```text
 models/whisper/
   weights/medium.pt     el modelo (model_dir)
-  _cache/triton/        caché de Triton (triton_cache_dir, apartado 12)
-  _cache/cuda/          caché de CUDA (cuda_cache_dir, apartado 12)
+  _cache/triton/        caché de Triton (triton_cache_dir, apartado 8)
+  _cache/cuda/          caché de CUDA (cuda_cache_dir, apartado 8)
 ```
 
 Whisper depende de FFmpeg, así que FFmpeg también debe estar disponible en el
@@ -614,7 +382,7 @@ curl.exe -L -o "models\vad\silero_vad.onnx" "https://github.com/snakers4/silero-
 
 Licencia: **MIT** (Silero Team, `github.com/snakers4/silero-vad`, archivo
 `LICENSE` de ese repositorio), compatible con la GPL-3.0-or-later del proyecto.
-Si falta el modelo, todo lo que transcribe con Whisper (GUION, IMAGEN, VIDEO,
+Si falta el modelo, todo lo que transcribe con Whisper (GUION,
 STUDIO SOLO VIDEO y EXPORTAR SRT · TRANSCRIBIR, TRADUCTOR) se para antes de
 empezar con un error que dice qué falta y remite a este apartado: nunca sigue
 sin detector. STUDIO SRT + VIDEO no lo necesita (no transcribe).
@@ -654,7 +422,7 @@ no lo necesita: sus tiempos se ajustan solo con Silero.
 
 ---
 
-## 12. Entorno de referencia validado en Windows (Triton)
+## 8. Entorno de referencia validado en Windows (Triton)
 
 El entorno de Windows validado usa `triton-windows` para evitar los avisos de
 Whisper sobre el fallback de Triton cuando PyTorch con CUDA ya funciona.
@@ -702,7 +470,7 @@ son un requisito universal del proyecto.
 
 ---
 
-## 13. Assets del proyecto
+## 9. Assets del proyecto
 
 AI Visual Composer usa los assets locales del proyecto bajo:
 
@@ -727,7 +495,7 @@ efectos visuales, las dos fuentes de arriba y `assets/videos/intro_outro/`.
 
 ---
 
-## 14. Configuración
+## 10. Configuración
 
 La configuración del sistema se mantiene bajo:
 
@@ -735,15 +503,13 @@ La configuración del sistema se mantiene bajo:
 config/
 ```
 
-Incluye el comportamiento guiado por perfiles y la configuración de
-generación.
+Incluye el comportamiento guiado por perfiles y la configuración de cada
+herramienta.
 
 Familias de perfiles relevantes:
 
 ```text
 config/profiles/guion/
-config/profiles/imagen/
-config/profiles/video/
 config/profiles/studio/
 ```
 
@@ -768,28 +534,21 @@ repositorio público.
 
 ---
 
-## 15. Entradas y salidas locales
+## 11. Entradas y salidas locales
 
-AI Visual Composer incluye cuatro archivos de entrada vacíos en tiempo de
-ejecución:
+AI Visual Composer lee el guion de este archivo:
 
 ```text
 input/guion.txt
-input/tema.txt
-input/guion_imagen.txt
-input/guion_video.txt
 ```
 
-Estos archivos forman parte de la estructura pública del proyecto y están
-incluidos al clonar o descargar el repositorio.
+Forma parte de la estructura pública del proyecto y está incluido al clonar o
+descargar el repositorio, vacío a propósito: el usuario escribe en él al preparar
+una generación local.
 
-Están vacíos a propósito. El usuario escribe en ellos al preparar una
-generación local.
-
-Para que tus cambios locales en ellos no salgan en `git status` ni en los
-commits, ejecuta `git update-index --skip-worktree input/guion.txt
-input/guion_imagen.txt input/guion_video.txt input/tema.txt`; para deshacerlo,
-usa `git update-index --no-skip-worktree` con los mismos archivos.
+Para que tus cambios en él no salgan en `git status` ni en los commits, ejecuta
+`git update-index --skip-worktree input/guion.txt`; para deshacerlo, usa
+`git update-index --no-skip-worktree input/guion.txt`.
 
 Los proyectos generados se guardan bajo:
 
@@ -806,7 +565,7 @@ del proyecto.
 
 ---
 
-## 16. Estado privado de desarrollo
+## 12. Estado privado de desarrollo
 
 El estado privado de desarrollo y de los agentes de IA (`AGENT_AI/`,
 `CODEX/`, `.agents/`, `.codex/`) se queda fuera del repositorio público; sus
@@ -814,7 +573,7 @@ reglas están en [AGENTS.md](../AGENTS.md).
 
 ---
 
-## 17. Entorno y secretos
+## 13. Entorno y secretos
 
 Los archivos de entorno locales quedan excluidos de Git:
 
@@ -843,7 +602,7 @@ privado de cada máquina.
 
 ---
 
-## 18. Comprobación inicial
+## 14. Comprobación inicial
 
 Tras instalar los componentes necesarios, comprueba el proyecto de Python
 antes de hacer pruebas de generación reales, que son costosas.
@@ -853,7 +612,7 @@ antes de hacer pruebas de generación reales, que son costosas.
 Ejecuta:
 
 ```powershell
-python -m compileall app tests certification
+python -m compileall app tests
 ```
 
 El comando debe terminar sin errores de compilación.
@@ -884,7 +643,7 @@ No valida el comportamiento en tiempo de ejecución.
 
 ---
 
-## 19. Verificación de los runtimes externos
+## 15. Verificación de los runtimes externos
 
 Antes de la primera generación completa, comprueba cada runtime externo por
 separado.
@@ -896,21 +655,6 @@ ollama list
 ```
 
 Confirma que el modelo de lenguaje configurado está disponible.
-
-### ComfyUI
-
-Arranca:
-
-```powershell
-cd ComfyUI
-.\run_nvidia_gpu.bat
-```
-
-Confirma que el servidor local está disponible en:
-
-```text
-http://127.0.0.1:8188
-```
 
 ### FFmpeg
 
@@ -930,7 +674,7 @@ Composer.
 
 ---
 
-## 20. Primera ejecución real
+## 16. Primera ejecución real
 
 Que las dependencias se importen sin error no demuestra por sí solo que la
 instalación esté completa.
@@ -944,21 +688,15 @@ elegida.
 Según el flujo, puede incluir:
 
 ```text
-Ollama
-   ↓
-Procesado del guion
+Guion
    ↓
 VoiceBuilder con Piper ONNX
    ↓
 Whisper / tiempos de subtítulos
    ↓
-Storyboard
+Storyboard (corte en escenas)
    ↓
-ComfyUI
-   ↓
-Flux
-   ↓
-Wan I2V
+Tus fotos
    ↓
 FFmpeg
    ↓
@@ -973,7 +711,7 @@ pasen.
 
 ---
 
-## 21. Arranque normal
+## 17. Arranque normal
 
 Una vez completadas la instalación y la comprobación inicial, el uso diario
 no repite este procedimiento: el orden de arranque y los comandos están en
@@ -981,7 +719,7 @@ no repite este procedimiento: el orden de arranque y los comandos están en
 
 ---
 
-## 22. Lista de comprobación de la instalación
+## 18. Lista de comprobación de la instalación
 
 Antes de considerar lista la instalación local:
 
@@ -991,16 +729,10 @@ Antes de considerar lista la instalación local:
 [ ] requirements.txt instalado
 [ ] FFmpeg disponible
 [ ] FFprobe disponible
-[ ] Ollama instalado
-[ ] Modelo de Ollama configurado disponible
-[ ] ComfyUI instalado en local
-[ ] Requisitos de Flux disponibles en ComfyUI
-[ ] Requisitos de Wan I2V disponibles en ComfyUI
-[ ] Workflows de ComfyUI necesarios compatibles
+[ ] Ollama instalado, si usas el TRADUCTOR
+[ ] Modelo de Ollama configurado disponible, si usas el TRADUCTOR
 [ ] Recursos de voz de Piper provistos en models/audio/piper/
 [ ] Entorno y pesos de Chatterbox en models/tts/, si usas esa voz
-[ ] Entorno y pesos de Kokoro en models/tts/, si usas sus voces
-[ ] Modelo de NudeNet provisto en models/visual_safety/
 [ ] Modelo de Whisper en models/whisper/weights/ (o se descarga ahí solo)
 [ ] Whisper disponible
 [ ] Modelo de Silero VAD en models/vad/silero_vad.onnx

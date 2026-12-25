@@ -121,7 +121,9 @@ class FakeWorker:
     """Plays the worker: writes each segment WAV and the result document."""
 
     def __init__(self, *, result=None, exit_code=0, frames=(1200, 2400, 3600), log=""):
-        self.result = {"status": "ok", "sample_rate": RATE} if result is None else result
+        self.result = (
+            {"status": "ok", "sample_rate": RATE} if result is None else result
+        )
         self.exit_code = exit_code
         self.frames = frames
         self.log = log
@@ -129,14 +131,18 @@ class FakeWorker:
 
     def __call__(self, command, *, env, cwd, log_path, on_line):
         request = json.loads(Path(command[-1]).read_text(encoding="utf-8"))
-        self.calls.append({"command": command, "env": env, "cwd": cwd, "request": request})
+        self.calls.append(
+            {"command": command, "env": env, "cwd": cwd, "request": request}
+        )
         log_path.write_text(self.log, encoding="utf-8")
         if self.result.get("status") == "ok":
             for index, segment in enumerate(request["segments"]):
                 _write_wav(Path(segment["output"]), self.frames[index])
                 on_line(f"AIVC_PROGRESS {index + 1} {len(request['segments'])}")
         if self.result != {}:
-            Path(request["result"]).write_text(json.dumps(self.result), encoding="utf-8")
+            Path(request["result"]).write_text(
+                json.dumps(self.result), encoding="utf-8"
+            )
         return self.exit_code
 
 
@@ -164,14 +170,24 @@ def test_backend_joins_segment_wavs_with_declared_pauses(tmp_path):
     )
 
     assert result.staged_audio.path == root / "workspace" / "chatterbox_audio.wav"
-    assert (result.staged_audio.container, result.staged_audio.codec) == ("wav", "pcm_s16le")
-    assert (result.staged_audio.sample_rate_hz, result.staged_audio.channels) == (RATE, 1)
+    assert (result.staged_audio.container, result.staged_audio.codec) == (
+        "wav",
+        "pcm_s16le",
+    )
+    assert (result.staged_audio.sample_rate_hz, result.staged_audio.channels) == (
+        RATE,
+        1,
+    )
     assert result.word_timings is None
     pause_1 = round(0.5 * RATE)
     pause_2 = round(0.25 * RATE)
     with wave.open(str(result.staged_audio.path), "rb") as audio:
         assert audio.getnframes() == 1200 + pause_1 + 2400 + pause_2 + 3600
-        assert (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) == (1, 2, RATE)
+        assert (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) == (
+            1,
+            2,
+            RATE,
+        )
     assert [(pause.start_seconds, pause.end_seconds) for pause in result.pauses] == [
         (1200 / RATE, (1200 + pause_1) / RATE),
         ((1200 + pause_1 + 2400) / RATE, (1200 + pause_1 + 2400 + pause_2) / RATE),
@@ -269,7 +285,9 @@ def test_existing_cache_folders_are_reused(tmp_path):
 
 
 @pytest.mark.parametrize("name", ("cuda_cache_dir", "temp_dir"))
-def test_missing_cache_folder_key_is_a_config_error_with_its_relative_path(tmp_path, name):
+def test_missing_cache_folder_key_is_a_config_error_with_its_relative_path(
+    tmp_path, name
+):
     options = _options()
     del options["runtime"][name]
 
@@ -282,7 +300,9 @@ def test_missing_cache_folder_key_is_a_config_error_with_its_relative_path(tmp_p
 
 
 @pytest.mark.parametrize("name", ("cuda_cache_dir", "temp_dir"))
-@pytest.mark.parametrize("value", ("../outside/cache", str(Path(__file__).resolve().parent)))
+@pytest.mark.parametrize(
+    "value", ("../outside/cache", str(Path(__file__).resolve().parent))
+)
 def test_cache_folders_must_stay_inside_the_project(tmp_path, name, value):
     options = _options()
     options["runtime"][name] = value
@@ -450,7 +470,7 @@ def test_missing_python_names_its_relative_path(tmp_path):
 
     assert message == (
         f"no existe «{PYTHON}» (backend_options.runtime.python_path). "
-        "Monta el entorno de la voz (docs/INSTALL.md, apartado 10) o corrige la "
+        "Monta el entorno de la voz (docs/INSTALL.md, apartado 6) o corrige la "
         "ruta en el documento de la voz."
     )
 
@@ -677,7 +697,7 @@ def test_voice_builder_reports_a_missing_environment_as_config(tmp_path):
     assert context.user_message == (
         "La configuración de la voz «Chatterbox (natural, GPU)» no es válida: "
         f"no existe «{PYTHON}» (backend_options.runtime.python_path). Monta el entorno de "
-        "la voz (docs/INSTALL.md, apartado 10) o corrige la ruta en el "
+        "la voz (docs/INSTALL.md, apartado 6) o corrige la ruta en el "
         "documento de la voz."
     )
     assert worker.calls == []
@@ -737,7 +757,11 @@ def test_worker_error_result_keeps_its_kind_and_message(tmp_path, kind, expected
 def test_worker_without_result_reports_its_exit_code_and_last_log_line(tmp_path):
     error = _worker_error(
         tmp_path,
-        FakeWorker(result={}, exit_code=3, log="Traceback\n  línea\nMemoryError: sin memoria\n\n"),
+        FakeWorker(
+            result={},
+            exit_code=3,
+            log="Traceback\n  línea\nMemoryError: sin memoria\n\n",
+        ),
     )
 
     assert error.diagnostic.kind is TtsBackendErrorKind.SYNTHESIS
@@ -949,12 +973,15 @@ def test_pieces_without_letters_join_the_previous_segment():
 
 
 def test_text_without_letters_has_no_segments():
-    assert split_speech_segments(
-        "... !!",
-        sentence_pause_seconds=0.2,
-        paragraph_pause_seconds=0.4,
-        max_characters=300,
-    ) == ()
+    assert (
+        split_speech_segments(
+            "... !!",
+            sentence_pause_seconds=0.2,
+            paragraph_pause_seconds=0.4,
+            max_characters=300,
+        )
+        == ()
+    )
 
 
 # --- the real process launcher, with a minimal script ------------------------
@@ -989,10 +1016,18 @@ def test_launcher_streams_stdout_lines_and_logs_stderr(tmp_path):
 
 def test_process_reports_only_well_formed_progress_lines(tmp_path):
     progress = []
-    process = ExternalTtsProcess(launcher=None, progress=lambda *step: progress.append(step))
+    process = ExternalTtsProcess(
+        launcher=None, progress=lambda *step: progress.append(step)
+    )
     handle = process._line_handler(4)
 
-    for line in ("AIVC_PROGRESS 2 4", "AIVC_PROGRESS x 4", "AIVC_PROGRESS 3", "PROGRESS 1 4", "texto"):
+    for line in (
+        "AIVC_PROGRESS 2 4",
+        "AIVC_PROGRESS x 4",
+        "AIVC_PROGRESS 3",
+        "PROGRESS 1 4",
+        "texto",
+    ):
         handle(line)
 
     assert progress == [(2, 4)]
@@ -1063,7 +1098,9 @@ def test_worker_rejects_another_protocol_as_configuration(tmp_path):
     }
 
 
-def test_worker_turns_an_unexpected_failure_into_a_synthesis_result(tmp_path, monkeypatch):
+def test_worker_turns_an_unexpected_failure_into_a_synthesis_result(
+    tmp_path, monkeypatch
+):
     path = _write_request(tmp_path)
 
     def fail(request):
@@ -1120,9 +1157,7 @@ def test_worker_needs_exactly_one_request_argument(capsys):
 def test_worker_imports_only_the_standard_library_at_module_level():
     source = Path(chatterbox_worker.__file__).read_text(encoding="utf-8")
     top_level_imports = [
-        line
-        for line in source.splitlines()
-        if line.startswith(("import ", "from "))
+        line for line in source.splitlines() if line.startswith(("import ", "from "))
     ]
 
     assert top_level_imports == [
@@ -1141,7 +1176,7 @@ def test_worker_imports_only_the_standard_library_at_module_level():
 def test_default_registry_registers_chatterbox_without_loading_anything(tmp_path):
     registry = build_default_tts_backend_registry(project_root=tmp_path)
 
-    assert registry.backend_keys == ("piper_onnx", "chatterbox_multilingual", "kokoro")
+    assert registry.backend_keys == ("piper_onnx", "chatterbox_multilingual")
     backend = registry.resolve("chatterbox_multilingual")
     assert isinstance(backend, ChatterboxBackend)
     assert backend._project_root == tmp_path.resolve()
@@ -1155,9 +1190,11 @@ def test_project_voice_document_declares_the_environment_inside_the_project():
     assert voice.backend_key == "chatterbox_multilingual"
     assert voice.backend_voice_id is None
     assert voice.seed is None
-    assert configuration.pacing is not None
     options = voice.backend_options
-    assert options["runtime"]["python_path"] == "models/tts/chatterbox/env/Scripts/python.exe"
+    assert (
+        options["runtime"]["python_path"]
+        == "models/tts/chatterbox/env/Scripts/python.exe"
+    )
     assert options["runtime"]["cache_dir"] == "models/tts/_cache"
     assert options["runtime"]["cuda_cache_dir"] == "models/tts/_cache/cuda"
     assert options["runtime"]["temp_dir"] == "tmp/tts"

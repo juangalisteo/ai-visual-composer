@@ -76,7 +76,7 @@ config/profiles/<componente>/<formato>/<familia>/subtitulos/<archivo>.json
   SRT, el menú SUBTÍTULOS pregunta antes «1. Sí / 2. No». El TRADUCTOR, tras
   «¿Quieres subtítulos? Sí», ofrece esos mismos menús FAMILIA y PERFIL de
   STUDIO para su formato, con su estilo por defecto el primero
-  ([ARCHITECTURE.md, apartado 21](ARCHITECTURE.md#21-traductor)). Qué modos piden
+  ([ARCHITECTURE.md, apartado 19](ARCHITECTURE.md#19-traductor)). Qué modos piden
   subtítulos: [ARCHITECTURE.md](ARCHITECTURE.md#6-modos-de-ejecución) (ruta
   estándar) y [ARCHITECTURE.md](ARCHITECTURE.md#8-studio) (STUDIO).
 - **Añadir un perfil o una familia** es añadir archivos con modos y efectos que
@@ -99,8 +99,7 @@ config/profiles/<componente>/<formato>/<familia>/subtitulos/<archivo>.json
 | `premium` | PREMIUM | vertical (la última del menú, `familia.json`) |
 
 La familia `design` (MODO CONCIENCIA) es solo una familia de subtítulos: no
-tiene nada que ver con DISEÑO
-([ARCHITECTURE.md, apartado 2](ARCHITECTURE.md#2-componentes-y-rutas)).
+decide nada fuera de ellos.
 
 ---
 
@@ -115,40 +114,40 @@ letras por línea…): manda el JSON de cada uno.
 
 | Familia | Perfil | Modo de cue | Efecto | Pintado | Componentes |
 |---|---|---|---|---|---|
-| MODO CONCIENCIA | Modo Conciencia \| Palabra única | `word_by_word` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
+| MODO CONCIENCIA | Modo Conciencia \| Palabra única | `word_by_word` | — | estático | GUION, STUDIO |
 | MODO CONCIENCIA | Modo Conciencia \| Podcast | `three_two_words` | — | estático | STUDIO |
-| ESTILO ESTÁNDAR | Doble línea | `two_lines` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
-| ESTILO ESTÁNDAR | Dos palabras | `three_two_words` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
-| ESTILO ESTÁNDAR | Línea única | `single_line` | — | estático | GUION, IMAGEN, VIDEO |
+| ESTILO ESTÁNDAR | Doble línea | `two_lines` | — | estático | GUION, STUDIO |
+| ESTILO ESTÁNDAR | Dos palabras | `three_two_words` | — | estático | GUION, STUDIO |
+| ESTILO ESTÁNDAR | Línea única | `single_line` | — | estático | GUION |
 | ESTILO ESTÁNDAR | Línea única | `three_two_words` | — | estático | STUDIO |
-| ESTILO ESTÁNDAR | Palabra única | `word_by_word` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
-| ESTILO ESTÁNDAR | Tres palabras | `three_two_words` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
-| MODO MINIMALISTA | Caída de palabras | `word_by_word` | `gravity_drop` | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
-| MODO MINIMALISTA | Máquina de escribir | `single_line` | `typewriter` | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
-| MODO MINIMALISTA | Palabra aumentada | `single_line` | `pop_in_sentence` | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
-| MODO MINIMALISTA | Palabra en color | `single_line` | `highlight_in_sentence` | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
-| MODO MINIMALISTA | Palabra en recuadro | `single_line` | `active_pill` | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
-| MODO MINIMALISTA | Palabra por palabra | `cumulative_line` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
-| MODO MINIMALISTA | Respiración Chunking | `acoustic_burst` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
-| MODO MINIMALISTA | Revelado progresivo | `single_line` | `alpha_fade` | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
-| ESTILO KARAOKE | Desplazamiento vertical | `roll_up` | — | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
-| ESTILO KARAOKE | Karaoke continuo | `single_line` | `continuous_karaoke` | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
-| ESTILO KARAOKE | Ventana deslizante | `rolling_window` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
+| ESTILO ESTÁNDAR | Palabra única | `word_by_word` | — | estático | GUION, STUDIO |
+| ESTILO ESTÁNDAR | Tres palabras | `three_two_words` | — | estático | GUION, STUDIO |
+| MODO MINIMALISTA | Caída de palabras | `word_by_word` | `gravity_drop` | dinámico | GUION, STUDIO |
+| MODO MINIMALISTA | Máquina de escribir | `single_line` | `typewriter` | dinámico | GUION, STUDIO |
+| MODO MINIMALISTA | Palabra aumentada | `single_line` | `pop_in_sentence` | dinámico | GUION, STUDIO |
+| MODO MINIMALISTA | Palabra en color | `single_line` | `highlight_in_sentence` | dinámico | GUION, STUDIO |
+| MODO MINIMALISTA | Palabra en recuadro | `single_line` | `active_pill` | dinámico | GUION, STUDIO |
+| MODO MINIMALISTA | Palabra por palabra | `cumulative_line` | — | estático | GUION, STUDIO |
+| MODO MINIMALISTA | Respiración Chunking | `acoustic_burst` | — | estático | GUION, STUDIO |
+| MODO MINIMALISTA | Revelado progresivo | `single_line` | `alpha_fade` | dinámico | GUION, STUDIO |
+| ESTILO KARAOKE | Desplazamiento vertical | `roll_up` | — | dinámico | GUION, STUDIO |
+| ESTILO KARAOKE | Karaoke continuo | `single_line` | `continuous_karaoke` | dinámico | GUION, STUDIO |
+| ESTILO KARAOKE | Ventana deslizante | `rolling_window` | — | estático | GUION, STUDIO |
 | PRIMADO NEGATIVO | Primado Negativo \| Con interfaz | `three_two_words` | — | dinámico | STUDIO |
 | PRIMADO NEGATIVO | Primado Negativo \| Sin interfaz | `three_two_words` | — | dinámico | STUDIO |
-| PREMIUM | Cine documental | `two_lines` | — | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
-| PREMIUM | Negrita con contorno | `three_two_words` | `highlight_in_sentence` | dinámico | GUION, IMAGEN, VIDEO, STUDIO |
+| PREMIUM | Cine documental | `two_lines` | — | dinámico | GUION, STUDIO |
+| PREMIUM | Negrita con contorno | `three_two_words` | `highlight_in_sentence` | dinámico | GUION, STUDIO |
 
 **horizontal**
 
 | Familia | Perfil | Modo de cue | Efecto | Pintado | Componentes |
 |---|---|---|---|---|---|
-| AIVC | AIVC \| Modo Estándar | `single_line` | — | estático | GUION, IMAGEN, VIDEO, STUDIO |
+| AIVC | AIVC \| Modo Estándar | `single_line` | — | estático | GUION, STUDIO |
 
-En total hay 83 perfiles: 79 verticales y 4 horizontales.
+En total hay 43 perfiles: 41 verticales y 2 horizontales.
 
 **AIVC | Modo Estándar** (`aivc_modo_estandar`) es el estilo por defecto del
-sistema en horizontal y, de momento, el único: GUION, IMAGEN, VIDEO, STUDIO y
+sistema en horizontal y, de momento, el único: GUION, STUDIO y
 TRADUCTOR. Poppins SemiBold blanca con sombra, `font_size` 28, mayúscula de
 42 px y línea base a ~972 px de 1080 (`margin_v` 19), 42 letras por línea como
 máximo y cortes por frases (`sentence_breaks`,
@@ -271,7 +270,7 @@ sys.path.insert(0, str(Path.cwd()))
 sys.stdout.reconfigure(encoding="utf-8")
 from app.controllers.interaction.labels import family_label, presentation_families
 
-COMPONENTS = ("guion", "imagen", "video", "studio")
+COMPONENTS = ("guion", "studio")
 rows = defaultdict(list)
 for path in Path("config/profiles").glob("*/*/*/subtitulos/*.json"):
     profile = json.loads(path.read_text(encoding="utf-8"))
@@ -345,11 +344,11 @@ nunca antes de su voz ni más de `max_delay_seconds` después. Donde se habla
 demasiado deprisa para eso, se juntan dos palabras (las menos posibles, y sin
 pasar por encima de un signo si se puede evitar). Con esta clave no se aplica
 `micro_cues`. Las dos claves son obligatorias si se declara; si falta o no vale
-una, error CONFIG. La llevan los cuatro «Modo Conciencia | Palabra única» (GUION,
-IMAGEN, VIDEO y STUDIO), con 0,2 y 0,15; los demás estilos, no.
+una, error CONFIG. La llevan los dos «Modo Conciencia | Palabra única» (GUION y
+STUDIO), con 0,2 y 0,15; los demás estilos, no.
 
 **Con y sin tiempos por palabra.** Si hay tiempos de Whisper utilizables, el
-modo agrupa las palabras con ellos. En GUION, IMAGEN y VIDEO esos tiempos
+modo agrupa las palabras con ellos. En GUION esos tiempos
 llegan ya fuera de las pausas que escribió la voz, así que en ellas no queda
 texto en pantalla, y las palabras son siempre las del guion, con sus
 mayúsculas y signos, aunque Whisper oiga otra cosa
@@ -526,7 +525,7 @@ los tiempos ni el texto de la línea.
 
 | Ruta | De dónde salen los tiempos por palabra |
 |---|---|
-| GUION, IMAGEN y VIDEO | Del JSON de Whisper (`subtitles/subtitulos_whisper.json`), fuera de las pausas de la voz, y con las palabras del guion, alineadas con Whisper igual que en el SRT: cada palabra del guion emparejada con una de Whisper lleva su tiempo, aunque Whisper la escriba distinta; un tramo en que Whisper oye más o menos palabras que el guion se reparte por letras dentro de su propio tiempo, entre sus vecinas, sin poner texto en las pausas de la voz que caigan dentro (las palabras hasta un final de frase del guion van antes de la pausa); las palabras que Whisper añade no salen |
+| GUION | Del JSON de Whisper (`subtitles/subtitulos_whisper.json`), fuera de las pausas de la voz, y con las palabras del guion, alineadas con Whisper igual que en el SRT: cada palabra del guion emparejada con una de Whisper lleva su tiempo, aunque Whisper la escriba distinta; un tramo en que Whisper oye más o menos palabras que el guion se reparte por letras dentro de su propio tiempo, entre sus vecinas, sin poner texto en las pausas de la voz que caigan dentro (las palabras hasta un final de frase del guion van antes de la pausa); las palabras que Whisper añade no salen |
 | STUDIO, SOLO VIDEO | De Whisper; una línea que no coincide se reparte por letras. Guarda además el tiempo de cada palabra junto a cada SRT que saca (ver abajo) |
 | STUDIO, SRT + VIDEO | Del archivo de palabras que esté junto al SRT, si lo hay; una línea que no coincide con él (el SRT se corrigió a mano) se reparte por letras, y la terminal avisa de cuántas. Sin archivo, por letras. El SRT se pinta tal cual |
 | STUDIO, VIDEO + AUDIO \| SRT | Como SRT + VIDEO: del archivo de palabras junto a su SRT, si lo hay (líneas corregidas por letras, con el mismo aviso); sin archivo, por letras. El SRT se pinta tal cual |
@@ -598,7 +597,7 @@ cifra a cifra.
 
 | Sitio | Qué se convierte |
 |---|---|
-| GUION, IMAGEN y VIDEO | El texto que lee la voz (las 6 voces), los subtítulos y lo que se dice en cada escena. `guion.txt` se queda como se escribió, con sus cifras |
+| GUION | El texto que lee la voz (las 6 voces), los subtítulos y lo que se dice en cada escena. `guion.txt` se queda como se escribió, con sus cifras |
 | Voz clonada | Además, lo que oye Whisper al comprobar cada trozo, para comparar palabras con palabras |
 | STUDIO SOLO VIDEO y EXPORTAR SRT → TRANSCRIBIR | Lo que escribe Whisper, antes de colocar cada palabra por su sonido; el registro dice «Números que escribe Whisper, en palabras: …» |
 | TRADUCTOR | La traducción: `_es.srt`, la parte española de `_bilingue.txt`, la voz y los subtítulos pintados. `_en.srt` se queda como lo escribe Whisper |

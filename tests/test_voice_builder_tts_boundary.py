@@ -94,7 +94,6 @@ def _builder(
 
 
 class VoiceBuilderTtsBoundaryTest(unittest.TestCase):
-
     def test_public_signature_and_returned_path_remain_stable(self):
         signature = inspect.signature(VoiceBuilder.build)
         self.assertEqual(
@@ -125,7 +124,11 @@ class VoiceBuilderTtsBoundaryTest(unittest.TestCase):
             for announce, expected in ((True, True), (False, False)):
                 screen = io.StringIO()
                 with contextlib.redirect_stdout(screen):
-                    builder.build("Hola", output_path=root / f"v_{announce}.wav", announce=announce)
+                    builder.build(
+                        "Hola",
+                        output_path=root / f"v_{announce}.wav",
+                        announce=announce,
+                    )
                 self.assertEqual(expected, "GENERANDO VOCES" in screen.getvalue())
                 self.assertEqual(expected, "Finalizado" in screen.getvalue())
 
@@ -160,13 +163,13 @@ class VoiceBuilderTtsBoundaryTest(unittest.TestCase):
                 self.assertEqual("libmp3lame", command[command.index("-c:a") + 1])
                 self.assertEqual(b"encoded audio", output_path.read_bytes())
 
-    def test_default_registry_registers_piper_chatterbox_and_kokoro_without_synthesizing(self):
+    def test_default_registry_registers_piper_and_chatterbox_without_synthesizing(self):
         builder = VoiceBuilder(
             config_manager=_ConfigurationManager(_voice_configuration()),
         )
 
         self.assertEqual(
-            ("piper_onnx", "chatterbox_multilingual", "kokoro"),
+            ("piper_onnx", "chatterbox_multilingual"),
             builder._backend_registry.backend_keys,
         )
 
@@ -255,10 +258,20 @@ class VoiceBuilderTtsBoundaryTest(unittest.TestCase):
                 ).build("texto", output_path=output_path)
 
         self.assertEqual("AUDIO", caught.exception.context.family)
-        self.assertEqual("voice_generation", caught.exception.context.technical_metadata["phase"])
-        self.assertEqual("piper_voice_davefx", caught.exception.context.technical_metadata["voice_id"])
-        self.assertEqual("piper_onnx", caught.exception.context.technical_metadata["backend_key"])
-        self.assertEqual("synthesis", caught.exception.context.technical_metadata["backend_error_kind"])
+        self.assertEqual(
+            "voice_generation", caught.exception.context.technical_metadata["phase"]
+        )
+        self.assertEqual(
+            "piper_voice_davefx",
+            caught.exception.context.technical_metadata["voice_id"],
+        )
+        self.assertEqual(
+            "piper_onnx", caught.exception.context.technical_metadata["backend_key"]
+        )
+        self.assertEqual(
+            "synthesis",
+            caught.exception.context.technical_metadata["backend_error_kind"],
+        )
         self.assertEqual(str(output_path), caught.exception.context.resource)
         self.assertIs(caught.exception.__cause__, backend_error)
         self.assertIs(backend_error.__cause__, original_cause)
@@ -328,7 +341,7 @@ class VoiceBuilderTtsBoundaryTest(unittest.TestCase):
         for component_path in (
             Path("app/core/start.py"),
             Path("app/modules/standard/execution_coordinator.py"),
-            Path("app/modules/images/image_builder.py"),
+            Path("app/modules/images/own_photos.py"),
             Path("app/modules/video/video_builder.py"),
         ):
             source = component_path.read_text(encoding="utf-8")

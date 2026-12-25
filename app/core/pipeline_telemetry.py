@@ -38,14 +38,11 @@ class PipelineTelemetry:
     # The order in which a GUION run executes its stages.
     STAGE_ORDER = (
         "Guion",
-        # PRV: «Personaje aleatorio» invents the protagonist here.
-        "Protagonista",
         "Voz",
         "Audio",
         "Subtítulos",
         "Storyboard",
         "Imágenes",
-        "Clips de vídeo",
         "Vídeo final",
     )
 
@@ -54,14 +51,8 @@ class PipelineTelemetry:
         clock=None,
         media_probe=None,
     ):
-        self._clock = (
-            clock
-            or time.perf_counter
-        )
-        self._media_probe = (
-            media_probe
-            or MediaProbe
-        )
+        self._clock = clock or time.perf_counter
+        self._media_probe = media_probe or MediaProbe
 
     def measure_stage(
         self,
@@ -77,8 +68,7 @@ class PipelineTelemetry:
         )
         return (
             result,
-            self._clock()
-            - started_at,
+            self._clock() - started_at,
         )
 
     def complete(
@@ -102,16 +92,11 @@ class PipelineTelemetry:
                     stage_times[stage_name],
                 )
 
-        measured_total = (
-            self._clock()
-            - pipeline_start
-        )
+        measured_total = self._clock() - pipeline_start
         recorded_total = summary.total_time()
 
         if measured_total > recorded_total:
-            summary.set_total_time(
-                measured_total
-            )
+            summary.set_total_time(measured_total)
 
         summary.print()
 
@@ -126,9 +111,6 @@ class PipelineTelemetry:
                 warnings=summary.warnings,
                 metric_name="escenas",
             )
-        )
-        summary.set_scene_durations(
-            self._scene_durations(artifacts.storyboard_path)
         )
         summary.set_image_count(
             self._count_json_items(
@@ -150,19 +132,13 @@ class PipelineTelemetry:
         warnings=None,
         metric_name=None,
     ):
-        json_path = Path(
-            json_path
-        )
+        json_path = Path(json_path)
 
         if not json_path.exists():
             return 0
 
         try:
-            data = json.loads(
-                json_path.read_text(
-                    encoding="utf-8"
-                )
-            )
+            data = json.loads(json_path.read_text(encoding="utf-8"))
 
         except (
             json.JSONDecodeError,
@@ -188,30 +164,7 @@ class PipelineTelemetry:
             )
             return None
 
-        return len(
-            data
-        )
-
-    @staticmethod
-    def _scene_durations(storyboard_path):
-        """The ``duration`` of every storyboard scene, or () if any is missing.
-
-        A storyboard that cannot be read was already reported by the scene
-        count; here it only leaves the durations out.
-        """
-        try:
-            data = json.loads(Path(storyboard_path).read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            return ()
-        if not isinstance(data, list):
-            return ()
-        durations = []
-        for scene in data:
-            duration = scene.get("duration") if isinstance(scene, dict) else None
-            if isinstance(duration, bool) or not isinstance(duration, (int, float)):
-                return ()
-            durations.append(float(duration))
-        return tuple(durations)
+        return len(data)
 
     def _resolve_media_duration(
         self,
@@ -226,9 +179,7 @@ class PipelineTelemetry:
         for media_path in candidate_paths:
             if media_path.exists():
                 try:
-                    return self._media_probe.get_duration(
-                        media_path
-                    )
+                    return self._media_probe.get_duration(media_path)
                 except (
                     OSError,
                     RuntimeError,

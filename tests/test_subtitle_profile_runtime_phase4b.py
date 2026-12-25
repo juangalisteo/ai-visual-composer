@@ -39,11 +39,7 @@ class _FontManager:
 
 
 class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
-    COMPONENTS = (
-        ProfileComponent.GUION,
-        ProfileComponent.IMAGEN,
-        ProfileComponent.VIDEO,
-    )
+    COMPONENTS = (ProfileComponent.GUION,)
     # (format, cue mode)
     STYLES = (
         ("horizontal", "single_line"),
@@ -56,19 +52,6 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
             ProfileComponent.GUION,
             "word_by_word",
         ): "subtitulo_guion_vertical_palabra_por_palabra",
-        (
-            ProfileComponent.IMAGEN,
-            "single_line",
-        ): "subtitulo_imagen_vertical_linea_unica",
-        (
-            ProfileComponent.IMAGEN,
-            "word_by_word",
-        ): "subtitulo_imagen_vertical_palabra_por_palabra",
-        (ProfileComponent.VIDEO, "single_line"): "subtitulo_video_vertical_linea_unica",
-        (
-            ProfileComponent.VIDEO,
-            "word_by_word",
-        ): "subtitulo_video_vertical_palabra_por_palabra",
     }
 
     def setUp(self):
@@ -92,8 +75,8 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
             resolved_paths.add(resolved.path)
             keys.add(key)
 
-        self.assertEqual(9, len(resolved_paths))
-        self.assertEqual(9, len(keys))
+        self.assertEqual(3, len(resolved_paths))
+        self.assertEqual(3, len(keys))
 
     def test_design_subtitle_profile_is_autonomous(self):
         for component in ProfileComponent:
@@ -129,7 +112,7 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
             "design",
         )
         system_source = self._expected_path(
-            ProfileComponent.VIDEO,
+            ProfileComponent.GUION,
             "vertical",
             "single_line",
         )
@@ -180,7 +163,7 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "Formato"):
             SubtitleProfileKey(
-                component="video",
+                component="guion",
                 format="formato invalido",
                 profile_id="invalid",
                 family="estandar",
@@ -188,7 +171,7 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "profile_id"):
             SubtitleProfileKey(
-                component="video",
+                component="guion",
                 format="vertical",
                 profile_id="invalid profile",
                 family="estandar",
@@ -196,7 +179,7 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
 
     def test_accepts_opaque_subtitle_profile_id(self):
         key = SubtitleProfileKey(
-            component="video",
+            component="guion",
             format="vertical",
             profile_id="test_profile",
             family="estandar",
@@ -208,27 +191,25 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "profiles"
             alternatives = (
-                (
-                    ProfileComponent.VIDEO,
-                    "horizontal",
-                ),
-                (
-                    ProfileComponent.IMAGEN,
+                self._key(ProfileComponent.GUION, "horizontal", "single_line"),
+                SubtitleProfileKey(
+                    ProfileComponent.STUDIO,
                     "vertical",
+                    "subtitulo_studio_vertical_linea_unica",
+                    "estandar",
                 ),
             )
-            for component, profile_format in alternatives:
-                alternative_key = self._key(component, profile_format, "single_line")
+            for alternative_key in alternatives:
                 alternative_path = root / alternative_key.relative_path
                 alternative_path.parent.mkdir(parents=True)
                 alternative_path.write_text(
-                    self._expected_path(
-                        component, profile_format, "single_line"
-                    ).read_text(encoding="utf-8"),
+                    (Path("config/profiles") / alternative_key.relative_path).read_text(
+                        encoding="utf-8"
+                    ),
                     encoding="utf-8",
                 )
 
-            vertical_key = self._key(ProfileComponent.VIDEO, "vertical", "single_line")
+            vertical_key = self._key(ProfileComponent.GUION, "vertical", "single_line")
             resolver = SubtitleProfileResolver(root)
 
             with self.assertRaises(OperationalError) as caught:
@@ -238,7 +219,7 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
         self.assertIsInstance(caught.exception.__cause__, FileNotFoundError)
 
     def test_loaded_profiles_do_not_share_mutable_configuration(self):
-        key = self._key(ProfileComponent.VIDEO, "vertical", "word_by_word")
+        key = self._key(ProfileComponent.GUION, "vertical", "word_by_word")
         first = self.subtitle_resolver.load(key)
         second = self.subtitle_resolver.load(key)
 
@@ -253,7 +234,7 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
         )
         self.assertEqual(
             self._load(
-                self._expected_path(ProfileComponent.VIDEO, "vertical", "word_by_word")
+                self._expected_path(ProfileComponent.GUION, "vertical", "word_by_word")
             )["cue_policy"],
             second.cue_policy,
         )
@@ -261,7 +242,7 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
     def test_rejects_internal_identity_that_disagrees_with_path(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "profiles"
-            key = self._key(ProfileComponent.IMAGEN, "vertical", "word_by_word")
+            key = self._key(ProfileComponent.GUION, "vertical", "word_by_word")
             path = root / key.relative_path
             path.parent.mkdir(parents=True)
             data = self._load(
@@ -331,9 +312,7 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
                 video_config = VideoConfigLoader(
                     subtitle_profile=resolved,
                     config_manager=config,
-                ).load(
-                    still_images=component is not ProfileComponent.VIDEO,
-                )
+                ).load()
 
             self.assertEqual(expected_cue, resolved.cue_policy)
             self.assertEqual(expected_render, resolved.render_style)
@@ -348,18 +327,18 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
             self._assert_model_equivalent(optimizer.model, style, expected_cue, fps)
 
     def test_video_config_uses_injected_resolved_render_style(self):
-        config = self._config_manager(ProfileComponent.VIDEO, "horizontal")
+        config = self._config_manager(ProfileComponent.GUION, "horizontal")
 
         resolved = config.get_subtitle_profile_by_key(
-            self._key(ProfileComponent.VIDEO, "horizontal", "single_line")
+            self._key(ProfileComponent.GUION, "horizontal", "single_line")
         )
         loaded = VideoConfigLoader(
             subtitle_profile=resolved,
             config_manager=config,
-        ).load(still_images=False)
+        ).load()
 
         expected = self._load(
-            self._expected_path(ProfileComponent.VIDEO, "horizontal", "single_line")
+            self._expected_path(ProfileComponent.GUION, "horizontal", "single_line")
         )["render_style"]
         self.assertEqual(expected, loaded.subtitle_style)
 
@@ -370,7 +349,6 @@ class SubtitleProfileRuntimePhase4BTest(unittest.TestCase):
         paths = (
             Path("main.py"),
             *Path("app").rglob("*.py"),
-            *Path("certification").rglob("*.py"),
         )
         forbidden = (
             "MC_SUBTITLE_CONFIG",

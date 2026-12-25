@@ -16,45 +16,24 @@ import time
 
 
 class VideoRenderService:
-
     def __init__(
         self,
         intro_outro_selection=None,
         intro_outro_composer=None,
     ):
-        self.intro_outro_selection = (
-            intro_outro_selection
-        )
-        self.intro_outro_composer = (
-            intro_outro_composer
-            or IntroOutroComposer()
-        )
+        self.intro_outro_selection = intro_outro_selection
+        self.intro_outro_composer = intro_outro_composer or IntroOutroComposer()
 
-    def build_artifacts(
-        self,
-        build_context,
-        filter_context,
-        components
-    ):
+    def build_artifacts(self, build_context, filter_context, components):
         filter_complex = FilterBuilder().build(
             context=filter_context,
-            motion_builder=(
-                components.motion_builder
-            ),
-            transition_builder=(
-                components.transition_builder
-            ),
-            overlay_builder=(
-                components.overlay_builder
-            ),
-            visual_effect_builder=(
-                components.visual_effect_builder
-            )
+            motion_builder=(components.motion_builder),
+            transition_builder=(components.transition_builder),
+            overlay_builder=(components.overlay_builder),
+            visual_effect_builder=(components.visual_effect_builder),
         )
 
-        render_output_path = self._render_output_path(
-            build_context.media.output_path
-        )
+        render_output_path = self._render_output_path(build_context.media.output_path)
 
         command = CommandBuilder().build(
             images=build_context.media.image_paths,
@@ -65,48 +44,22 @@ class VideoRenderService:
             preset=build_context.config.preset,
             crf=build_context.config.crf,
             fps=build_context.config.fps,
-            pixel_format=(
-                build_context.config.pixel_format
-            ),
-            audio_codec=(
-                build_context.config.audio_codec
-            ),
-            audio_bitrate=(
-                build_context.config.audio_bitrate
-            ),
+            pixel_format=(build_context.config.pixel_format),
+            audio_codec=(build_context.config.audio_codec),
+            audio_bitrate=(build_context.config.audio_bitrate),
             movflags=build_context.config.movflags,
-            audio_duration=(
-                build_context.timeline.audio_duration
-            ),
-            transition_duration=(
-                build_context.config.transitions.duration
-            ),
-            media_types=(
-                getattr(
-                    build_context.media,
-                    "media_types",
-                    ()
-                )
-            ),
-            overlay_inputs=(
-                components.overlay_builder.inputs
-            ),
-            visual_effect_inputs=(
-                components.visual_effect_builder.inputs
-            ),
-            overlay_loop_file=(
-                build_context.config.overlays.loop_file
-            ),
-            visual_effect_loop_file=(
-                build_context.config.visual_effects.loop_file
-            ),
+            audio_duration=(build_context.timeline.audio_duration),
+            transition_duration=(build_context.config.transitions.duration),
+            overlay_inputs=(components.overlay_builder.inputs),
+            visual_effect_inputs=(components.visual_effect_builder.inputs),
+            overlay_loop_file=(build_context.config.overlays.loop_file),
+            visual_effect_loop_file=(build_context.config.visual_effects.loop_file),
             scene_durations=tuple(
                 duration
                 for _, duration in scene_spans(
-                    build_context.timeline,
-                    len(build_context.media.image_paths)
+                    build_context.timeline, len(build_context.media.image_paths)
                 )
-            )
+            ),
         )
 
         return VideoBuildArtifacts(
@@ -115,10 +68,7 @@ class VideoRenderService:
             render_output_path=render_output_path,
         )
 
-    def run(
-        self,
-        command
-    ):
+    def run(self, command):
         return Runner().run(command)
 
     def render_final(
@@ -130,16 +80,12 @@ class VideoRenderService:
         start = time.perf_counter()
 
         try:
-            result = self.run(
-                artifacts.command
-            )
+            result = self.run(artifacts.command)
             self.validate(
                 build_context=build_context,
                 output_path=artifacts.render_output_path,
             )
-            promoted_path = Path(
-                artifacts.render_output_path
-            )
+            promoted_path = Path(artifacts.render_output_path)
             final_command = artifacts.command
             final_stderr = getattr(
                 result,
@@ -148,24 +94,18 @@ class VideoRenderService:
             )
 
             if self.intro_outro_selection is not None:
-                composition = (
-                    self.intro_outro_composer.compose(
-                        main_path=artifacts.render_output_path,
-                        final_path=build_context.media.output_path,
-                        selection=self.intro_outro_selection,
-                        config=build_context.config,
-                        expected_main_duration=(
-                            build_context.timeline.audio_duration
-                        ),
-                    )
+                composition = self.intro_outro_composer.compose(
+                    main_path=artifacts.render_output_path,
+                    final_path=build_context.media.output_path,
+                    selection=self.intro_outro_selection,
+                    config=build_context.config,
+                    expected_main_duration=(build_context.timeline.audio_duration),
                 )
                 promoted_path = composition.output_path
                 final_command = list(composition.command)
                 final_stderr = composition.stderr
 
-            promoted_path.replace(
-                build_context.media.output_path
-            )
+            promoted_path.replace(build_context.media.output_path)
             if (
                 self.intro_outro_selection is not None
                 and Path(artifacts.render_output_path).exists()
@@ -174,15 +114,9 @@ class VideoRenderService:
             elapsed = time.perf_counter() - start
         except Exception as error:
             diagnostics.record_final_assembly(
-                command=(
-                    getattr(error, "cmd", None)
-                    or artifacts.command
-                ),
+                command=(getattr(error, "cmd", None) or artifacts.command),
                 elapsed=time.perf_counter() - start,
-                stderr=str(
-                    getattr(error, "stderr", "")
-                    or ""
-                ),
+                stderr=str(getattr(error, "stderr", "") or ""),
                 status="FAILED",
             )
             if isinstance(error, OperationalError):
@@ -219,25 +153,14 @@ class VideoRenderService:
         output_path=None,
     ):
         return VideoValidator().validate(
-            output_path=(
-                output_path
-                or build_context.media.output_path
-            ),
-            expected_duration=(
-                build_context.timeline.audio_duration
-            ),
+            output_path=(output_path or build_context.media.output_path),
+            expected_duration=(build_context.timeline.audio_duration),
             max_duration_difference=(
-                build_context
-                .config
-                .validation
-                .max_duration_difference
+                build_context.config.validation.max_duration_difference
             ),
             max_stream_duration_difference=(
-                build_context
-                .config
-                .validation
-                .max_stream_duration_difference
-            )
+                build_context.config.validation.max_stream_duration_difference
+            ),
         )
 
     def _render_output_path(
@@ -246,6 +169,5 @@ class VideoRenderService:
     ):
         output_path = Path(output_path)
         return output_path.with_name(
-            f"{output_path.stem}.rendering"
-            f"{output_path.suffix}"
+            f"{output_path.stem}.rendering{output_path.suffix}"
         )

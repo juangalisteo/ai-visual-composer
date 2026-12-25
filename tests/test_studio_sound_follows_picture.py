@@ -88,17 +88,47 @@ def _complete_info(**changes):
     )
 
 
-def _clip(path, picture, sound, size="180x320", fps=30, sound_first=False, frequency=440):
+def _clip(
+    path, picture, sound, size="180x320", fps=30, sound_first=False, frequency=440
+):
     """A clip whose picture and sound last what is asked, each on its own."""
-    maps = ["-map", "1:a:0", "-map", "0:v:0"] if sound_first else ["-map", "0:v:0", "-map", "1:a:0"]
+    maps = (
+        ["-map", "1:a:0", "-map", "0:v:0"]
+        if sound_first
+        else ["-map", "0:v:0", "-map", "1:a:0"]
+    )
     subprocess.run(
         [
-            "ffmpeg", "-v", "error", "-nostdin", "-y",
-            "-f", "lavfi", "-i", f"color=c=blue:s={size}:r={fps}:d={picture}",
-            "-f", "lavfi", "-i", f"sine=frequency={frequency}:sample_rate=48000:duration={sound}",
+            "ffmpeg",
+            "-v",
+            "error",
+            "-nostdin",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            f"color=c=blue:s={size}:r={fps}:d={picture}",
+            "-f",
+            "lavfi",
+            "-i",
+            f"sine=frequency={frequency}:sample_rate=48000:duration={sound}",
             *maps,
-            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-r", str(fps),
-            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+            "-r",
+            str(fps),
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-ar",
+            "48000",
+            "-ac",
+            "2",
             str(path),
         ],
         check=True,
@@ -113,14 +143,45 @@ def _streams(path):
 
 
 def _frames(path):
-    return MediaProbe.get_video_frame_count(path)
+    result = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-count_frames",
+            "-show_entries",
+            "stream=nb_read_frames",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            str(path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return int(result.stdout.strip())
 
 
 def _max_volume(path, start):
     """Loudest level, in dB, of the sound from ``start`` seconds on."""
     result = subprocess.run(
-        ["ffmpeg", "-nostdin", "-ss", str(start), "-i", str(path), "-map", "0:a:0",
-         "-af", "volumedetect", "-f", "null", "-"],
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-ss",
+            str(start),
+            "-i",
+            str(path),
+            "-map",
+            "0:a:0",
+            "-af",
+            "volumedetect",
+            "-f",
+            "null",
+            "-",
+        ],
         check=True,
         capture_output=True,
         text=True,
@@ -152,7 +213,9 @@ def test_the_tolerance_itself_still_agrees():
 @pytest.mark.parametrize(
     ("video_duration", "audio_duration"), ((10.0, 11.0), (11.0, 10.0))
 )
-def test_the_pictures_length_when_the_sound_does_not_agree(video_duration, audio_duration):
+def test_the_pictures_length_when_the_sound_does_not_agree(
+    video_duration, audio_duration
+):
     info = _info(11.0, video_duration=video_duration, audio_duration=audio_duration)
 
     assert not info.streams_agree(TOLERANCE)
@@ -224,7 +287,9 @@ def test_a_shorter_sound_is_filled_with_silence(tmp_path):
 
 
 @needs_ffmpeg
-def test_a_video_in_the_output_format_is_encoded_when_its_sound_does_not_agree(tmp_path):
+def test_a_video_in_the_output_format_is_encoded_when_its_sound_does_not_agree(
+    tmp_path,
+):
     profile = _profile()
     source = _clip(tmp_path / "source.mp4", 3.0, 2.0)
     assert StudioRenderService.source_meets_output(
@@ -346,7 +411,9 @@ def test_an_outro_with_more_sound_is_prepared_to_its_picture(tmp_path):
     profile = _profile()
     main = _clip(tmp_path / "main.mp4", 1.0, 1.0)
     outro = _clip(tmp_path / "outro.mp4", 1.0, 2.0, frequency=880)
-    assert IntroOutroMediaProbe().inspect(outro).video_duration == pytest.approx(1.0, abs=STREAM_MARGIN)
+    assert IntroOutroMediaProbe().inspect(outro).video_duration == pytest.approx(
+        1.0, abs=STREAM_MARGIN
+    )
 
     composition = IntroOutroComposer().compose(
         main_path=main,
@@ -371,8 +438,18 @@ def test_video_audio_srt_lasts_the_picture_of_a_video_with_more_sound(tmp_path):
     video = _clip(tmp_path / "video.mp4", 2.0, 3.0, size="160x90")
     new_audio = tmp_path / "nuevo.wav"
     subprocess.run(
-        ["ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i",
-         "sine=frequency=660:sample_rate=48000:duration=2.5", str(new_audio)],
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-nostdin",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=660:sample_rate=48000:duration=2.5",
+            str(new_audio),
+        ],
         check=True,
         capture_output=True,
     )
@@ -421,7 +498,9 @@ def test_the_audio_tail_question_measures_the_picture_like_the_render():
 
 def _translate(phrases):
     return tuple(
-        TranslatedPhrase(item.index, item.start, item.end, item.text, f"ES {item.index}", 1)
+        TranslatedPhrase(
+            item.index, item.start, item.end, item.text, f"ES {item.index}", 1
+        )
         for item in phrases
     ), 0.5
 

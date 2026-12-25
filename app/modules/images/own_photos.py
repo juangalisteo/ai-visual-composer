@@ -1,4 +1,4 @@
-"""«Mis fotos» (FOTOS): the owner's photos instead of the images of ComfyUI.
+"""«Mis fotos» (FOTOS): the owner's photos, one per scene of the video.
 
 Once the scenes are known, the program writes in the project folder the
 folder of ``config/image_source.json`` (``own_photos.folder``) with the scenes
@@ -6,9 +6,9 @@ file (one line per scene: its number, from–to in seconds and what is said) and
 waits for one photo per scene, called 1, 2, 3… (``check_photos``). Each photo
 is adapted to the size of the profile without distorting it (scaled until it
 covers the frame and cut in the centre) and saved as the image of its scene,
-``images/scene_NNN.png``, the name ComfyUI gives it; ``images_manifest.json``
-says they are the owner's photos (``source``). From there the video is made as
-always: motion, transitions, overlays and subtitles. ComfyUI is never used.
+``images/scene_NNN.png``; ``images_manifest.json`` says they are the owner's
+photos (``source``). From there the video is made: motion, transitions,
+overlays and subtitles.
 """
 
 from dataclasses import dataclass
@@ -21,12 +21,11 @@ from PIL import Image, ImageOps
 
 from app.modules.images.image_source import SOURCE_OWN_PHOTOS
 from app.modules.images.manifest_writer import ImageManifestWriter
-from app.modules.images.protagonist import ProtagonistMenuOption
 from app.shared.progress_logger import ProgressLogger
 from app.shared.screen_number import screen_decimal
 
 
-# Name of the image of a scene in the images folder: the one ComfyUI gives it.
+# Name of the image of a scene in the images folder.
 SCENE_IMAGE_NAME = "scene_{number:03d}.png"
 # A photo is called with its number alone: 1, 2, 3… (also 01, 02…).
 _NUMBER = re.compile(r"[0-9]+")
@@ -68,21 +67,6 @@ class PhotosRequest:
     count: int
     shape: str
     scenes_file: str
-
-
-@dataclass(frozen=True)
-class PhotosReady:
-    """«Ya están las fotos» and they are right: the photo of each scene."""
-
-    photos: tuple[Path, ...]
-
-
-@dataclass(frozen=True)
-class GenerateInstead:
-    """«Volver» and then «Generar con IA»: what was chosen to generate."""
-
-    image_quality: str
-    protagonist: ProtagonistMenuOption
 
 
 def read_scenes(storyboard_path):
@@ -229,9 +213,9 @@ def build_own_photos_images(*, photos, scenes, project, width, height, settings)
     """Each photo as the image of its scene, and the images manifest.
 
     ``photos`` holds the photo of each of ``scenes``, in the same order. The
-    manifest has the entry ComfyUI's would have (``scene``, ``image``,
-    ``width``, ``height``, ``duration``) and says where it comes from:
-    ``source`` ``own_photos`` and the ``photo`` it was made from.
+    manifest has for each one its ``scene``, ``image``, ``width``, ``height``
+    and ``duration`` and where it comes from: ``source`` ``own_photos`` and
+    the ``photo`` it was made from.
     """
     if len(photos) != len(scenes):
         raise ValueError("Cada escena necesita su foto.")
