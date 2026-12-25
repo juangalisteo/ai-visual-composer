@@ -144,7 +144,7 @@ letras por línea…): manda el JSON de cada uno.
 |---|---|---|---|---|---|
 | AIVC | AIVC \| Modo Estándar | `single_line` | — | estático | GUION, STUDIO |
 
-En total hay 83 perfiles: 79 verticales y 4 horizontales.
+En total hay 43 perfiles: 41 verticales y 2 horizontales.
 
 **AIVC | Modo Estándar** (`aivc_modo_estandar`) es el estilo por defecto del
 sistema en horizontal y, de momento, el único: GUION, STUDIO y
