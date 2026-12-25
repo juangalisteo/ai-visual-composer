@@ -6,7 +6,6 @@ from app.cli.studio_summary import print_studio_summary
 from app.cli.translator_summary import print_translator_summary
 from app.controllers.run_controller import RunController
 from app.core.execution_request import (
-    DesignExecutionRequest,
     StandardExecutionRequest,
     StudioExecutionRequest,
     TranslatorExecutionRequest,
@@ -125,10 +124,7 @@ def _run_main():
 
 def _clean_pending_comfyui_files(request):
     """Before a video with ComfyUI, what an earlier one could not delete there."""
-    if isinstance(
-        request.route,
-        (StandardExecutionRequest, DesignExecutionRequest),
-    ):
+    if isinstance(request.route, StandardExecutionRequest):
         clean_pending(load_comfyui_settings())
 
 

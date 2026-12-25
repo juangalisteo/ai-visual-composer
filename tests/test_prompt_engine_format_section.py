@@ -2,11 +2,6 @@ import re
 import unittest
 
 from app.core.prompt_engine import PromptEngine
-from app.core.script_length import DurationMargin, SpeechPacing
-
-
-TEST_PACING = SpeechPacing(letters_per_second=13.0, words_per_second=2.5)
-TEST_MARGIN = DurationMargin(below=0.10, above=None)
 
 
 FORMAT_SENTENCES = {
@@ -26,7 +21,7 @@ FORMAT_SENTENCES = {
 
 
 # Cabecera que precede a FORMATO: la sección que se unió en R1 iba entre ambas.
-HEADER_BEFORE_FORMAT = {"script": "TAREA", "storyboard": "TAREA VISUAL"}
+HEADER_BEFORE_FORMAT = {"storyboard": "TAREA VISUAL"}
 HEADER = re.compile(r"^([A-ZÁÉÍÓÚÑ0-9 /]+):\s*$", re.MULTILINE)
 
 
@@ -34,11 +29,9 @@ def build_prompts(profile_format):
     profile = {
         "tone": "modo_conciencia",
         "format": profile_format,
-        "duration": 10,
     }
     engine = PromptEngine()
     return {
-        "script": engine.build_script_request("conciencia", profile, TEST_PACING, TEST_MARGIN).prompt,
         "storyboard": engine.build_storyboard_prompt(
             scenes=[{"scene": 1, "text": "Una puerta se abre."}],
             profile=profile,
@@ -64,11 +57,9 @@ class PromptEngineFormatSectionTest(unittest.TestCase):
                     self.assertNotIn("destinado a", prompt)
 
     def test_profile_without_format_fails_as_before(self):
-        profile = {"tone": "modo_conciencia", "duration": 10}
+        profile = {"tone": "modo_conciencia"}
         engine = PromptEngine()
 
-        with self.assertRaises(KeyError):
-            engine.build_script_request("conciencia", profile, TEST_PACING, TEST_MARGIN)
         with self.assertRaises(KeyError):
             engine.build_storyboard_prompt(
                 scenes=[{"scene": 1, "text": "Una puerta se abre."}],

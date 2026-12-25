@@ -1,6 +1,6 @@
 """Texts of prompts/ sent to the models, with {markers} for the data.
 
-Every text the program sends to Ollama, Flux or WAN lives in ``prompts/``.
+Every text the program sends to Ollama or Flux lives in ``prompts/``.
 A template marks with ``{name}`` each piece of data the program fills in;
 the program declares which markers each template needs, so a missing or
 unknown marker is a CONFIG error, never a silently broken prompt.

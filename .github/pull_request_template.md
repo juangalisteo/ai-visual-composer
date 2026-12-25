@@ -9,6 +9,6 @@
 - [ ] `git diff --check` limpio
 
 ## Comprobaciones fijas
-- [ ] No se añaden tiempos límite a Ollama ni a WAN (AGENTS.md §8)
+- [ ] No se añaden tiempos límite a Ollama (AGENTS.md §8)
 - [ ] STUDIO SRT + VIDEO sigue usando el SRT tal cual (AGENTS.md §8)
 - [ ] Nada de `AGENT_AI/` en el commit

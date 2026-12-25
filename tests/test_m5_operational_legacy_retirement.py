@@ -47,12 +47,3 @@ def test_operational_resolver_rejects_family_bearing_legacy_key(tmp_path):
 
 def test_config_manager_exposes_no_family_bearing_profile_key_accessor():
     assert not hasattr(ConfigManager, "get_profile_key")
-
-
-def test_wan_resolver_keeps_its_dedicated_contract_and_rejects_legacy_key():
-    resolver = ProfileResolver()
-
-    with pytest.raises(TypeError, match="OperationalProfileKey"):
-        resolver.resolve_video_component(
-            SubtitleProfileKey("video", "vertical", "video_vertical", "test_family")
-        )

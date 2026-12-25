@@ -122,40 +122,6 @@ def test_scene_spans_follow_one_another_from_zero():
     )
 
 
-def test_media_loader_reads_the_storyboard_duration_of_each_clip(tmp_path):
-    clips = []
-    for number in (1, 2, 3):
-        clip = tmp_path / f"scene_{number:03d}.mp4"
-        clip.write_bytes(b"clip")
-        clips.append({"scene": number, "output_clip": str(clip)})
-    manifest = tmp_path / "clips.json"
-    manifest.write_text(json.dumps(clips), encoding="utf-8")
-    storyboard = tmp_path / "storyboard.json"
-    storyboard.write_text(
-        json.dumps([
-            {"scene": 1, "duration": 6.6, "visible_subject": "uno"},
-            {"scene": 2, "duration": 0, "visible_subject": "dos"},
-            {"scene": 3, "duration": True},
-        ]),
-        encoding="utf-8",
-    )
-    audio = tmp_path / "audio.mp3"
-    audio.write_bytes(b"audio")
-
-    media = MediaLoader().load(
-        audio_path=audio,
-        subtitle_path=None,
-        images_manifest_path=manifest,
-        output_path=tmp_path / "out.mp4",
-        media_manifest_type="video_clips",
-        storyboard_path=storyboard,
-        render_subtitles=False,
-    )
-
-    assert media.scene_durations == (6.6, None, None)
-    assert not hasattr(media, "scene_metadata")
-
-
 def test_media_loader_reads_the_storyboard_duration_of_each_image(tmp_path):
     images = []
     for number in (2, 1):
@@ -241,8 +207,6 @@ def test_motion_graph_gives_each_image_its_scene_duration():
                 image_paths=tuple(
                     Path(f"scene_{number}.png") for number in (1, 2, 3)
                 ),
-                media_types=("image",) * 3,
-                media_durations=(None,) * 3,
             ),
             timeline=_timeline(),
             config=SimpleNamespace(

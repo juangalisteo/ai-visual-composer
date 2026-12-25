@@ -180,14 +180,14 @@ class SubtitleTypographyPhaseETest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "profiles"
             key = SubtitleProfileKey(
-                "video",
+                "guion",
                 "vertical",
-                "subtitulo_video_vertical_linea_unica",
+                "subtitulo_guion_vertical_linea_unica",
                 "estandar",
             )
             path = root / key.relative_path
             path.parent.mkdir(parents=True)
-            data = self._source_standard("video").copy()
+            data = self._source_standard("guion").copy()
             data["render_style"].update(self.EXTENDED_STYLE)
             path.write_text(json.dumps(data), encoding="utf-8")
 
@@ -198,13 +198,13 @@ class SubtitleTypographyPhaseETest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "profiles"
             key = SubtitleProfileKey(
-                "video", "vertical", "modo_conciencia_palabra_unica", "design",
+                "guion", "vertical", "modo_conciencia_palabra_unica", "design",
             )
-            path = root / "video/vertical/design/subtitulos/modo_conciencia_palabra_unica.json"
+            path = root / "guion/vertical/design/subtitulos/modo_conciencia_palabra_unica.json"
             path.parent.mkdir(parents=True)
             data = json.loads(
                 Path(
-                    "config/profiles/video/vertical/design/"
+                    "config/profiles/guion/vertical/design/"
                     "subtitulos/modo_conciencia_palabra_unica.json"
                 ).read_text(encoding="utf-8")
             )

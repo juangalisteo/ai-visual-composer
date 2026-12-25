@@ -20,7 +20,7 @@ Otros documentos:
 
 - **El código implementa capacidades; la configuración declara entidades.**
   Python contiene los componentes fijos y las capacidades técnicas (preparar un
-  guion, generar voz, transcribir, generar imágenes y clips, componer con
+  guion, generar voz, transcribir, generar imágenes, componer con
   FFmpeg…). Los formatos, las familias de subtítulos, los perfiles y sus valores
   se declaran en `config/` y se descubren leyendo sus carpetas. Un perfil o una
   familia nuevos que usen capacidades existentes no necesitan cambiar Python.
@@ -31,55 +31,44 @@ Otros documentos:
 - **El menú construye una petición completa antes de ejecutar.** Todo lo que el
   usuario elige viaja en una petición tipada (`ApplicationExecutionRequest`),
   no en variables de entorno ni en diccionarios sueltos.
-- **Un coordinador por ruta.** La ruta estándar (GUION, IMAGEN, VIDEO), STUDIO,
-  DISEÑO y TRADUCTOR tienen cada uno su coordinador; el despachador solo elige
-  cuál.
+- **Un coordinador por ruta.** La ruta estándar (GUION), STUDIO y TRADUCTOR
+  tienen cada uno su coordinador; el despachador solo elige cuál.
 - **Una sola frontera de errores.** Los errores se presentan en `main.py`, que
   decide el texto que ve el usuario y el código de salida.
-- **Ejecución local.** Ollama, ComfyUI (Flux y Wan), las voces (Piper,
+- **Ejecución local.** Ollama, ComfyUI (Flux), las voces (Piper,
   Chatterbox y Kokoro), Whisper y FFmpeg se ejecutan en el propio equipo; sus modelos no forman parte del repositorio.
-  Las llamadas a Ollama y a Wan no tienen tiempo límite, a propósito
+  Las llamadas a Ollama no tienen tiempo límite, a propósito
   ([AGENTS.md](../AGENTS.md) §8).
 
 ---
 
 ## 2. Componentes y rutas
 
-El menú principal ofrece los cinco componentes del producto:
+El menú principal ofrece los tres componentes del producto:
 
 ```text
 AI VISUAL COMPOSER
 
 1. Guion
-2. Imagen
-3. Video
-4. Studio
-5. Traductor
+2. Studio
+3. Traductor
 ```
 
 | Componente | De qué parte | Qué produce |
 |---|---|---|
-| **GUION** | Un texto completo escrito por el usuario (`input/guion.txt`) | Un proyecto de Imagen o de Video con ese texto tal cual, o DISEÑO |
-| **IMAGEN** | Un tema o una idea (`input/tema.txt`); la IA escribe el guion | Un vídeo hecho con imágenes generadas |
-| **VIDEO** | Un tema o una idea (`input/tema.txt`); la IA escribe el guion | Un vídeo hecho con clips generados a partir de esas imágenes (imagen a vídeo, I2V) |
+| **GUION** | Un texto completo escrito por el usuario (`input/guion.txt`) | Un vídeo que narra ese texto tal cual, con imágenes generadas con IA o con las fotos del usuario |
 | **STUDIO** | Material propio ya grabado (vídeo, audio, SRT) en `input/studio/` | El vídeo terminado (subtítulos, audio nuevo, montaje, intro/outro) o un SRT |
 | **TRADUCTOR** | Un vídeo ajeno en inglés (`input/traductor/`) | El vídeo doblado al español (con subtítulos si se piden), la voz en español sola y lo que se dice, frase a frase, en inglés y en español: dos SRT y un texto bilingüe |
 
-GUION, IMAGEN y VIDEO comparten la **ruta estándar** ([apartado 5](#5-ruta-estándar-guion-imagen-y-video)).
-Dentro de GUION, el destino «Diseño» abre **DISEÑO**
-([apartado 7](#7-diseño)), que no es otro componente. STUDIO tiene su
-propia ruta ([apartado 8](#8-studio)) y no usa la IA generativa. TRADUCTOR
-también tiene la suya ([apartado 21](#21-traductor)): Whisper, Ollama y la voz
-elegida; su petición no lleva perfil (los de STUDIO del vídeo final son fijos
-por formato).
+GUION usa la **ruta estándar** ([apartado 5](#5-ruta-estándar-guion)). STUDIO
+tiene su propia ruta ([apartado 8](#8-studio)) y no usa la IA generativa.
+TRADUCTOR también tiene la suya ([apartado 21](#21-traductor)): Whisper, Ollama
+y la voz elegida; su petición no lleva perfil (los de STUDIO del vídeo final son
+fijos por formato).
 
-**DISEÑO no es la familia `design`.** La palabra aparece en dos sitios que no
-tienen relación:
-
-| Nombre | Qué es |
-|---|---|
-| **DISEÑO** | GUION → Diseño → Imagen o Video: genera una sola imagen o un solo clip a partir de una descripción visual directa |
-| **Familia de subtítulos `design` (MODO CONCIENCIA)** | Una de las familias de perfiles de subtítulos; en el menú se llama «MODO CONCIENCIA» ([SUBTITLES.md](SUBTITLES.md#2-familias)) |
+La última versión con los componentes IMAGEN (guion escrito por la IA) y VIDEO
+(clips de Wan) y con DISEÑO es la
+[v3.2.0](https://github.com/juangalisteo/ai-visual-composer/releases/tag/v3.2.0).
 
 ---
 
@@ -96,13 +85,13 @@ RunController.run()          menús → ApplicationExecutionRequest (PROYECTO: �
    ↓
 registro                     abre output/<proyecto>/registro.txt (app/shared/run_log.py)
    ↓
-(ComfyUI pendiente)          GUION, IMAGEN, VIDEO y DISEÑO: borra lo apuntado en logs/comfyui_pendientes.json
+(ComfyUI pendiente)          GUION: borra lo apuntado en logs/comfyui_pendientes.json
    ↓
 run_application(request)     app/core/start.py: elige el coordinador por el tipo de ruta
    ↓
-StandardExecutionCoordinator | StudioExecutionCoordinator | DesignExecutionCoordinator | TranslatorExecutionCoordinator
+StandardExecutionCoordinator | StudioExecutionCoordinator | TranslatorExecutionCoordinator
    ↓
-builders y servicios         guion, voz, subtítulos, storyboard, imágenes, clips, FFmpeg
+builders y servicios         guion, voz, subtítulos, storyboard, imágenes, FFmpeg
    ↓
 output/<proyecto>/…          artefactos y vídeo final
    ↓
@@ -119,7 +108,7 @@ devuelve una `ApplicationExecutionRequest` (`app/core/execution_request.py`):
 | `overwrite_project` | Si `output/<proyecto>/` ya existía y se eligió «1. Sobrescribir»: se borra esa carpeta (y nada más) antes de empezar. Tras «3. Eliminar output» es `False`: la carpeta ya no existe |
 | `operational_profile_key` | `OperationalProfileKey` del perfil elegido (`None` en TRADUCTOR, que no usa perfiles) |
 | `subtitle_profile_key` | `SubtitleProfileKey` elegida, o `None` si la ejecución no lleva subtítulos (en TRADUCTOR, el estilo de STUDIO elegido) |
-| `route` | `StandardExecutionRequest`, `StudioExecutionRequest`, `DesignExecutionRequest` o `TranslatorExecutionRequest` |
+| `route` | `StandardExecutionRequest`, `StudioExecutionRequest` o `TranslatorExecutionRequest` |
 
 Cada tipo de ruta comprueba sus datos al construirse; por ejemplo,
 `StandardExecutionRequest` solo acepta los modos del menú MODO.
@@ -133,7 +122,7 @@ pedir el nombre) y «3. Eliminar output». Esta pregunta una sola vez «¿Elimin
 con «1. Sí · 2. No», sin respuesta por defecto, y borra en el momento: con «Sí»,
 `OutputProjects` (`app/managers/output_deletion.py`) borra todos los proyectos
 de `output/`, y `clean_program_folders` vacía las carpetas del programa en
-ComfyUI ([apartado 17](#17-clips-de-vídeo-i2v)); con «No», nada. Mientras la
+ComfyUI ([apartado 17](#17-limpieza-de-comfyui)); con «No», nada. Mientras la
 carpeta del proyecto siga existiendo (respuesta «No», un archivo abierto o
 `default_project`), vuelven las tres opciones; si ya no existe, la ejecución
 sigue con ese nombre sin sobrescribir. `OutputProjects` nunca lista ni borra el
@@ -172,19 +161,16 @@ y el `ProjectManager` del proyecto, y entrega la ruta a su coordinador:
 |---|---|
 | `StandardExecutionRequest` | `StandardExecutionCoordinator` (`app/modules/standard/execution_coordinator.py`) |
 | `StudioExecutionRequest` | `StudioExecutionCoordinator` (`app/modules/studio/execution_coordinator.py`) |
-| `DesignExecutionRequest` | `DesignExecutionCoordinator` (`app/modules/design/execution_coordinator.py`) |
 | `TranslatorExecutionRequest` | `TranslatorExecutionCoordinator` (`app/modules/translator/execution_coordinator.py`) |
 
 **Los resúmenes.** Al terminar, la terminal muestra un resumen con los tiempos
 de cada etapa:
 
-- En la ruta estándar y en DISEÑO lo imprime `PipelineTelemetry.complete()`
-  (`app/core/pipeline_telemetry.py`). El resumen estándar (`PipelineSummary`) se
-  crea al **empezar** la ejecución, porque recoge avisos mientras se ejecuta: el
-  coordinador pasa `summary.warnings` al ajuste de duración del guion
-  (`ScriptDurationFit`), y la telemetría añade los de las métricas que no se
-  pueden medir. Por eso no está en
-  `app/cli/`: sacarlo de ahí cambiaría lo que devuelve la ruta estándar sin
+- En la ruta estándar lo imprime `PipelineTelemetry.complete()`
+  (`app/core/pipeline_telemetry.py`). El resumen (`PipelineSummary`) se crea al
+  **empezar** la ejecución, porque recoge avisos mientras se ejecuta: la
+  telemetría añade los de las métricas que no se pueden medir. Por eso no está
+  en `app/cli/`: sacarlo de ahí cambiaría lo que devuelve la ruta estándar sin
   ningún cambio visible.
 - En STUDIO, cada modo devuelve un resultado y `main.py` lo imprime con
   `print_studio_summary()` (`app/cli/studio_summary.py`), que elige el resumen
@@ -230,38 +216,31 @@ Cómo se declaran:
   de perfiles; si el catálogo está mal, el programa se para antes del primer
   menú.
 - **El tamaño en píxeles no lo da el formato, sino cada perfil:**
-  `video_style.width`/`height` en GUION, IMAGEN y VIDEO, y `studio.output` en
+  `video_style.width`/`height` en GUION, y `studio.output` en
   STUDIO.
 - Un formato nuevo que use capacidades existentes se añade con configuración:
-  sus carpetas de perfiles, su entrada en `config/formats.json`, su texto en
-  `prompts/formats/<formato>.txt` y, para VIDEO, su documento de Wan
-  (`"kind": "video_component"`, como `wan_i2v_<formato>.json`). No hace falta
-  tocar Python.
+  sus carpetas de perfiles, su entrada en `config/formats.json` y su texto en
+  `prompts/formats/<formato>.txt`. No hace falta tocar Python.
 
 ---
 
-## 5. Ruta estándar: GUION, IMAGEN y VIDEO
+## 5. Ruta estándar: GUION
 
 `StandardExecutionCoordinator` ejecuta siempre las mismas etapas, en este orden,
 y se detiene en la última que pide el modo elegido ([apartado 6](#6-modos-de-ejecución)):
 
 | Etapa | Qué hace | Herramienta |
 |---|---|---|
-| Guion | GUION lee `input/guion.txt` tal cual; IMAGEN y VIDEO escriben un guion a partir de `input/tema.txt` | Ollama (solo IMAGEN y VIDEO) |
+| Guion | Lee `input/guion.txt` tal cual | — |
 | Voz y audio | Locución y mezcla con la música elegida | La voz del menú VOZ: Piper, Chatterbox o Kokoro ([VOICEOVER.md](VOICEOVER.md)), y FFmpeg |
 | Subtítulos | Transcribe la locución y ajusta el SRT al texto del guion y al perfil de subtítulos | Whisper ([SUBTITLES.md](SUBTITLES.md)) |
-| Storyboard | Divide el guion en escenas visuales que terminan al final de una frase, con la duración `scene_seconds` del formato | Ollama |
-| Imágenes | Una imagen por escena, con la CALIDAD DE IMAGEN elegida ([apartado 16](#16-imágenes)) | ComfyUI + Flux |
-| Vídeo | IMAGEN compone el vídeo con las imágenes; VIDEO genera antes un clip por imagen | FFmpeg; VIDEO también ComfyUI + Wan |
+| Storyboard | Divide el guion en escenas visuales que terminan al final de una frase, con la duración `scene_seconds` del formato | Ollama (con «Mis fotos», ninguna) |
+| Imágenes | Una imagen por escena: generada, con la CALIDAD DE IMAGEN elegida ([apartado 16](#16-imágenes)), o una foto del usuario ([apartado 7](#7-mis-fotos)) | ComfyUI + Flux (con «Mis fotos», ninguna) |
+| Vídeo | Compone el vídeo con las imágenes | FFmpeg |
 
-- **Qué perfil se usa.** Cada componente usa su perfil operacional del formato
-  elegido. En **GUION → Video** se usa el perfil de GUION para todo salvo los
-  clips, que salen del único perfil operacional de VIDEO de ese formato; si en
-  ese formato hubiera más de uno o ninguno, la ejecución se para con un error.
-  Los subtítulos de GUION salen de los perfiles de subtítulos de GUION.
-- **Duración.** Con un tema, la IA escribe un guion para la duración (`duration`)
-  del perfil de IMAGEN o VIDEO. Con `input/guion.txt`, la duración la marca el
-  propio texto. El cálculo está en [VOICEOVER.md](VOICEOVER.md).
+- **Qué perfil se usa.** El perfil operacional de GUION del formato elegido; los
+  subtítulos salen de los perfiles de subtítulos de GUION.
+- **Duración.** La marca el propio texto ([VOICEOVER.md](VOICEOVER.md)).
 - **Vídeo final.** Los modos «Proyecto completo» publican un único MP4 en
   `output/<proyecto>/video/<proyecto>.mp4`. Si se eligió INTRO / OUTRO, se añade
   sobre ese vídeo ya validado.
@@ -272,7 +251,7 @@ y se detiene en la última que pide el modo elegido ([apartado 6](#6-modos-de-ej
 
 El menú MODO de la ruta estándar ofrece:
 
-| Modo (en el menú) | Id | Hasta qué etapa llega | Subtítulos | Pide CALIDAD DE IMAGEN, PROTAGONISTA, OVERLAYS e INTRO / OUTRO |
+| Modo (en el menú) | Id | Hasta qué etapa llega | Subtítulos | Pide IMÁGENES, CALIDAD DE IMAGEN, PROTAGONISTA, OVERLAYS e INTRO / OUTRO |
 |---|---|---|---|---|
 | Proyecto completo | `full` | Vídeo | Sí | Sí |
 | Solo audio | `audio` | Voz y audio | No | No |
@@ -280,7 +259,7 @@ El menú MODO de la ruta estándar ofrece:
 | Audio + subtítulos + storyboard | `storyboard` | Storyboard | Sí | No |
 | Proyecto completo sin subtítulos | `full_without_subtitles` | Vídeo | No | Sí |
 
-- «Proyecto completo sin subtítulos» solo aparece en **GUION**. Hace lo mismo
+- «Proyecto completo sin subtítulos» hace lo mismo
   que «Proyecto completo», pero sin generar ni pintar subtítulos: un único MP4
   sin texto, no una segunda versión del vídeo.
 - Con un solo estilo en el formato (el horizontal) no hay menú de subtítulos: se
@@ -290,30 +269,34 @@ El menú MODO de la ruta estándar ofrece:
 
 ---
 
-## 7. DISEÑO
+## 7. «Mis fotos»
 
-DISEÑO parte de una descripción visual directa escrita por el usuario,
-no de un guion narrado. Se entra por GUION → DESTINO → Diseño → Imagen o Video.
+El menú IMÁGENES de «Proyecto completo» (con o sin subtítulos) dice de dónde
+sale la imagen de cada escena: «Generar con IA» ([apartado 16](#16-imágenes)) o
+«Mis fotos», las del usuario. Opciones, textos, extensiones y carpeta están en
+`config/image_source.json` (`app/modules/images/image_source.py`).
 
-| Destino | Entrada | Etapas | Resultado |
-|---|---|---|---|
-| Diseño → Imagen | `input/guion_imagen.txt` | Interpreta la descripción (Ollama) → una escena → una imagen (ComfyUI + Flux) | Una sola imagen |
-| Diseño → Video | `input/guion_video.txt` | Interpreta la descripción (Ollama) → una escena → una imagen → un clip (ComfyUI + Wan) | Un solo clip |
+Con «Mis fotos» no se preguntan CALIDAD DE IMAGEN ni PROTAGONISTA, no se saca
+semilla y las escenas se cortan sin pedir descripciones a Ollama. Tras el guion,
+la voz, los subtítulos y las escenas (`app/modules/images/own_photos.py`):
 
-- `DesignExecutionCoordinator` comprueba que la descripción produzca
-  **exactamente una escena**, y después una sola imagen o un solo clip.
-- DISEÑO **no** genera voz, música ni subtítulos, y **no** compone un
-  vídeo final: por eso solo pregunta el FORMATO, la CALIDAD DE IMAGEN y el
-  PROYECTO.
-- Reutiliza la generación de imágenes y de clips de la ruta estándar; no tiene
-  una arquitectura de generación propia.
+1. Se crea `output/<proyecto>/mis_fotos/` con `escenas.txt` (número, tiempos y
+   lo que se dice en cada escena) y el programa espera a que el usuario meta una
+   foto por escena, llamadas 1, 2, 3… Si faltan, sobran, se repiten, tienen otro
+   nombre u otra extensión o no se abren, lo dice y vuelve a esperar.
+2. Cada foto se escala hasta cubrir el cuadro del formato (`video_style`) y se
+   recorta al centro, sin deformar.
+3. El vídeo se compone como siempre ([apartado 18](#18-composición-del-vídeo-final)),
+   sin ComfyUI.
+
+«Volver» en la espera muestra IMÁGENES otra vez sin perder lo ya hecho.
 
 ---
 
 ## 8. STUDIO
 
-STUDIO termina material que el usuario ya tiene. No usa Ollama, ComfyUI, Flux
-ni Wan, ni genera voz o storyboard. Whisper solo interviene en SOLO VIDEO y en
+STUDIO termina material que el usuario ya tiene. No usa Ollama, ComfyUI ni
+Flux, ni genera voz o storyboard. Whisper solo interviene en SOLO VIDEO y en
 EXPORTAR SRT → TRANSCRIBIR. Todos sus modos, salvo TRANSCRIBIR (que no pide
 formato), usan el perfil operacional STUDIO del formato elegido
 (`OperationalProfileKey` con `component=studio`) y, cuando llevan subtítulos,
@@ -431,13 +414,10 @@ palabra que suena siga a su tiempo.
 | Entrada | La lee | Contenido |
 |---|---|---|
 | `input/guion.txt` | GUION | El texto completo que se va a narrar |
-| `input/tema.txt` | IMAGEN y VIDEO | Un tema o una idea; la IA escribe el guion |
-| `input/guion_imagen.txt` | DISEÑO → Imagen | La descripción visual de una imagen |
-| `input/guion_video.txt` | DISEÑO → Video | La descripción visual de un clip |
 | `input/studio/<modo>/` | STUDIO | Vídeos, audios y SRT de cada modo ([START.md, apartado 7](START.md#7-studio)) |
 | `input/traductor/` | TRADUCTOR | El vídeo MP4 en inglés ([START.md, apartado 8](START.md#8-traductor)) |
 
-- Los cuatro `.txt` están en el repositorio vacíos: el usuario escribe en ellos.
+- `input/guion.txt` está vacío en el repositorio: el usuario escribe en él.
   Cómo evitar que sus cambios salgan en Git está en [INSTALL.md](INSTALL.md).
 - STUDIO descubre sus archivos por extensión, no por nombre; cómo los elige:
   [START.md, apartado 7](START.md#qué-archivo-va-en-cada-carpeta). El
@@ -465,14 +445,13 @@ los proyectos tras «¿Eliminar?» «1. Sí», nunca `output/default_project`
 | `subtitles/` | SRT de la ruta estándar (`subtitulos.srt`) o de STUDIO ([apartado 8](#8-studio)) |
 | `storyboard/storyboard.json` | Escenas |
 | `images/images_manifest.json` e `images/` | Imágenes generadas y su manifiesto (con su carpeta `evidence/`) |
-| `video_clips/video_clips_manifest.json` | Clips I2V (VIDEO y Diseño → Video) |
+| `mis_fotos/` | Con «Mis fotos»: `escenas.txt` y las fotos del usuario ([apartado 7](#7-mis-fotos)) |
 | `video/<proyecto>.mp4` | Vídeo final |
 | `<proyecto>_en.srt`, `<proyecto>_es.srt`, `<proyecto>_bilingue.txt`, `<proyecto>_voz_es.mp3` | TRADUCTOR: las frases en inglés, su traducción con los mismos tiempos, las dos juntas y la voz en español sola; su vídeo doblado va a `video/` y sus SRT a `subtitles/` ([apartado 21](#21-traductor)) |
 
 La ruta estándar crea siempre las seis carpetas (`scripts/`, `audio/`,
 `subtitles/`, `storyboard/`, `images/` y `video/`); cada etapa llena la suya.
-`video_clips/` solo aparece cuando se generan clips. `output/` está fuera de
-Git: es espacio de trabajo y se puede borrar o regenerar.
+`mis_fotos/` solo aparece con «Mis fotos». `output/` está fuera de Git: es espacio de trabajo y se puede borrar o regenerar.
 
 Los números decimales que ve el usuario (la terminal, los resúmenes, los avisos
 y los errores) llevan coma: «5,50 s». Todos pasan por una única función,
@@ -509,49 +488,10 @@ Hay dos tipos de perfil, con claves separadas
 ## 12. Guion
 
 `ScriptOperation` llama a `ScriptPreparationService` (`app/modules/script/`),
-que prepara el texto que se va a narrar y lo guarda en
-`output/<proyecto>/scripts/guion.txt`. El origen del texto depende del
-componente:
-
-| Origen (`script_source`) | Componente | Qué hace |
-|---|---|---|
-| `manual` | GUION | Usa `input/guion.txt` tal cual. Si falta o está vacío, la ejecución se para con un error |
-| `generated` | IMAGEN y VIDEO | Lee `input/tema.txt`, monta el prompt con `PromptEngine` (`app/core/prompt_engine.py`) y se lo pide a Ollama con `ScriptBuilder` |
-
-- **El prompt** se monta con la plantilla `prompts/templates/script.txt` y
-  archivos de `prompts/`: el tono (`prompts/tones/<tone>.txt`, según la clave
-  `tone` del perfil), la tarea (`prompts/tasks/script.txt`), el formato
-  (`prompts/formats/<formato>.txt`) y las reglas de idioma y restricciones
-  (`prompts/rules/`). Incluye además las palabras que corresponden a la
-  duración (`duration`) del perfil, como «unas N palabras; mejor algo más que
-  menos» (marcador `{palabras}`; hasta A1 pedía «N palabras como máximo; es un
-  límite estricto», que empujaba a quedarse corto con un margen sin tope por
-  arriba); el cálculo está en [VOICEOVER.md](VOICEOVER.md). Lo que se añade al reintentar o al ajustar la
-  extensión sale de `prompts/templates/script_retry*.txt` y
-  `script_length*.txt` ([apartado 19](#19-perfiles-y-configuración)).
-- **La respuesta se valida antes de usarla** (`ScriptOutputValidator`): se
-  rechaza si trae Markdown, bloques de código, JSON, XML, encabezados del
-  modelo, recuentos de palabras o comentarios. En ese caso `ScriptBuilder`
-  repite la petición una vez, indicando el motivo; si la segunda respuesta
-  tampoco vale, la ejecución se para con `InvalidScriptOutputError`. El guion
-  nunca se recorta.
-- **Duración (solo guion por tema).** El margen es `script.duration_margin` de
-  `config/ai.json` ([apartado 19](#19-perfiles-y-configuración)); en el
-  proyecto, la voz puede durar hasta un 10 % menos de lo pedido y, por arriba,
-  sin tope (45 s o más para 50 s). **Se pide a Ollama una sola corrección de
-  extensión**, en uno de estos dos momentos:
-  1. Antes de la voz, con la duración estimada por letras (el `pacing` de la
-     voz): si el guion se queda corto, se pide uno más largo y se queda el que
-     más se acerca al margen.
-  2. Si no hizo falta, después de la voz (`ScriptDurationFit`,
-     `app/modules/standard/script_duration_fit.py`): se mide el `voz.mp3`; si
-     dura menos del margen, se pide el guion reescrito más largo, se genera su
-     voz y se queda el mejor de los dos (el que menos se sale del margen; si
-     el ajuste sale mal formado, el primero).
-
-  Si el guion final sigue corto, la terminal lo dice en una línea
-  (ADVERTENCIA, también en AVISOS del resumen) y la ejecución sigue. Un guion
-  escrito a mano (GUION) nunca se mide ni se ajusta.
+que lee `input/guion.txt` tal cual y lo guarda en
+`output/<proyecto>/scripts/guion.txt`. Si falta o está vacío, la ejecución se
+para con un error. El guion no se mide, no se recorta ni se ajusta: la duración
+del vídeo es la de su lectura ([VOICEOVER.md](VOICEOVER.md)).
 
 ---
 
@@ -589,9 +529,9 @@ AudioMixer                         mezcla la voz con la música → audio/audio_
   [VOICEOVER.md](VOICEOVER.md#7-chatterbox-multilingual)). Un backend puede
   ofrecer además `synthesize_many` (varios textos con una sola carga del
   modelo; hoy, Chatterbox): `VoiceBuilder.build_many` lo usa si existe y, si
-  no, lee texto a texto. GUION, IMAGEN y VIDEO leen el guion entero de una vez;
+  no, lee texto a texto. GUION lee el guion entero de una vez;
   el TRADUCTOR, sus frases con `build_many`.
-  GUION, IMAGEN y VIDEO solo conocen `VoiceBuilder`. Si la voz falla, el
+  GUION solo conoce `VoiceBuilder`. Si la voz falla, el
   programa para con un error que nombra la voz; nunca prueba otra.
 - **Tiempos por palabra.** Piper no devuelve tiempos por palabra. El contrato
   neutro (`TtsWordTiming`) está preparado para un backend que sí los dé; hoy los
@@ -663,7 +603,7 @@ vídeo final                se pinta con el render_style del perfil (apartado 18
   palabra suelta fuera de la voz no se quita: Whisper a veces la sitúa un poco
   lejos; se lleva junto a la voz. El JSON guarda `voice_regions` y, en cada
   palabra movida, sus tiempos de Whisper (`whisper_start`, `whisper_end`). Lo
-  heredan GUION, IMAGEN, VIDEO, STUDIO SOLO VIDEO y EXPORTAR SRT → TRANSCRIBIR,
+  heredan GUION, STUDIO SOLO VIDEO y EXPORTAR SRT → TRANSCRIBIR,
   y TRADUCTOR. STUDIO SRT + VIDEO y VIDEO + AUDIO | SRT no transcriben: pintan
   su SRT tal cual. Sin el modelo, el programa se para antes de lanzar Whisper
   con un error que dice qué falta ([INSTALL.md](INSTALL.md)).
@@ -803,7 +743,7 @@ tarea (`prompts/tasks/storyboard.txt`), los criterios de diseño del tono
 (`storyboard_example.json`).
 
 - **En inglés.** Ollama escribe en inglés todos los campos (salvo `scene` y
-  `visual_truth_status`): Flux y Wan trabajan en inglés y así el prompt de la
+  `visual_truth_status`): Flux trabaja en inglés y así el prompt de la
   imagen no mezcla idiomas, sin otra llamada para traducir. El texto de cada
   escena (`text`) sigue siendo el del guion.
 - `filmable_interpretation` es la imagen completa en una o dos frases (sujeto,
@@ -874,22 +814,19 @@ images/scene_*.png + images/images_manifest.json
   español), la dirección por tipo de escena (arquitectura, objeto simbólico,
   anatomía, energía, geometría) y la de no poner texto.
 - **Semilla (PRV).** `images.seed_mode` del perfil decide. Con `"random"`
-  (el de los perfiles del proyecto) cada vídeo de GUION, IMAGEN y VIDEO saca
+  (el de los perfiles del proyecto) cada vídeo de GUION saca
   **una** semilla al empezar (`app/modules/images/run_seeds.py`) y de ella
   salen las demás: la escena N (Flux o Kontext) usa semilla + N, el retrato del
-  protagonista la semilla (escena 0), los reintentos del control de calidad
-  parten de ella y el clip de Wan de la escena N usa semilla + N. Así dos
+  protagonista la semilla (escena 0) y los reintentos del control de calidad
+  parten de ella. Así dos
   vídeos del mismo guion son distintos, y la misma semilla repite un vídeo.
   Con `"fixed"`, como antes: la escena N usa `images.seed` + N, el retrato el
-  `reference_seed` de su personaje, los reintentos sus propias semillas y Wan
-  lo que diga su documento (`seed_mode`). Otro valor es un error CONFIG. La
+  `reference_seed` de su personaje y los reintentos sus propias semillas. Otro valor es un error CONFIG. La
   semilla sale en la terminal y en el registro («Semilla del vídeo»), en el
   resumen («Semilla») y en el manifiesto de imágenes (`seed` de cada escena,
-  la de la imagen aceptada); el de clips ya guardaba la suya. DISEÑO no la usa:
-  sus imágenes siguen con `images.seed` + N.
-- **Calidad de imagen.** Toda ruta que genera imágenes (GUION, IMAGEN y VIDEO
-  en «Proyecto completo», con o sin subtítulos, y DISEÑO) pregunta CALIDAD DE
-  IMAGEN. Los modos están en `image_quality` de `config/comfyui.json`
+  la de la imagen aceptada).
+- **Calidad de imagen.** Con «Generar con IA» (GUION en «Proyecto completo»,
+  con o sin subtítulos) se pregunta CALIDAD DE IMAGEN. Los modos están en `image_quality` de `config/comfyui.json`
   ([apartado 19](#19-perfiles-y-configuración)) y la petición lleva su `id`
   (`image_quality`). Antes de la primera imagen, `ImageBuilder` toma el modo
   (sin elección, el de `default`), comprueba que exista su LoRA (si no, error
@@ -975,92 +912,27 @@ images/scene_*.png + images/images_manifest.json
 
 ---
 
-## 17. Clips de vídeo (I2V)
+## 17. Limpieza de ComfyUI
 
-En VIDEO (y en GUION → Video) cada imagen se convierte en un clip con Wan
-(imagen a vídeo, I2V). Lo hace `generate_video_clips()`
-(`app/modules/video_component/clip_batch.py`) con `VideoComponentBuilder`:
+Cada imagen de Flux deja en ComfyUI su PNG (`output/aivc_flux/<trabajo>/`) y cada
+escena del protagonista, la copia de su retrato (`input/aivc_kontext/<trabajo>/`).
 
-```text
-imagen de la escena + su Visual Truth
-    ↓  SourceImageAnalyzer        qué hay en la imagen
-    ↓  MotionIntentBuilder        qué movimiento pide la escena (prompts/video/motion.json)
-    ↓  VideoPromptTranslator      prompt de vídeo y negativo (prompts/video/wan*.txt)
-    ↓  ComfyUIVideoAdapter        workflow config/comfyui_wan22_ti2v_i2v_workflow_api.json
-ComfyUI + Wan
-    ↓
-video_clips/scene_NNN.mkv + video_clips/video_clips_manifest.json
-```
+- **Al terminar cada imagen.** Con `cleanup_after_copy` de `config/comfyui.json`
+  (activado), en cuanto se ha copiado al proyecto se borra la carpeta de ese
+  trabajo y las carpetas vacías que creó encima; nada más de ComfyUI.
+- **Si ComfyUI aún tiene abierto un archivo**, el borrado se reintenta
+  (`retry_attempts` veces, con `retry_wait_seconds` entre una y otra); si aun así
+  falla, la carpeta se apunta en `pending_file` sin aviso en pantalla y la
+  ejecución sigue. Lo apuntado se borra al empezar el siguiente vídeo con ComfyUI
+  (`main.py`, `clean_pending`, antes de GUION) o con «Eliminar output» de
+  PROYECTO; solo lo que esté dentro de las carpetas del programa
+  (`program_folders`). Si tampoco se puede entonces, un aviso corto («… sigue en
+  uso. Puede borrarlo a mano.») y sigue apuntado. Solo si no se puede apuntar, el
+  aviso de antes.
+- **«Eliminar output»** vacía además las carpetas del programa
+  (`clean_program_folders`: `aivc_flux` de `output/` y `aivc_kontext` de `input/`).
 
-- **Parámetros.** Salen del documento Wan del formato
-  (`config/profiles/video/<formato>/wan_i2v_<formato>.json`,
-  `"kind": "video_component"`): tamaño de generación, número de fotogramas, FPS,
-  semilla, muestreo y `progress_interval_seconds`. Con `images.seed_mode`
-  `"random"` del perfil, el clip de la escena N usa la semilla del vídeo + N
-  ([apartado 16](#16-imágenes)); si no, la de este documento. Si en un formato hay más de
-  uno o ninguno, la ejecución se para con un error.
-- **Movimiento.** `MotionIntentBuilder` elige uno de tres niveles (`subtle`,
-  `normal`, `intense`) con las palabras clave de `prompts/video/motion.json`:
-  una palabra de quietud en la acción o la interpretación de la escena
-  («sits», «contempla»…) o una restricción visual estática («static
-  composition», «sin movimiento»…) da `subtle`; si no, una de acción intensa
-  («runs», «explota»…) da `intense`; otra acción cualquiera, `normal`; sin
-  acción, `subtle`. Cada nivel declara allí su movimiento de cámara, intensidad,
-  estabilidad y ritmo, que entran en el prompt de Wan con las restricciones de
-  conservar y evitar del mismo archivo y, por cada campo de la escena, la línea
-  de `motion_storyboard_field.txt` (`{campo}`, `{valor}`). Delante van las
-  restricciones de estabilidad de la imagen de origen, que `SourceImageAnalyzer`
-  lee de `source_stability_constraints` del mismo `motion.json`.
-- **Escenas con personas (J2).** Una cara pequeña cambia a lo largo del clip
-  al tamaño de siempre (J0b). Si el documento Wan declara `people`, las
-  escenas con personas se generan con su `generation` (en vertical, 576×1024
-  en vez de 448×800; ~240 s por clip frente a ~135 s en el portátil de 8 GB).
-  Una escena tiene personas si el storyboard marcó en ella al protagonista o si
-  su `visible_subject` o su `filmable_interpretation` nombran a una persona con
-  las palabras `human_subject_cues` de `prompts/image/rules.json`. **Plan B:**
-  si a ese tamaño Wan se queda sin memoria (error `OUT_OF_MEMORY` de ComfyUI),
-  la terminal lo avisa y esa escena va con su imagen y un zoom suave
-  (`out_of_memory_fallback`: zoom de 1,00 a 1 + `zoom_amount`, escala interna
-  `internal_scale` y `fps`; FFmpeg `zoompan` de `MotionBuilder`), tan largo como
-  el clip de Wan; cualquier otro error para la ejecución como siempre. Sin
-  `people` (el horizontal, de momento), todo sigue igual
-  (`app/modules/video_component/people_clips.py`).
-- **Progreso.** Mientras Wan genera un clip, la terminal escribe
-  «Clip 2/3 · 1 min 30 s» cada `progress_interval_seconds` (30 s) y, al acabar,
-  «Clip 2/3 listo · …». Solo informa: no cambia la espera ni los tiempos de Wan.
-- **Manifiesto.** `video_clips_manifest.json` guarda, por escena, el clip y cómo
-  se generó (prompts, semilla, fotogramas…) con `"kept": true`. Tras montar el
-  vídeo final, los `.mkv` (FFV1, sin pérdida y pesados) se borran y su entrada
-  pasa a `"kept": false`: el manifiesto sigue diciendo qué se generó, pero no
-  apunta a un clip que ya no existe. Montar otra vez desde ese manifiesto da un
-  error claro («… se borró tras el render del vídeo final…»). DISEÑO → Video no
-  borra su clip.
-- **Salida sin pérdida.** Con `delivery.intermediate_output` = `lossless_ffv1`,
-  los fotogramas que devuelve ComfyUI se guardan como un clip FFV1 (`.mkv`). Esos
-  clips son intermedios: se borran cuando el vídeo final se ha publicado bien.
-- **Limpieza de ComfyUI.** Cada clip deja en ComfyUI la copia de su imagen
-  (`input/wan_i2v/<trabajo>/`) y sus fotogramas (`output/aivc_wan_lossless/<trabajo>/`),
-  y cada imagen de Flux su PNG (`output/aivc_flux/<trabajo>/`). Con
-  `cleanup_after_copy` de `config/comfyui.json` (activado), en cuanto se han
-  copiado al proyecto se borra la carpeta de ese trabajo y las carpetas vacías
-  que creó encima; nada más de ComfyUI. Si ComfyUI aún tiene abierto un
-  archivo, el borrado se reintenta (`retry_attempts` veces, con
-  `retry_wait_seconds` entre una y otra); si aun así falla, la carpeta se
-  apunta en `pending_file` sin aviso en pantalla y la ejecución sigue. Lo
-  apuntado se borra al empezar el siguiente vídeo con ComfyUI (`main.py`,
-  `clean_pending`, antes de GUION, IMAGEN, VIDEO y DISEÑO) o con «Eliminar
-  output» de PROYECTO; solo lo que esté dentro de las carpetas del programa
-  (`program_folders`). Si tampoco se puede entonces, un aviso corto
-  («… sigue en uso. Puede borrarlo a mano.») y sigue apuntado. Solo si no se
-  puede apuntar, el aviso de antes. «Eliminar output», además, vacía las
-  carpetas del programa (`clean_program_folders`: `aivc_flux` y
-  `aivc_wan_lossless` de `output/`, `wan_i2v` y `aivc_kontext` de `input/`).
-  Los reintentos no tocan Ollama ni Wan
-  ([apartado 19](#19-perfiles-y-configuración)).
-- DISEÑO → Video usa el mismo `VideoComponentBuilder` para su único
-  clip ([apartado 7](#7-diseño)).
-- La llamada a Wan no tiene tiempo límite, a propósito
-  ([AGENTS.md](../AGENTS.md) §8).
+Los reintentos no tocan Ollama ([apartado 19](#19-perfiles-y-configuración)).
 
 ---
 
@@ -1069,7 +941,7 @@ video_clips/scene_NNN.mkv + video_clips/video_clips_manifest.json
 `VideoBuilder` (`app/modules/video/`) monta el MP4 final con un único comando
 FFmpeg. Usa `audio/audio_final.mp3`; cada escena dura lo que dice su
 `duration` del storyboard (la última acaba con el audio). Si alguna escena no
-la tiene o no suman la duración del audio (DISEÑO), el audio se reparte a
+la tiene o no suman la duración del audio, el audio se reparte a
 partes iguales. Las mismas duraciones (`scene_spans`) valen para todo: cada
 imagen fija entra en FFmpeg con la duración de su escena más su fundido (la
 última, sin fundido), y el movimiento, el recorte y los fundidos usan esas
@@ -1079,17 +951,13 @@ orden:
 
 | Etapa | Qué hace | Clave del perfil (`video_style`) |
 |---|---|---|
-| Movimiento | Imagen fija: zoom o desplazamiento (`zoompan`). Clip I2V: se alarga hasta la duración de la escena (ver abajo); no lleva movimiento añadido | `motion` (solo se lee si el montaje lleva imágenes fijas: los perfiles de guion e imagen lo declaran; el de vídeo, que solo monta clips, no) |
+| Movimiento | Zoom o desplazamiento de cada imagen (`zoompan`) | `motion` |
 | Transiciones | Une las escenas con una transición (`xfade`) del tipo y la duración del perfil | `transitions` |
 | Overlays | Superpone vídeos de `assets/videos/overlays/<categoría>/` con mezcla y opacidad | `overlays` |
 | Efectos visuales | Otra capa de vídeos superpuestos, de `assets/videos/visual_effects/` | `visual_effects` |
 | Fundido | Fundido de entrada y de salida del vídeo completo | `fade` |
 | Subtítulos | Pinta el SRT con el perfil de subtítulos ([apartado 14](#14-subtítulos)); no existe en «Proyecto completo sin subtítulos» | — |
 
-- **Clips I2V.** Un clip de Wan dura menos que su escena. Dentro del mismo
-  grafo, `I2VClipTransform` lo reproduce hacia delante y hacia atrás sin repetir
-  los fotogramas de los extremos, lo repite lo necesario, lo corta a la duración
-  exacta de la escena y lo ajusta al tamaño del perfil. No se vuelve a generar.
 - **Overlays.** El menú OVERLAYS («Sí» / «No») decide si la etapa se aplica.
   Con «Sí», `OverlaySelector` elige carpeta (categoría) y archivo según el
   perfil: al azar, con pesos y, si hay alternativa, sin repetir el archivo ni la
@@ -1134,7 +1002,7 @@ Todo lo que cambia entre ejecuciones está en `config/` y `prompts/`:
 |---|---|
 | `config/formats.json` | Los formatos ([apartado 4](#4-formatos)) |
 | `config/fonts.json` | Las fuentes de los subtítulos: por cada una, su archivo en `assets/fonts/`, sus alias y, si la tiene, su reserva (otra fuente del catálogo, un solo nivel) |
-| `config/ai.json` | Ollama: modelo, cuánto tiempo queda cargado y, por tarea (guion, storyboard y la protagonista nueva, `protagonist`), modelo, razonamiento y opciones (ver abajo) |
+| `config/ai.json` | Ollama: modelo, cuánto tiempo queda cargado y, por tarea (storyboard, traducción y la protagonista nueva, `protagonist`), modelo, razonamiento y opciones (ver abajo) |
 | `config/whisper.json` | Whisper: modelo, dispositivo, idioma, tolerancia del redondeo de los tiempos por palabra y carpetas de las cachés de Triton y de CUDA (ver abajo) |
 | `config/voice_detection.json` | Detector de voz tras Whisper (SUB-T): `model_path` (Silero VAD, `models/vad/silero_vad.onnx`), cómo lee el modelo (`sample_rate`, `window_samples`, `context_samples`), cuándo hay voz (`speech_threshold`, `silence_threshold`, `min_speech_seconds`, `min_silence_seconds`, `speech_pad_seconds`), cuánto puede adelantarse o quedarse una palabra (`word_start_lead_seconds`, `word_end_margin_seconds`), qué huecos se cierran (`bridge_max_gap_seconds`, `bridge_max_silence_seconds`) y las frases que Whisper inventa (`invented_phrases`). Todas obligatorias: si falta una, error CONFIG que nombra el archivo y la clave |
 | `config/word_alignment.json` | Alineador de palabras tras Whisper (SUB-T2): `languages` (por idioma, como lo nombra Whisper, `model_path` y `vocab_path`, dentro del proyecto), `threads`, cómo lee el audio (`sample_rate`, `frame_samples`, `window_seconds`, `window_margin_seconds`), cuánto texto coloca de una vez (`chunk_seconds`, `chunk_margin_seconds`) y cuándo se fía (`unwritten_sound_penalty`, `min_word_score`, `max_unsure_shift_seconds`). Todas obligatorias: si falta una, error CONFIG que nombra el archivo y la clave |
@@ -1149,12 +1017,13 @@ Todo lo que cambia entre ejecuciones está en `config/` y `prompts/`:
 | `config/comfyui.json` | ComfyUI: sus carpetas `input/` y `output/`, si se borra lo que deja el programa una vez copiado al proyecto, cómo se reintenta y dónde se apunta lo que no se pudo borrar, las carpetas del programa y los modos de CALIDAD DE IMAGEN (ver abajo) |
 | `config/menu_navigation.json` | `back_label`: el texto de «Volver», la última opción de todos los menús menos el principal ([apartado 3](#3-flujo-de-ejecución)), y `single_subtitle_style`: la línea que sale en vez de FAMILIA y PERFIL cuando el formato tiene un solo estilo de subtítulos, con `{style}` donde va su nombre. Obligatorias: si falta una, no es un texto o la segunda no lleva `{style}`, error CONFIG que nombra el archivo y la clave |
 | `config/existing_project.json` | PROYECTO con un nombre que ya existe ([apartado 3](#3-flujo-de-ejecución)): `title`, `menu` (las opciones en su orden: `overwrite`, `rename` y `delete_output`, cada una con su `label`), `invalid_option`, los textos de «Eliminar output» (`confirm`, `yes`, `no`, `no_projects`, `deleted`, `kept`, `file_in_use`, `partly_deleted`) y `deleting_folder`, el nombre que lleva un proyecto mientras se borra. Los textos llevan sus campos entre llaves (`{name}`, `{folder}`). Todas las claves son obligatorias: si falta una, no vale o usa un campo que no existe, error CONFIG que nombra el archivo y la clave |
+| `config/image_source.json` | Menú IMÁGENES y «Mis fotos» ([apartado 7](#7-mis-fotos)): `menu` (título y opciones) y `own_photos` (`folder`, `scenes_file`, `extensions`, `photo_shapes` y sus `texts`). Obligatorias: si falta una, error CONFIG que nombra el archivo y la clave |
 | `config/protagonist.json` | PROTAGONISTA ([apartado 16](#16-imágenes)): `kontext` (`workflow`, `model`, `model_directory`, `steps`, `guidance`) , `menu` (las opciones del menú en su orden, cada una con su `label`: `none`, `new_per_video` y `characters`, que además lleva `title` y `empty_message` de la lista «Mis personajes»; su «Volver» es el de `config/menu_navigation.json`), `new_per_video` (`id` técnico del personaje aleatorio, `max_attempts` de Ollama y `casting`: listas `people` y `ages`, de las que la semilla del vídeo elige el punto de partida) y `characters` (las fichas guardadas; la lista puede estar vacía), cada una con `id` técnico, `display_name` (menú, registro y resumen), `subject`, `description` (storyboard y retrato), `identity` (lo que Kontext conserva), `reference_image` (null: lo genera el programa) y `reference_seed`. Se lee al mostrar el menú PROTAGONISTA. Todas las claves son obligatorias: si falta una o no vale, error CONFIG que nombra el archivo y la clave |
 | `config/voice_configs/*.json` | Una voz por documento ([apartado 13](#13-voz-y-música)) |
-| `config/comfyui_flux_workflow_api.json`, `config/comfyui_flux_kontext_workflow_api.json`, `config/comfyui_wan22_ti2v_i2v_workflow_api.json` | Workflows de ComfyUI para imágenes (Flux), escenas del protagonista (Flux Kontext) y clips (Wan) |
-| `config/profiles/<componente>/<formato>/*.json` | Perfil operacional; en VIDEO, también el documento Wan |
+| `config/comfyui_flux_workflow_api.json`, `config/comfyui_flux_kontext_workflow_api.json` | Workflows de ComfyUI para imágenes (Flux) y escenas del protagonista (Flux Kontext) |
+| `config/profiles/<componente>/<formato>/*.json` | Perfil operacional |
 | `config/profiles/<componente>/<formato>/<familia>/subtitulos/*.json` | Perfiles de subtítulos |
-| `prompts/` | Todos los textos que se envían a Ollama, Flux y Wan (ver abajo) |
+| `prompts/` | Todos los textos que se envían a Ollama y a Flux (ver abajo) |
 
 **Prompts** (`prompts/`, leídos con `PromptLibrary`,
 `app/shared/prompt_library.py`). Ningún texto que llegue a un modelo está en
@@ -1162,14 +1031,14 @@ el código:
 
 | Carpeta | Contenido |
 |---|---|
-| `tones/`, `tasks/`, `formats/`, `rules/` | Tono, tarea de cada etapa, formato y reglas de idioma y restricciones |
-| `templates/` | Cómo se monta cada petición a Ollama: guion (`script.txt`), reintento y ajuste de extensión (`script_retry*.txt`, `script_length*.txt`), storyboard (`storyboard.txt`, `storyboard_scene.txt`), su ejemplo de respuesta (`storyboard_example.json`) y el bloque del protagonista (`storyboard_protagonist.txt`) |
+| `tones/`, `tasks/`, `formats/` | Tono, tarea del storyboard y formato |
+| `templates/` | Cómo se monta la petición del storyboard a Ollama (`storyboard.txt`, `storyboard_scene.txt`), su ejemplo de respuesta (`storyboard_example.json`) y el bloque del protagonista (`storyboard_protagonist.txt`) |
 | `criteria/storyboard/` | Criterios de diseño del storyboard |
 | `image/` | Plantilla de la escena (`scene.txt`), objetos con letras y su sustituto (`text_free_objects.json`), identidad visual (`identity/`), reglas (`rules.json`) y, del protagonista, su retrato (`protagonist_reference.txt`), la instrucción de Kontext (`protagonist_kontext.txt`) y la petición de la protagonista nueva a Ollama (`protagonist_new.txt`) |
-| `video/` | Prompt y negativo de Wan (`wan.txt`, `wan_negative.txt`) y movimiento de cada clip: textos de cada nivel, palabras clave que lo eligen y restricciones (`motion.json`, `motion_storyboard_field.txt`; [apartado 17](#17-clips-de-vídeo-i2v)) |
+| `translator/` | Petición de cada frase del TRADUCTOR ([apartado 21](#21-traductor)) |
 
 - **Marcadores.** Una plantilla marca con `{nombre}` cada dato que rellena el
-  programa (`{tema}`, `{palabras}`, `{escenas}`…). Si a una plantilla le
+  programa (`{escenas}`, `{descripcion}`…). Si a una plantilla le
   falta un marcador o tiene uno que el programa no rellena, la ejecución se
   para con un error de configuración (CONFIG) que nombra el archivo.
 - **Por tono.** Los textos que dependen del tono (criterios del storyboard e
@@ -1181,16 +1050,14 @@ el código:
   propósito, se regeneran con
   `AIVC_UPDATE_PROMPT_SNAPSHOTS=1 python -m pytest tests/test_prompt_snapshots.py`.
 
-**Perfil operacional** (`OperationalProfileKey`). En GUION, IMAGEN y VIDEO
-declara:
+**Perfil operacional** (`OperationalProfileKey`). En GUION declara:
 
 | Clave | Para qué sirve |
 |---|---|
 | `component`, `format`, `profile_id` | Identidad: tienen que coincidir con la carpeta |
 | `tone` | Archivo de `prompts/tones/` |
-| `images.seed_mode` | `"random"`: una semilla nueva en cada vídeo de GUION, IMAGEN y VIDEO; `"fixed"`: la de `images.seed` ([apartado 16](#16-imágenes)) |
-| `images.seed` | Semilla fija de las imágenes: la escena N usa `seed` + N (con `seed_mode` `"fixed"` y siempre en DISEÑO; [apartado 16](#16-imágenes)) |
-| `duration` | Duración pedida al guion generado, en segundos (IMAGEN y VIDEO: 50 en los perfiles del proyecto; GUION no la lleva) |
+| `images.seed_mode` | `"random"`: una semilla nueva en cada vídeo de GUION; `"fixed"`: la de `images.seed` ([apartado 16](#16-imágenes)) |
+| `images.seed` | Semilla fija de las imágenes: la escena N usa `seed` + N (con `seed_mode` `"fixed"`; [apartado 16](#16-imágenes)) |
 | `builders` | Qué etapas puede ejecutar el componente |
 | `video_style` | Tamaño, FPS y las etapas del vídeo final ([apartado 18](#18-composición-del-vídeo-final)) |
 | `validation` | Diferencia de duración que se tolera en el vídeo final |
@@ -1208,10 +1075,9 @@ por defecto:
 
 | Clave | Para qué sirve |
 |---|---|
-| `model` | Modelo de Ollama del storyboard, de DISEÑO y del guion si `script` no declara otro. Tiene que estar instalado (`ollama list`) |
+| `model` | Modelo de Ollama de las tareas que no declaran otro. Tiene que estar instalado (`ollama list`) |
 | `keep_alive` | Cuánto tiempo deja Ollama el modelo cargado después de responder: segundos o una duración como `"5m"`. Con `0` lo descarga en cuanto responde y deja la GPU libre para Whisper y ComfyUI; a cambio, cada llamada lo vuelve a cargar (unos 10 s con `qwen3:14b`). Una sección de tarea puede declarar el suyo |
-| `script` | Guion por tema: `model`, `think` (`true`, `false` o `null`; con `null` no se envía y decide el modelo: `qwen3` razona antes de escribir) y `duration_margin`, el margen aceptado para su duración: `below` (cuánto más corta puede salir la voz: `0.10`, un 10 %) y `above` (cuánto más larga; `null`, sin tope). **Obligatorio** con guion por tema (lo lee `script_duration_margin`, `app/core/script_length.py`): si falta o no vale, error CONFIG que nombra `config/ai.json` y la clave, antes de llamar a Ollama ([apartado 12](#12-guion)) |
-| `storyboard` | Storyboard e interpretación de DISEÑO: `model`, `think` (sin declarar, `false`) y `options`, las opciones de Ollama tal cual. `num_ctx` es el contexto en tokens: con 8192 caben unas 25 escenas |
+| `storyboard` | Storyboard: `model`, `think` (sin declarar, `false`) y `options`, las opciones de Ollama tal cual. `num_ctx` es el contexto en tokens: con 8192 caben unas 25 escenas |
 | `translator` | TRADUCTOR: `model` (`qwen3:14b`), `think` (`false`), `options` (`temperature` `0.2`: la más estable de las cuatro formas que se midieron en T2; sin ella, el 0,6 del modelo cambiaba 8 de 13 frases de una vez a otra) y su propio `keep_alive` (`"5m"`): traduce frase a frase, muchas llamadas seguidas, y con `0` recargaría el modelo en cada una. Al acabar, el traductor pide a Ollama que lo libere (`OllamaProvider.unload`) ([apartado 21](#21-traductor)) |
 
 **Whisper** (`config/whisper.json`, lo lee
@@ -1227,22 +1093,22 @@ configuración (CONFIG) que nombra el archivo y la clave:
 | `word_overlap_tolerance_seconds` | Solape máximo entre dos palabras seguidas que se toma como redondeo de Whisper (`0.001` = 1 ms; con `0`, cualquier solape descarta la transcripción). Ver [apartado 14](#14-subtítulos) |
 | `triton_cache_dir` | Carpeta, relativa y dentro del proyecto, donde Whisper guarda los kernels que Triton compila para los tiempos por palabra (`models/whisper/_cache/triton`, que Git ignora). Se le pasa al proceso de Whisper como `TRITON_CACHE_DIR`; sin ella, Triton los dejaría en la carpeta de usuario (`~/.triton/cache`). Triton la crea la primera vez. Una ruta absoluta o que salga del proyecto es un error CONFIG |
 | `cuda_cache_dir` | Carpeta, relativa y dentro del proyecto, donde CUDA guarda los kernels que compila para la GPU mientras trabaja Whisper (`models/whisper/_cache/cuda`, que Git ignora). Se le pasa al proceso de Whisper como `CUDA_CACHE_PATH`, que CUDA lee al arrancar en ese proceso; sin ella, CUDA los dejaría en `%APPDATA%\NVIDIA\ComputeCache`. CUDA no la crea: la crea `SubtitleBuilder` antes de lanzar Whisper (si no puede, error FILESYSTEM). Una ruta absoluta o que salga del proyecto es un error CONFIG |
-| `model_dir` | Carpeta, relativa y dentro del proyecto, donde Whisper busca sus modelos (`medium.pt`) y descarga el que falte (`models/whisper/weights`, que Git ignora). `SubtitleBuilder` se la da al comando de Whisper como `--model_dir` en todos los sitios que lo usan (GUION, IMAGEN, VIDEO, STUDIO, EXPORTAR SRT → TRANSCRIBIR y TRADUCTOR); sin ella, Whisper los dejaría en la carpeta de usuario (`~/.cache/whisper`). Whisper la crea. Una ruta absoluta o que salga del proyecto es un error CONFIG |
+| `model_dir` | Carpeta, relativa y dentro del proyecto, donde Whisper busca sus modelos (`medium.pt`) y descarga el que falte (`models/whisper/weights`, que Git ignora). `SubtitleBuilder` se la da al comando de Whisper como `--model_dir` en todos los sitios que lo usan (GUION, STUDIO, EXPORTAR SRT → TRANSCRIBIR y TRADUCTOR); sin ella, Whisper los dejaría en la carpeta de usuario (`~/.cache/whisper`). Whisper la crea. Una ruta absoluta o que salga del proyecto es un error CONFIG |
 
 **ComfyUI** (`config/comfyui.json`, lo lee `app/shared/comfyui_files.py` la
-primera vez que se genera una imagen o un clip). Todas las claves son
+primera vez que se genera una imagen). Todas las claves son
 obligatorias; si falta una o no es válida, error de configuración (CONFIG) con
 el archivo y la clave:
 
 | Clave | Para qué sirve |
 |---|---|
-| `input_directory` | Carpeta `input/` de ComfyUI (`ComfyUI/ComfyUI/input`): ahí se copia la imagen de cada clip de Wan |
-| `output_directory` | Carpeta `output/` de ComfyUI (`ComfyUI/ComfyUI/output`): ahí guarda ComfyUI cada imagen y los fotogramas de cada clip |
-| `cleanup_after_copy` | `true` (por defecto): al terminar cada imagen o clip, una vez copiado al proyecto, se borra de ComfyUI solo lo que dejó ese trabajo (su carpeta, ver [apartado 17](#17-clips-de-vídeo-i2v)). `false`: se conserva todo, como antes |
+| `input_directory` | Carpeta `input/` de ComfyUI (`ComfyUI/ComfyUI/input`): ahí se copia el retrato del protagonista |
+| `output_directory` | Carpeta `output/` de ComfyUI (`ComfyUI/ComfyUI/output`): ahí guarda ComfyUI cada imagen |
+| `cleanup_after_copy` | `true` (por defecto): al terminar cada imagen, una vez copiada al proyecto, se borra de ComfyUI solo lo que dejó ese trabajo (su carpeta, ver [apartado 17](#17-limpieza-de-comfyui)). `false`: se conserva todo, como antes |
 | `cleanup.retry_attempts` | Intentos de cada borrado (5; 1 o más): ComfyUI puede tener aún abierto el archivo que se acaba de copiar |
 | `cleanup.retry_wait_seconds` | Espera entre dos intentos (1,0 s; 0 o más) |
 | `cleanup.pending_file` | JSON donde se apunta la carpeta que no se pudo borrar tras todos los intentos (`logs/comfyui_pendientes.json`, ignorada por Git); se borra al empezar el siguiente vídeo o con «Eliminar output» de PROYECTO, y el archivo desaparece cuando no queda nada |
-| `cleanup.program_folders` | Nombres de las carpetas que crea el programa en ComfyUI: `input_directory` (`wan_i2v`, `aivc_kontext`) y `output_directory` (`aivc_flux`, `aivc_wan_lossless`). «Eliminar output» de PROYECTO las vacía y solo se borra lo apuntado que esté dentro de ellas; un test comprueba que el código no usa otras |
+| `cleanup.program_folders` | Nombres de las carpetas que crea el programa en ComfyUI: `input_directory` (`aivc_kontext`) y `output_directory` (`aivc_flux`). «Eliminar output» de PROYECTO las vacía y solo se borra lo apuntado que esté dentro de ellas; un test comprueba que el código no usa otras |
 
 **Calidad de imagen** (sección `image_quality` del mismo archivo; la lee
 `app/modules/images/image_quality.py` al mostrar el menú y antes de la primera
@@ -1286,16 +1152,15 @@ Todos se ejecutan en el propio equipo. Su instalación y sus modelos están en
 
 | Programa | Para qué | Cómo se usa |
 |---|---|---|
-| **Ollama** | Guion (IMAGEN y VIDEO), descripción visual del storyboard, interpretación de DISEÑO y traducción de TRADUCTOR | HTTP local (`OllamaProvider`, `app/providers/`); el modelo y sus ajustes están en `config/ai.json` ([apartado 19](#19-perfiles-y-configuración)). Sin tiempo límite |
+| **Ollama** | Descripción visual del storyboard, personaje aleatorio y traducción de TRADUCTOR | HTTP local (`OllamaProvider`, `app/providers/`); el modelo y sus ajustes están en `config/ai.json` ([apartado 19](#19-perfiles-y-configuración)). Sin tiempo límite |
 | **ComfyUI + Flux** | Imágenes | HTTP local (`http://127.0.0.1:8188`) con el workflow de Flux |
-| **ComfyUI + Wan** | Clips I2V | El mismo servidor, con el workflow de Wan. Sin tiempo límite |
 | **Piper** | Voz | Librería de Python, en el mismo proceso, con el modelo ONNX de cada voz |
 | **Chatterbox** y **Kokoro** | Voz | Proceso aparte, con el Python de su entorno en `models/tts/` ([apartado 13](#13-voz-y-música)) |
 | **Whisper** (OpenAI) | Transcripción y tiempos por palabra | Proceso aparte (`python -m whisper`); el modelo, el dispositivo y el idioma están en `config/whisper.json` ([apartado 19](#19-perfiles-y-configuración)) |
 | **NudeNet** | Control de desnudos en las imágenes | Librería de Python, con su modelo ONNX |
 | **FFmpeg** | Mezcla de audio, vídeo final, render de STUDIO, intro/outro y extracción de audio para Whisper | Proceso aparte (`ffmpeg`, `ffprobe`) |
 
-Que Ollama y Wan no tengan tiempo límite es intencionado: con límites se
+Que Ollama no tenga tiempo límite es intencionado: con límites se
 cortaban generaciones válidas ([AGENTS.md](../AGENTS.md) §8).
 
 ---
@@ -1522,10 +1387,8 @@ repetirlo.
 ```text
 AI VISUAL COMPOSER
 │
-├── GUION / IMAGEN / VIDEO      ruta estándar (StandardExecutionCoordinator)
-│     guion → voz y audio → subtítulos → storyboard → imágenes → vídeo
-│     └── GUION → Diseño        DISEÑO (DesignExecutionCoordinator)
-│           una descripción visual → una imagen o un clip
+├── GUION                       ruta estándar (StandardExecutionCoordinator)
+│     guion → voz y audio → subtítulos → storyboard → imágenes (IA o fotos) → vídeo
 │
 ├── STUDIO                      material propio (StudioExecutionCoordinator)
 │     SOLO VIDEO · SRT + VIDEO · INTRO / OUTRO · MONTAJE VÍDEOS

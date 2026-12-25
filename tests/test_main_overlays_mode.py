@@ -21,15 +21,13 @@ class MainOverlaysModeTest(
             project_name="project",
             overwrite_project=False,
             operational_profile_key=OperationalProfileKey(
-                "imagen",
+                "guion",
                 "horizontal",
-                "imagen_horizontal",
+                "guion_horizontal",
             ),
             subtitle_profile_key=None,
             route=StandardExecutionRequest(
                 pipeline_mode="full",
-                visual_pipeline="image",
-                script_source="generated",
                 voice_config_id="masculina",
                 music_category=None,
                 overlays_mode="on",
@@ -56,7 +54,7 @@ class MainOverlaysModeTest(
         run_application_mock.assert_called_once()
         request = run_application_mock.call_args.kwargs["request"]
         self.assertEqual("on", request.route.overlays_mode)
-        self.assertEqual("imagen_horizontal", request.operational_profile_key.profile_id)
+        self.assertEqual("guion_horizontal", request.operational_profile_key.profile_id)
         self.assertEqual({"request"}, set(run_application_mock.call_args.kwargs))
         self.assertNotIn(
             "MC_SUBTITLE_CONFIG",

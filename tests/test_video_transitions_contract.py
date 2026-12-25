@@ -207,12 +207,12 @@ class VideoTransitionsContractTest(
     ):
         profile_paths = (
             Path(
-                "config/profiles/video/horizontal/"
-                "perfil_video_horizontal.json"
+                "config/profiles/guion/horizontal/"
+                "perfil_guion_horizontal.json"
             ),
             Path(
-                "config/profiles/video/vertical/"
-                "perfil_video_vertical.json"
+                "config/profiles/guion/vertical/"
+                "perfil_guion_vertical.json"
             )
         )
 

@@ -22,22 +22,6 @@ class ProfileTreePhase2Test(unittest.TestCase):
             "config/profiles/guion/horizontal/"
             "perfil_guion_horizontal.json"
         ),
-        "imagen_vertical": Path(
-            "config/profiles/imagen/vertical/"
-            "perfil_imagen_vertical.json"
-        ),
-        "imagen_horizontal": Path(
-            "config/profiles/imagen/horizontal/"
-            "perfil_imagen_horizontal.json"
-        ),
-        "video_vertical": Path(
-            "config/profiles/video/vertical/"
-            "perfil_video_vertical.json"
-        ),
-        "video_horizontal": Path(
-            "config/profiles/video/horizontal/"
-            "perfil_video_horizontal.json"
-        ),
         "studio_vertical": Path(
             "config/profiles/studio/vertical/"
             "perfil_studio_vertical.json"
@@ -48,24 +32,9 @@ class ProfileTreePhase2Test(unittest.TestCase):
         ),
     }
 
-    WAN_PATHS = {
-        "vertical": Path(
-            "config/profiles/video/vertical/"
-            "wan_i2v_vertical.json"
-        ),
-        "horizontal": Path(
-            "config/profiles/video/horizontal/"
-            "wan_i2v_horizontal.json"
-        ),
-    }
-
     BASE_IDENTITIES = {
         "guion_vertical": ("guion", "vertical", "guion_vertical"),
         "guion_horizontal": ("guion", "horizontal", "guion_horizontal"),
-        "imagen_vertical": ("imagen", "vertical", "imagen_vertical"),
-        "imagen_horizontal": ("imagen", "horizontal", "imagen_horizontal"),
-        "video_vertical": ("video", "vertical", "video_vertical"),
-        "video_horizontal": ("video", "horizontal", "video_horizontal"),
         "studio_vertical": ("studio", "vertical", "studio_vertical"),
         "studio_horizontal": ("studio", "horizontal", "studio_horizontal"),
     }
@@ -73,17 +42,13 @@ class ProfileTreePhase2Test(unittest.TestCase):
     REMOVED_LEGACY_PATHS = (
         Path("config/profiles/guion/vertical.json"),
         Path("config/profiles/guion/horizontal.json"),
-        Path("config/profiles/video/vertical.json"),
-        Path("config/profiles/video/horizontal.json"),
         Path("config/profiles/vertical/modo_conciencia.json"),
         Path("config/profiles/horizontal/modo_conciencia.json"),
         Path("config/profiles/diseno"),
     )
 
     def test_component_tree_contains_distinct_regular_files(self):
-        paths = tuple(self.COMPONENT_PATHS.values()) + tuple(
-            self.WAN_PATHS.values()
-        )
+        paths = tuple(self.COMPONENT_PATHS.values())
 
         self.assertEqual(len(paths), len(set(paths)))
         for path in paths:
@@ -106,25 +71,25 @@ class ProfileTreePhase2Test(unittest.TestCase):
                 self.assertEqual(expected[2], data["profile_id"])
 
     def test_component_profiles_can_diverge_independently(self):
-        image_source = self.COMPONENT_PATHS["imagen_vertical"]
-        video_source = self.COMPONENT_PATHS["video_vertical"]
+        guion_source = self.COMPONENT_PATHS["guion_vertical"]
+        studio_source = self.COMPONENT_PATHS["studio_vertical"]
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            image_copy = root / "image.json"
-            video_copy = root / "video.json"
-            shutil.copyfile(image_source, image_copy)
-            shutil.copyfile(video_source, video_copy)
-            original_video = video_copy.read_bytes()
+            guion_copy = root / "guion.json"
+            studio_copy = root / "studio.json"
+            shutil.copyfile(guion_source, guion_copy)
+            shutil.copyfile(studio_source, studio_copy)
+            original_studio = studio_copy.read_bytes()
 
-            image_copy.write_bytes(image_copy.read_bytes() + b"\n")
+            guion_copy.write_bytes(guion_copy.read_bytes() + b"\n")
 
-            self.assertNotEqual(image_copy.read_bytes(), video_copy.read_bytes())
-            self.assertEqual(original_video, video_copy.read_bytes())
+            self.assertNotEqual(guion_copy.read_bytes(), studio_copy.read_bytes())
+            self.assertEqual(original_studio, studio_copy.read_bytes())
 
     def test_format_profiles_can_diverge_independently(self):
-        vertical_source = self.COMPONENT_PATHS["imagen_vertical"]
-        horizontal_source = self.COMPONENT_PATHS["imagen_horizontal"]
+        vertical_source = self.COMPONENT_PATHS["guion_vertical"]
+        horizontal_source = self.COMPONENT_PATHS["guion_horizontal"]
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -157,21 +122,6 @@ class ProfileTreePhase2Test(unittest.TestCase):
                         self.COMPONENT_PATHS[profile_key.profile_id],
                         resolver.resolve_operational(profile_key),
                     )
-
-    def test_profile_resolver_uses_component_scoped_wan_paths(self):
-        resolver = ProfileResolver()
-
-        for profile_format, expected_path in self.WAN_PATHS.items():
-            profile_key = OperationalProfileKey(
-                ProfileComponent.VIDEO,
-                profile_format,
-                f"video_{profile_format}",
-            )
-            with self.subTest(profile_format=profile_format):
-                self.assertEqual(
-                    expected_path,
-                    resolver.resolve_video_component(profile_key),
-                )
 
     def test_unimplemented_video_srt_profile_family_does_not_exist(self):
         self.assertFalse(Path("config/profiles/video_srt").exists())

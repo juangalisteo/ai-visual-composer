@@ -657,7 +657,7 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
                 "test_family",
             )
             cross_component = SubtitleProfileKey(
-                "imagen",
+                "guion",
                 "vertical",
                 "perfil_prueba",
                 "test_family",
@@ -805,35 +805,22 @@ class DynamicSubtitleDiscoveryPhase2Test(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "fuera de config/profiles"):
                 resolver.resolve(design_key)
 
-    def test_select_profile_routes_all_supported_scopes_to_active_selector(self):
+    def test_select_profile_asks_the_guion_profiles(self):
         controller = RunController()
-        expected = {
-            "script": ("guion", True),
-            "design_image": ("imagen", False),
-            "design_video": ("video", False),
-            "image": ("imagen", True),
-            "video": ("video", True),
-            "studio": ("studio", True),
-        }
 
         with patch.object(
             controller,
             "_select_profile_identity",
             side_effect=lambda component, **_: {"component": component.value},
         ) as selector:
-            for scope, (component, select_subtitles) in expected.items():
-                with self.subTest(scope=scope):
+            for select_subtitles in (True, False):
+                with self.subTest(select_subtitles=select_subtitles):
                     self.assertEqual(
-                        {"component": component}, controller.select_profile(scope)
+                        {"component": "guion"},
+                        controller.select_profile(select_subtitles=select_subtitles),
                     )
-
-        self.assertEqual(6, selector.call_count)
-        self.assertEqual(
-            [
-                ((ProfileComponent(component),), {"select_subtitles": select_subtitles})
-                for component, select_subtitles in expected.values()
-            ],
-            [(call.args, call.kwargs) for call in selector.call_args_list],
-        )
-        with self.assertRaisesRegex(ValueError, "Ámbito de perfil no soportado"):
-            controller.select_profile("unsupported")
+                    self.assertEqual((ProfileComponent.GUION,), selector.call_args.args)
+                    self.assertEqual(
+                        {"select_subtitles": select_subtitles},
+                        selector.call_args.kwargs,
+                    )

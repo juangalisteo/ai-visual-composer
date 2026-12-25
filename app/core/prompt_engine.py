@@ -1,14 +1,7 @@
-from app.core.script_length import (
-    DurationMargin,
-    ScriptLengthBudget,
-    ScriptRequest,
-    SpeechPacing,
-)
 from app.shared.prompt_library import PromptLibrary
 
 
 # Templates of prompts/ that assemble each request.
-SCRIPT_TEMPLATE = "templates/script.txt"
 STORYBOARD_TEMPLATE = "templates/storyboard.txt"
 STORYBOARD_SCENE_TEMPLATE = "templates/storyboard_scene.txt"
 STORYBOARD_EXAMPLE = "templates/storyboard_example.json"
@@ -30,77 +23,6 @@ class PromptEngine:
     ) -> str:
         return self.library.text(
             f"{category}/{name}.txt"
-        )
-
-    def build_script_request(
-        self,
-        topic: str,
-        profile: dict,
-        pacing: SpeechPacing,
-        margin: DurationMargin,
-    ) -> ScriptRequest:
-        """Prompt of a topic script and its length budget, as data.
-
-        ``pacing`` is the reading rate declared by the selected voice and
-        ``margin`` the accepted deviation declared in ``config/ai.json``.
-        """
-        topic = str(topic).strip()
-
-        if not topic:
-            raise ValueError(
-                "El tema del guion está vacío."
-            )
-
-        tone = profile["tone"]
-        format_type = profile["format"]
-        duration = int(profile["duration"])
-
-        length = ScriptLengthBudget.for_duration(
-            duration,
-            pacing,
-            margin,
-        )
-
-        tone_text = self.read_prompt_file(
-            "tones",
-            tone
-        )
-
-        task_text = self.read_prompt_file(
-            "tasks",
-            "script"
-        )
-
-        format_text = self.read_prompt_file(
-            "formats",
-            format_type
-        )
-
-        language_text = self.read_prompt_file(
-            "rules",
-            "language"
-        )
-
-        restrictions_text = self.read_prompt_file(
-            "rules",
-            "restrictions"
-        )
-
-        prompt = self.library.render(
-            SCRIPT_TEMPLATE,
-            tema=topic,
-            duracion=duration,
-            palabras=length.target_words,
-            tono=tone_text,
-            tarea=task_text,
-            formato=format_text,
-            idioma=language_text,
-            restricciones=restrictions_text,
-        ).strip()
-
-        return ScriptRequest(
-            prompt=prompt,
-            length=length,
         )
 
     def build_storyboard_prompt(

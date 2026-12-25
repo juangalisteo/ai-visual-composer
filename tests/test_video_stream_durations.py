@@ -102,8 +102,6 @@ def _build_context(root):
         ),
         media=SimpleNamespace(
             image_paths=tuple(images),
-            media_types=("image",) * 3,
-            media_durations=(None,) * 3,
             audio_path=audio,
             output_path=root / "final.mp4",
         ),

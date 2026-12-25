@@ -1,7 +1,6 @@
 import json
 from pathlib import Path
 
-from app.modules.standard.execution_coordinator import _resolve_single_video_operational_key
 from app.modules.studio.profile import StudioProfileLoader
 from app.shared.profile_identity import OperationalProfileKey
 from app.shared.profile_resolver import ProfileResolver
@@ -114,27 +113,3 @@ def test_m1_studio_baseline_uses_general_operational_payload():
     assert resolved.fps == 30
     assert "cue_policy" not in profile
     assert "render_style" not in profile
-
-
-def test_m1_guion_video_bridge_remains_explicit_and_unambiguous():
-    key = _resolve_single_video_operational_key(
-        ProfileResolver(),
-        "vertical",
-    )
-
-    assert _canonical_operational_identity(key) == (
-        "video", "vertical", "video_vertical",
-    )
-
-
-def test_m1_wan_i2v_remains_outside_operational_profile_contract():
-    video_key = OperationalProfileKey("video", "vertical", "video_vertical")
-    document = ProfileResolver().load_video_component(video_key)
-
-    assert document["kind"] == "video_component"
-    assert document["operational_profile_id"] == video_key.profile_id
-    assert document["format"] == video_key.format
-    assert "video_component" in document
-    assert "component" not in document
-    assert "family" not in document
-    assert "profile_id" not in document

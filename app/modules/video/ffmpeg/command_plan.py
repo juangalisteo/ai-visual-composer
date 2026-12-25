@@ -50,7 +50,6 @@ class CommandPlanBuilder:
         movflags,
         audio_duration,
         transition_duration,
-        media_types=(),
         overlay_inputs=(),
         visual_effect_inputs=(),
         overlay_loop_file=True,
@@ -70,7 +69,6 @@ class CommandPlanBuilder:
         inputs = list(
             self._media_inputs(
                 media_paths=images,
-                media_types=media_types,
                 fps=fps,
                 audio_duration=audio_duration,
                 transition_duration=transition_duration,
@@ -129,7 +127,6 @@ class CommandPlanBuilder:
     def _media_inputs(
         self,
         media_paths,
-        media_types,
         fps,
         audio_duration,
         transition_duration,
@@ -160,20 +157,6 @@ class CommandPlanBuilder:
                 "con los assets visuales."
             )
 
-        if not media_types:
-            media_types = tuple(
-                "image"
-                for _ in media_paths
-            )
-
-        if len(
-            media_types
-        ) != media_count:
-            raise ValueError(
-                "La cantidad de tipos de media no coincide "
-                "con los assets visuales."
-            )
-
         for index, media_path in enumerate(
             media_paths
         ):
@@ -188,42 +171,22 @@ class CommandPlanBuilder:
                     transition_duration
                 )
 
-            media_type = (
+            arguments = (
+                "-loop",
+                "1",
+                "-framerate",
                 str(
-                    media_types[
-                        index
-                    ]
+                    fps
+                ),
+                "-t",
+                f"{input_duration:.6f}",
+                "-i",
+                str(
+                    Path(
+                        media_path
+                    )
                 )
-                .strip()
-                .lower()
             )
-
-            if media_type == "video":
-                arguments = (
-                    "-i",
-                    str(
-                        Path(
-                            media_path
-                        )
-                    )
-                )
-            else:
-                arguments = (
-                    "-loop",
-                    "1",
-                    "-framerate",
-                    str(
-                        fps
-                    ),
-                    "-t",
-                    f"{input_duration:.6f}",
-                    "-i",
-                    str(
-                        Path(
-                            media_path
-                        )
-                    )
-                )
 
             yield FFmpegInputPlan(
                 arguments=arguments

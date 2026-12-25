@@ -15,14 +15,10 @@ class VideoComponentFactory:
         self,
         video_config
     ):
-        # A montage of video clips has no motion settings: its clips never
-        # reach the motion builder.
         motion_builder = (
             MotionBuilder(
                 video_config.motion
             )
-            if video_config.motion is not None
-            else None
         )
 
         transition_builder = (

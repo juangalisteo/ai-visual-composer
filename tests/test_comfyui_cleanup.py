@@ -1,6 +1,6 @@
 """The program deletes from ComfyUI only the files it left there (I5b, P7).
 
-Each image and each WAN clip leaves its files in a folder of its own job
+Each image leaves its files in a folder of its own job
 inside the ComfyUI folders of ``config/comfyui.json``. Once copied into the
 project, that job folder goes (and the empty folders above it the job
 created); nothing else in ComfyUI is touched. ``cleanup_after_copy`` false
@@ -16,21 +16,6 @@ import pytest
 
 from app.modules.images.backends import ComfyUIBackend
 from app.modules.images.backends.comfyui_backend import IMAGE_JOB_FOLDER
-from app.modules.video_component import (
-    BackendVideoPrompt,
-    ComfyUIVideoBackend,
-    ComfyUIVideoWorkflow,
-    WanIntermediateOutput,
-)
-from app.modules.video_component.contracts import (
-    ComfyUIInputRetention,
-    StagedComfyInput,
-    WanLosslessCapturePlan,
-)
-from app.modules.video_component.models import ComfyUIVideoBackendError
-from app.modules.video_component.lossless_frame_output import (
-    LosslessWanFrameOutput,
-)
 from app.shared import comfyui_files
 from app.shared.comfyui_files import (
     ComfyUICleanupSettings,
@@ -74,8 +59,8 @@ def _foreign_files(settings):
     foreign = (
         output / "ComfyUI_00001_.png",
         output / IMAGE_JOB_FOLDER / "test_other_job" / "scene_001_00001_.png",
-        output / "aivc_wan_lossless" / "test_other_job" / "frame_00001_.png",
-        settings.input_directory / "wan_i2v" / "test_other_job" / "source.png",
+        output / "aivc_flux" / "test_other_job" / "frame_00001_.png",
+        settings.input_directory / "aivc_kontext" / "test_other_job" / "source.png",
         settings.input_directory / "example.png",
     )
     for path in foreign:
@@ -114,8 +99,8 @@ def test_project_settings_clean_by_default():
             retry_attempts=5,
             retry_wait_seconds=1.0,
             pending_file=Path("logs/comfyui_pendientes.json"),
-            input_folders=("wan_i2v", "aivc_kontext"),
-            output_folders=("aivc_flux", "aivc_wan_lossless"),
+            input_folders=("aivc_kontext",),
+            output_folders=("aivc_flux",),
         ),
     )
 
@@ -576,16 +561,16 @@ def test_delete_output_also_deletes_what_was_noted_and_notes_what_is_busy(
 ):
     settings = _settings(tmp_path)
     (noted,) = _note(settings, f"{IMAGE_JOB_FOLDER}/test_job")
-    busy = settings.output_directory / "aivc_wan_lossless"
+    busy = settings.input_directory / "aivc_kontext"
     (busy / "test_job").mkdir(parents=True)
     real_rmtree = shutil.rmtree
 
-    def busy_lossless(path, *args, **kwargs):
-        if Path(path).name == "aivc_wan_lossless":
+    def busy_kontext(path, *args, **kwargs):
+        if Path(path).name == "aivc_kontext":
             raise PermissionError(32, "El archivo está en uso", str(path))
         return real_rmtree(path, *args, **kwargs)
 
-    monkeypatch.setattr(comfyui_files.shutil, "rmtree", busy_lossless)
+    monkeypatch.setattr(comfyui_files.shutil, "rmtree", busy_kontext)
     comfyui_files.clean_program_folders(settings)
 
     assert not noted.path.exists()
@@ -599,22 +584,9 @@ def test_the_program_folders_of_the_config_are_the_ones_the_code_uses():
     from app.modules.images.protagonist import KONTEXT_INPUT_FOLDER
 
     cleanup = load_comfyui_settings(REPOSITORY_ROOT / "config" / "comfyui.json").cleanup
-    sources = {
-        path: (REPOSITORY_ROOT / path).read_text(encoding="utf-8")
-        for path in (
-            "app/modules/video_component/comfyui_video_adapter.py",
-            "app/modules/video_component/comfyui_video_backend.py",
-        )
-    }
 
-    assert KONTEXT_INPUT_FOLDER in cleanup.input_folders
-    assert 'Path("wan_i2v")' in sources["app/modules/video_component/comfyui_video_backend.py"]
-    assert "wan_i2v" in cleanup.input_folders
-    assert IMAGE_JOB_FOLDER in cleanup.output_folders
-    assert 'f"aivc_wan_lossless/{job_id}/frame"' in sources[
-        "app/modules/video_component/comfyui_video_adapter.py"
-    ]
-    assert "aivc_wan_lossless" in cleanup.output_folders
+    assert cleanup.input_folders == (KONTEXT_INPUT_FOLDER,)
+    assert cleanup.output_folders == (IMAGE_JOB_FOLDER,)
 
 
 # --- Images (Flux) ----------------------------------------------------------
@@ -812,290 +784,6 @@ def test_the_real_flux_workflow_takes_the_job_prefix():
     assert saves == ["test_folder/scene_001"]
 
 
-# --- WAN clips --------------------------------------------------------------
-
-
-def _h264_workflow(source):
-    return ComfyUIVideoWorkflow(
-        workflow={
-            "load": {
-                "class_type": "LoadImage",
-                "inputs": {"image": "test-source.png"},
-            },
-        },
-        backend_prompt=BackendVideoPrompt(
-            source_image=source,
-            positive_prompt="test positive",
-            negative_prompt="test negative",
-            motion_summary="test motion",
-            intermediate_output=WanIntermediateOutput.SAVEVIDEO_H264,
-        ),
-        source_image_name="test-source.png",
-        output_prefix="test/clip_001",
-    )
-
-
-class _FakeComfyUIClip(ComfyUIVideoBackend):
-    def queue_prompt(self, workflow, client_id):
-        self.staged = (
-            self.comfyui_input_dir / workflow["load"]["inputs"]["image"]
-        )
-        self.staged_at_queue = self.staged.exists()
-        return "test-prompt"
-
-    def wait_for_video(self, prompt_id):
-        return {"filename": "clip.mp4", "subfolder": "", "type": "output"}
-
-    def download_video(self, video_info, output_dir, output_name):
-        output_path = Path(output_dir) / output_name
-        output_path.write_bytes(b"test-video")
-        return output_path
-
-
-def _clip(tmp_path, settings, backend_class=_FakeComfyUIClip, **kwargs):
-    source = tmp_path / "project" / "scene_001.png"
-    source.parent.mkdir(parents=True, exist_ok=True)
-    source.write_bytes(_png())
-    backend = backend_class(comfyui_settings=settings, **kwargs)
-    result = backend.generate(_h264_workflow(source), tmp_path / "project" / "clips")
-    return backend, source, result
-
-
-def test_the_comfyui_folders_come_from_the_settings(tmp_path):
-    settings = _settings(tmp_path)
-    backend = ComfyUIVideoBackend(comfyui_settings=settings)
-
-    assert backend.comfyui_input_dir == settings.input_directory
-    assert backend.comfyui_output_dir == settings.output_directory
-    assert backend.staging_retention is ComfyUIInputRetention.CLEANUP_ON_SUCCESS
-    assert (
-        ComfyUIVideoBackend(
-            comfyui_settings=_settings(tmp_path, cleanup=False)
-        ).staging_retention
-        is ComfyUIInputRetention.PRESERVE_ALWAYS
-    )
-
-
-def test_the_staged_source_copy_and_its_job_folder_go_after_the_clip(tmp_path):
-    settings = _settings(tmp_path)
-    foreign = _foreign_files(settings)
-    before = _tree(settings.input_directory)
-
-    backend, source, result = _clip(tmp_path, settings)
-
-    assert backend.staged_at_queue
-    assert not backend.staged.parent.exists()
-    assert _tree(settings.input_directory) == before
-    assert source.exists()
-    assert result.output_clip.read_bytes() == b"test-video"
-    assert all(path.exists() for path in foreign)
-
-
-def test_the_staging_folder_goes_when_the_clip_created_it(tmp_path):
-    settings = _settings(tmp_path)
-    settings.input_directory.mkdir(parents=True)
-
-    _clip(tmp_path, settings)
-
-    assert _tree(settings.input_directory) == []
-
-
-def test_the_cleanup_never_deletes_the_source_image(tmp_path):
-    settings = _settings(tmp_path)
-    job = settings.input_directory / "wan_i2v" / "test_job"
-    job.mkdir(parents=True)
-    source = job / "source.png"
-    source.write_bytes(_png())
-    staged = StagedComfyInput(
-        job_id="test_job",
-        source_path=source,
-        relative_input_name="wan_i2v/test_job/staged.png",
-        staged_path=job / "staged.png",
-        existing_folder=settings.input_directory,
-    )
-
-    with pytest.raises(ComfyUIVideoBackendError, match="imagen fuente original"):
-        ComfyUIVideoBackend(
-            comfyui_settings=settings,
-        )._cleanup_after_success(staged)
-
-    assert source.exists()
-
-
-def test_without_cleanup_the_staged_copy_stays(tmp_path):
-    settings = _settings(tmp_path, cleanup=False)
-
-    backend, _, _ = _clip(tmp_path, settings)
-
-    assert backend.staged.exists()
-
-
-def test_a_failed_staging_deletion_is_noted_and_keeps_the_clip(
-    tmp_path,
-    monkeypatch,
-    capsys,
-):
-    settings = _settings(tmp_path)
-
-    def failing_rmtree(path):
-        raise PermissionError(13, "Acceso denegado")
-
-    monkeypatch.setattr(comfyui_files.shutil, "rmtree", failing_rmtree)
-    backend, _, result = _clip(tmp_path, settings)
-
-    assert result.output_clip.exists()
-    assert backend.staged.exists()
-    assert _warnings(capsys) == []
-    assert _pending(settings) == [backend.staged.parent.as_posix()]
-
-
-class _Runner:
-    def run(self, command):
-        Path(command[-1]).write_bytes(b"test-ffv1")
-
-
-def _lossless_workflow(source, job_id="test_job"):
-    plan = WanLosslessCapturePlan(
-        job_id=job_id,
-        capture_node_id="capture",
-        output_prefix=f"aivc_wan_lossless/{job_id}/frame",
-        expected_frame_count=2,
-        width=2,
-        height=1,
-        fps=12,
-        bit_depth=8,
-    )
-    return plan, ComfyUIVideoWorkflow(
-        workflow={
-            "load": {"class_type": "LoadImage", "inputs": {"image": "x.png"}},
-            "capture": {"class_type": "SaveImage", "inputs": {}},
-        },
-        backend_prompt=BackendVideoPrompt(
-            source_image=source,
-            positive_prompt="test positive",
-            negative_prompt="",
-            motion_summary="test motion",
-            frames=2,
-            fps=12,
-            generation_width=2,
-            generation_height=1,
-            intermediate_output=WanIntermediateOutput.LOSSLESS_FFV1,
-        ),
-        source_image_name="x.png",
-        output_prefix="clip",
-        lossless_capture=plan,
-    )
-
-
-class _FakeComfyUILossless(ComfyUIVideoBackend):
-    """ComfyUI that saves the frames of the capture node, like SaveImage."""
-
-    def queue_prompt(self, workflow, client_id):
-        frames = self.comfyui_output_dir / "aivc_wan_lossless" / "test_job"
-        frames.mkdir(parents=True, exist_ok=True)
-        for index in (1, 2):
-            (frames / f"frame_{index:05d}_.png").write_bytes(_png())
-        self.frames = frames
-        return "test-prompt"
-
-    def _history(self, prompt_id):
-        return {
-            prompt_id: {
-                "outputs": {
-                    "capture": {
-                        "images": [
-                            {
-                                "filename": f"frame_{index:05d}_.png",
-                                "subfolder": "aivc_wan_lossless/test_job",
-                                "type": "output",
-                            }
-                            for index in (1, 2)
-                        ],
-                    },
-                },
-            },
-        }
-
-    def download_output_file(self, output_info, output_path):
-        self.frames_at_download = self.frames.is_dir()
-        Path(output_path).write_bytes(_png())
-        return Path(output_path)
-
-
-def _lossless_clip(tmp_path, settings):
-    source = tmp_path / "project" / "scene_001.png"
-    source.parent.mkdir(parents=True, exist_ok=True)
-    source.write_bytes(_png())
-    backend = _FakeComfyUILossless(
-        comfyui_settings=settings,
-        lossless_frame_output=LosslessWanFrameOutput(runner=_Runner()),
-    )
-    _, workflow = _lossless_workflow(source)
-    result = backend.generate(workflow, tmp_path / "project" / "clips", "scene_001.mp4")
-    return backend, result
-
-
-def test_the_wan_frames_go_from_comfyui_after_the_clip(tmp_path):
-    settings = _settings(tmp_path)
-    foreign = _foreign_files(settings)
-    before_output = _tree(settings.output_directory)
-    before_input = _tree(settings.input_directory)
-
-    backend, result = _lossless_clip(tmp_path, settings)
-
-    assert backend.frames_at_download
-    assert result.output_clip.read_bytes() == b"test-ffv1"
-    assert _tree(settings.output_directory) == before_output
-    assert _tree(settings.input_directory) == before_input
-    assert all(path.exists() for path in foreign)
-
-
-def test_nothing_of_the_clip_stays_in_comfyui(tmp_path):
-    settings = _settings(tmp_path)
-    settings.input_directory.mkdir(parents=True)
-    settings.output_directory.mkdir(parents=True)
-
-    _lossless_clip(tmp_path, settings)
-
-    assert _tree(settings.input_directory) == []
-    assert _tree(settings.output_directory) == []
-
-
-def test_without_cleanup_the_wan_frames_stay_in_comfyui(tmp_path):
-    settings = _settings(tmp_path, cleanup=False)
-
-    backend, result = _lossless_clip(tmp_path, settings)
-
-    assert result.output_clip.exists()
-    assert sorted(path.name for path in backend.frames.iterdir()) == [
-        "frame_00001_.png",
-        "frame_00002_.png",
-    ]
-
-
-def test_a_failed_frames_deletion_is_noted_and_keeps_the_clip(
-    tmp_path,
-    monkeypatch,
-    capsys,
-):
-    settings = _settings(tmp_path)
-    real_rmtree = shutil.rmtree
-
-    def failing_rmtree(path, *args, **kwargs):
-        if "aivc_wan_lossless" in Path(path).as_posix():
-            raise PermissionError(13, "Acceso denegado")
-        return real_rmtree(path, *args, **kwargs)
-
-    monkeypatch.setattr(comfyui_files.shutil, "rmtree", failing_rmtree)
-    backend, result = _lossless_clip(tmp_path, settings)
-
-    assert result.output_clip.exists()
-    assert backend.frames.is_dir()
-    assert _warnings(capsys) == []
-    (noted,) = _pending(settings)
-    assert noted.endswith("aivc_wan_lossless/test_job")
-
-
 # --- When the next video starts (main.py) ------------------------------------
 
 
@@ -1104,7 +792,6 @@ def test_the_next_video_with_comfyui_first_deletes_what_was_noted(monkeypatch):
 
     import main
     from app.core.execution_request import (
-        DesignExecutionRequest,
         StandardExecutionRequest,
         StudioExecutionRequest,
         TranslatorExecutionRequest,
@@ -1117,13 +804,12 @@ def test_the_next_video_with_comfyui_first_deletes_what_was_noted(monkeypatch):
 
     for route in (
         Mock(spec=StandardExecutionRequest),
-        Mock(spec=DesignExecutionRequest),
         Mock(spec=StudioExecutionRequest),
         Mock(spec=TranslatorExecutionRequest),
     ):
         main._clean_pending_comfyui_files(Mock(route=route))
 
-    assert cleaned.call_count == 2
+    assert cleaned.call_count == 1
     assert all(call.args == (settings,) for call in cleaned.call_args_list)
 
 

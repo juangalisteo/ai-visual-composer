@@ -38,8 +38,8 @@ class ImageManifestWriter:
         # PROTAGONISTA: Sí (J2): the character and portrait of a Kontext scene.
         if "protagonist" in prompt_metadata:
             entry["protagonist"] = prompt_metadata["protagonist"]
-        # PRV: the seed the accepted image was generated with (GUION, IMAGEN
-        # and VIDEO; DISEÑO does not record it).
+        # PRV: the seed the accepted image was generated with ; only
+        # with the seeds of a run).
         if "seed" in prompt_metadata:
             entry["seed"] = prompt_metadata["seed"]
         return entry

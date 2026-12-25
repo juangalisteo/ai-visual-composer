@@ -6,13 +6,11 @@ from unittest.mock import Mock, patch
 from app.core.execution_request import (
     STANDARD_PIPELINE_MODES,
     ApplicationExecutionRequest,
-    DesignExecutionRequest,
     StandardExecutionRequest,
     StudioExecutionRequest,
 )
 from app.core import start
 from app.modules.audio.tts_contracts import TtsPause
-from app.modules.design import DesignExecutionCoordinator
 from app.modules.images.run_seeds import RunSeeds
 from app.modules.standard import execution_coordinator as standard
 from app.modules.studio import StudioInputMode, StudioVideoAudioSrtPlan
@@ -75,16 +73,9 @@ def _telemetry():
     return telemetry
 
 
-def _standard_request(*, pipeline_mode="audio", visual_pipeline="image", **kwargs):
-    component = (
-        ProfileComponent.VIDEO
-        if visual_pipeline == "video"
-        else ProfileComponent.IMAGEN
-    )
+def _standard_request(*, pipeline_mode="audio", **kwargs):
     route = StandardExecutionRequest(
         pipeline_mode=pipeline_mode,
-        visual_pipeline=visual_pipeline,
-        script_source=kwargs.pop("script_source", "manual"),
         voice_config_id=kwargs.pop("voice_config_id", "piper_davefx"),
         music_category=kwargs.pop("music_category", None),
         overlays_mode=kwargs.pop("overlays_mode", "off"),
@@ -93,20 +84,20 @@ def _standard_request(*, pipeline_mode="audio", visual_pipeline="image", **kwarg
     return ApplicationExecutionRequest(
         project_name="typed bridge",
         overwrite_project=False,
-        operational_profile_key=_profile_key(component),
+        operational_profile_key=_profile_key(ProfileComponent.GUION),
         subtitle_profile_key=None,
         route=route,
     )
 
 
-def test_typed_standard_script_uses_request_source():
+def test_typed_standard_script_reads_the_script_of_the_owner():
     project = _project()
     config = Mock()
     config.get_ai_config.return_value = object()
     config.get_profile_config.return_value = object()
     prepared_script = SimpleNamespace(text="Texto manual")
     telemetry = _telemetry()
-    request = _standard_request(script_source="manual")
+    request = _standard_request()
 
     with patch.object(start, "ProjectManager", return_value=project) as projects, patch.object(
         start, "ConfigManager", return_value=config
@@ -122,7 +113,7 @@ def test_typed_standard_script_uses_request_source():
         result = start.run_application(request=request)
 
     assert result == project.script_path.return_value
-    assert execute.call_args.kwargs["source_mode"] == "manual"
+    assert execute.call_args.kwargs["input_script_path"] == Path("input/guion.txt")
     projects.assert_called_once_with(project_name=request.project_name)
     assert config_manager_class.call_args.kwargs["operational_profile_key"] is (
         request.operational_profile_key
@@ -289,9 +280,7 @@ def test_typed_standard_invents_the_new_protagonist_after_the_script_with_the_ru
     config.get_ai_config.return_value = ai_config
     config.get_profile_config.return_value = profile
     telemetry = _telemetry()
-    request = _standard_request(
-        pipeline_mode="full", visual_pipeline="video", new_protagonist=True
-    )
+    request = _standard_request(pipeline_mode="full", new_protagonist=True)
     character = SimpleNamespace(
         character_id="dummy_new_character",
         display_name="Persona nueva de prueba",
@@ -328,15 +317,7 @@ def test_typed_standard_invents_the_new_protagonist_after_the_script_with_the_ru
         standard, "StoryboardBuilder"
     ) as storyboard_builder, patch.object(
         standard, "ImageBuilder"
-    ) as image_builder, patch.object(
-        standard, "generate_video_clips", return_value=Path("clips.json")
-    ) as video_clips, patch.object(
-        standard, "build_public_video", return_value=Path("final.mp4")
-    ), patch.object(
-        standard,
-        "_resolve_single_video_operational_key",
-        return_value="dummy_key",
-    ), patch.object(standard, "VideoBuilder"):
+    ) as image_builder, patch.object(standard, "VideoBuilder"):
         writer_class.return_value.write.side_effect = (
             lambda *args, **kwargs: calls.append("protagonist") or character
         )
@@ -367,7 +348,6 @@ def test_typed_standard_invents_the_new_protagonist_after_the_script_with_the_ru
         seeds=run_seeds,
         protagonist=choice,
     )
-    assert video_clips.call_args.kwargs["seeds"] == run_seeds
     card = json.loads((tmp_path / "images" / "protagonista.json").read_text(encoding="utf-8"))
     assert card["description"] == "a dummy new description"
     output = capsys.readouterr().out
@@ -454,12 +434,10 @@ def test_typed_standard_uses_the_request_project_for_subtitle_artifacts():
     request = ApplicationExecutionRequest(
         project_name="typed bridge",
         overwrite_project=False,
-        operational_profile_key=_profile_key(ProfileComponent.IMAGEN),
+        operational_profile_key=_profile_key(ProfileComponent.GUION),
         subtitle_profile_key=subtitle_key,
         route=StandardExecutionRequest(
             pipeline_mode="full",
-            visual_pipeline="image",
-            script_source="manual",
             voice_config_id="piper_davefx",
         ),
     )
@@ -511,12 +489,10 @@ def _storyboard_build_options(pipeline_mode):
     request = ApplicationExecutionRequest(
         project_name="typed bridge",
         overwrite_project=False,
-        operational_profile_key=_profile_key(ProfileComponent.IMAGEN),
+        operational_profile_key=_profile_key(ProfileComponent.GUION),
         subtitle_profile_key=_subtitle_key(),
         route=StandardExecutionRequest(
             pipeline_mode=pipeline_mode,
-            visual_pipeline="image",
-            script_source="manual",
             voice_config_id="piper_davefx",
         ),
     )
@@ -664,12 +640,10 @@ def test_typed_standard_voice_requires_voice_config_id():
     request = ApplicationExecutionRequest(
         project_name="typed bridge",
         overwrite_project=False,
-        operational_profile_key=_profile_key(ProfileComponent.IMAGEN),
+        operational_profile_key=_profile_key(ProfileComponent.GUION),
         subtitle_profile_key=None,
         route=StandardExecutionRequest(
             pipeline_mode="audio",
-            visual_pipeline="image",
-            script_source="manual",
         ),
     )
 
@@ -692,96 +666,6 @@ def test_typed_standard_voice_requires_voice_config_id():
             raise AssertionError("La ruta estándar aceptó una voz sin voice_config_id.")
 
     voice_builder.assert_not_called()
-
-
-def test_typed_video_uses_request_visual_pipeline_and_operational_key():
-    project = _project()
-    config = Mock()
-    config.get_ai_config.return_value = object()
-    config.get_profile_config.return_value = object()
-    telemetry = _telemetry()
-    request = _standard_request(
-        pipeline_mode="full",
-        visual_pipeline="video",
-    )
-    manifest = Path("output/typed/video_clips_manifest.json")
-    final_video = Path("output/typed/video/final.mp4")
-
-    with patch.object(start, "ProjectManager", return_value=project), patch.object(
-        start, "ConfigManager", return_value=config
-    ) as config_manager_class, patch.object(
-        standard, "_required_builders", return_value={}
-    ), patch.object(
-        standard, "_pipeline_telemetry_artifacts", return_value=Mock()
-    ), patch.object(
-        start._STANDARD_EXECUTION_COORDINATOR, "_pipeline_telemetry", telemetry
-    ), patch.object(
-        standard.ScriptOperation, "execute", return_value=SimpleNamespace(text="Texto")
-    ), patch.object(
-        standard, "generate_video_clips", return_value=manifest
-    ) as generate_i2v, patch.object(
-        standard, "build_public_video", return_value=final_video
-    ), patch.object(standard, "VideoBuilder") as video_builder:
-        result = start.run_application(request=request)
-
-    assert result == final_video
-    assert generate_i2v.call_args.kwargs["profile_key"] is request.operational_profile_key
-    assert config_manager_class.call_args.kwargs["operational_profile_key"] is (
-        request.operational_profile_key
-    )
-    config.get_operational_profile_key.assert_not_called()
-    assert video_builder.call_args.kwargs["overlays_mode"] == "off"
-
-
-def test_typed_design_image_dispatches_only_to_design_image():
-    project = _project()
-    request = ApplicationExecutionRequest(
-        project_name="typed bridge",
-        overwrite_project=False,
-        operational_profile_key=_profile_key(ProfileComponent.IMAGEN),
-        subtitle_profile_key=None,
-        route=DesignExecutionRequest(mode="design_image", image_quality="rapida"),
-    )
-
-    with patch.object(start, "ProjectManager", return_value=project) as projects, patch.object(
-        DesignExecutionCoordinator, "run_image", return_value=Path("images.json")
-    ) as run_image, patch.object(DesignExecutionCoordinator, "run_video") as run_video:
-        result = start.run_application(request=request)
-
-    assert result == Path("images.json")
-    assert run_image.call_args.kwargs["project"] is project
-    assert run_image.call_args.kwargs["image_quality"] == "rapida"
-    projects.assert_called_once_with(project_name=request.project_name)
-    project.setup.assert_not_called()
-    run_video.assert_not_called()
-
-
-def test_typed_design_video_transports_the_existing_operational_key():
-    project = _project()
-    operational_profile_key = _profile_key(ProfileComponent.VIDEO)
-    request = ApplicationExecutionRequest(
-        project_name="typed bridge",
-        overwrite_project=False,
-        operational_profile_key=operational_profile_key,
-        subtitle_profile_key=None,
-        route=DesignExecutionRequest(mode="design_video", image_quality="normal"),
-    )
-
-    with patch.object(start, "ProjectManager", return_value=project) as projects, patch.object(
-        DesignExecutionCoordinator, "run_video", return_value=Path("scene_001.mkv")
-    ) as run_video:
-        result = start.run_application(request=request)
-
-    assert result == Path("scene_001.mkv")
-    assert run_video.call_args.kwargs["profile_key"] is operational_profile_key
-    assert run_video.call_args.kwargs["image_quality"] == "normal"
-    assert (
-        run_video.call_args.kwargs["config_manager"]
-        .get_operational_profile_key()
-        is operational_profile_key
-    )
-    projects.assert_called_once_with(project_name=request.project_name)
-    project.setup.assert_not_called()
 
 
 def test_typed_studio_standard_preserves_paths_and_subtitle_key():

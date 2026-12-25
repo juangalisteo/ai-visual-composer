@@ -22,7 +22,7 @@ from app.modules.subtitles.policies.timing import (
 from app.shared.operational_error import OperationalError
 
 
-COMPONENTS = ("studio", "guion", "imagen", "video")
+COMPONENTS = ("studio", "guion")
 STYLE = "config/profiles/{}/horizontal/aivc/subtitulos/aivc_modo_estandar.json"
 SPEECH = (
     "Hasta entonces no hay nada más que hablar. ¿Por qué? Porque no estás "

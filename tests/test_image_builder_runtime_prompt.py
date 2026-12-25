@@ -266,12 +266,12 @@ class ImageBuilderRuntimePromptTest(unittest.TestCase):
 
         for profile_path in (
             Path(
-                "config/profiles/imagen/horizontal/"
-                "perfil_imagen_horizontal.json"
+                "config/profiles/guion/horizontal/"
+                "perfil_guion_horizontal.json"
             ),
             Path(
-                "config/profiles/imagen/vertical/"
-                "perfil_imagen_vertical.json"
+                "config/profiles/guion/vertical/"
+                "perfil_guion_vertical.json"
             ),
         ):
             with self.subTest(

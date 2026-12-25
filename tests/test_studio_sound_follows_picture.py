@@ -113,7 +113,17 @@ def _streams(path):
 
 
 def _frames(path):
-    return MediaProbe.get_video_frame_count(path)
+    result = subprocess.run(
+        [
+            "ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
+            "-show_entries", "stream=nb_read_frames",
+            "-of", "default=noprint_wrappers=1:nokey=1", str(path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return int(result.stdout.strip())
 
 
 def _max_volume(path, start):

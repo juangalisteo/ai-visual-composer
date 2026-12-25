@@ -12,6 +12,7 @@ from app.core.execution_request import StandardExecutionRequest
 from app.core.prompt_engine import PromptEngine
 from app.modules.images.backends.comfyui_backend import ComfyUIBackend
 from app.modules.images.image_builder import ImageBuilder
+from app.modules.images.image_source import ImageSourceOption
 from app.modules.images.run_seeds import RunSeeds
 from app.modules.images.protagonist import (
     PROTAGONIST_REFERENCE_NAME,
@@ -640,8 +641,6 @@ def test_the_repository_menu_is_script_then_random_then_my_characters():
 def test_the_request_takes_one_protagonist_option_only():
     request = StandardExecutionRequest(
         pipeline_mode="full",
-        visual_pipeline="video",
-        script_source="manual",
         new_protagonist=True,
     )
 
@@ -649,16 +648,12 @@ def test_the_request_takes_one_protagonist_option_only():
     with pytest.raises(ValueError, match="una sola opción"):
         StandardExecutionRequest(
             pipeline_mode="full",
-            visual_pipeline="video",
-            script_source="manual",
             protagonist="dummy_character",
             new_protagonist=True,
         )
     with pytest.raises(TypeError, match="new_protagonist"):
         StandardExecutionRequest(
             pipeline_mode="full",
-            visual_pipeline="video",
-            script_source="manual",
             new_protagonist="yes",
         )
 
@@ -666,20 +661,16 @@ def test_the_request_takes_one_protagonist_option_only():
 def test_the_request_keeps_the_character_id_and_rejects_other_text():
     request = StandardExecutionRequest(
         pipeline_mode="full",
-        visual_pipeline="video",
-        script_source="manual",
         protagonist="dummy_character",
     )
 
     assert request.protagonist == "dummy_character"
     assert StandardExecutionRequest(
-        pipeline_mode="full", visual_pipeline="video", script_source="manual"
+        pipeline_mode="full",
     ).protagonist is None
     with pytest.raises(ValueError):
         StandardExecutionRequest(
             pipeline_mode="full",
-            visual_pipeline="video",
-            script_source="manual",
             protagonist="Personaje A",
         )
 
@@ -889,14 +880,17 @@ def test_the_menu_answer_reaches_the_request():
     from app.shared.profile_identity import OperationalProfileKey, ProfileComponent
 
     controller = RunController()
-    controller.select_visual_pipeline = Mock(return_value="video")
+    controller.select_visual_pipeline = Mock(return_value="script")
     controller.select_pipeline_mode = Mock(return_value="full")
     controller.select_profile = Mock(return_value={
-        "profile_key": OperationalProfileKey(ProfileComponent.VIDEO, "vertical", "dummy_profile"),
+        "profile_key": OperationalProfileKey(ProfileComponent.GUION, "vertical", "dummy_profile"),
         "subtitle_profile_key": None,
     })
     controller.select_voice_config = Mock(return_value="dummy_voice")
     controller.select_music_category = Mock(return_value=None)
+    controller.select_image_source = Mock(
+        return_value=ImageSourceOption(kind="generate", label="Generar con IA")
+    )
     controller.select_image_quality = Mock(return_value="normal")
     controller.select_protagonist = Mock(
         return_value=ProtagonistMenuOption(
@@ -927,10 +921,10 @@ def test_routes_without_a_final_video_do_not_ask_the_protagonist():
     from app.shared.profile_identity import OperationalProfileKey, ProfileComponent
 
     controller = RunController()
-    controller.select_visual_pipeline = Mock(return_value="video")
+    controller.select_visual_pipeline = Mock(return_value="script")
     controller.select_pipeline_mode = Mock(return_value="storyboard")
     controller.select_profile = Mock(return_value={
-        "profile_key": OperationalProfileKey(ProfileComponent.VIDEO, "vertical", "dummy_profile"),
+        "profile_key": OperationalProfileKey(ProfileComponent.GUION, "vertical", "dummy_profile"),
         "subtitle_profile_key": None,
     })
     controller.select_voice_config = Mock(return_value="dummy_voice")

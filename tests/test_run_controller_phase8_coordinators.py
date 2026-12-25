@@ -47,16 +47,16 @@ def test_profile_coordinators_compose_extracted_operational_and_subtitle_selecto
     profile_selection = Mock()
     subtitle_selection = Mock()
     operational_key = OperationalProfileKey(
-        "imagen",
+        "guion",
         "vertical",
-        "imagen_vertical",
+        "guion_vertical",
     )
     operational = {
-        "path": Path("config/profiles/imagen/vertical/perfil.json"),
+        "path": Path("config/profiles/guion/vertical/perfil.json"),
         "profile_key": operational_key,
     }
     subtitle_key = SubtitleProfileKey(
-        "imagen",
+        "guion",
         "vertical",
         "subtitle_fixture",
         "estandar",
@@ -72,19 +72,19 @@ def test_profile_coordinators_compose_extracted_operational_and_subtitle_selecto
     controller._print = writer
     controller._select_from_list = selector
 
-    result = controller.select_profile("image")
+    result = controller.select_profile()
 
     assert result is operational
     assert result["subtitle_profile_key"] is subtitle_key
     profile_selection.select_profile_identity.assert_called_once_with(
-        ProfileComponent.IMAGEN,
+        ProfileComponent.GUION,
         writer=writer,
         selector=selector,
         label=controller._label,
         order=controller._format_order,
     )
     subtitle_selection.select_profile_subtitle_profile.assert_called_once_with(
-        ProfileComponent.IMAGEN,
+        ProfileComponent.GUION,
         "vertical",
         writer=writer,
         selector=selector,
@@ -184,11 +184,11 @@ def test_profile_coordinator_can_skip_subtitle_selection():
     profile_selection = Mock()
     subtitle_selection = Mock()
     operational = {
-        "path": Path("config/profiles/imagen/vertical/perfil.json"),
+        "path": Path("config/profiles/guion/vertical/perfil.json"),
         "profile_key": OperationalProfileKey(
-            "imagen",
+            "guion",
             "vertical",
-            "imagen_vertical",
+            "guion_vertical",
         ),
     }
     profile_selection.select_profile_identity.return_value = operational
@@ -197,18 +197,18 @@ def test_profile_coordinator_can_skip_subtitle_selection():
         subtitle_selection=subtitle_selection,
     )
 
-    result = controller.select_profile("image", select_subtitles=False)
+    result = controller.select_profile(select_subtitles=False)
 
     assert result is operational
     assert "subtitle_profile_key" not in result
     subtitle_selection.select_profile_subtitle_profile.assert_not_called()
 
 
-def _standard_run_controller(*, visual_pipeline, pipeline_mode):
+def _standard_run_controller(*, pipeline_mode):
     profile_selection = Mock()
     subtitle_selection = Mock()
     operational_key = OperationalProfileKey(
-        "guion" if visual_pipeline == "script" else "imagen",
+        "guion",
         "horizontal",
         "dummy_profile",
     )
@@ -228,8 +228,7 @@ def _standard_run_controller(*, visual_pipeline, pipeline_mode):
         profile_selection=profile_selection,
         subtitle_selection=subtitle_selection,
     )
-    controller.select_visual_pipeline = Mock(return_value=visual_pipeline)
-    controller.select_script_destination = Mock(return_value="image")
+    controller.select_visual_pipeline = Mock(return_value="script")
     controller.select_pipeline_mode = Mock(return_value=pipeline_mode)
     controller.select_voice_config = Mock(return_value="test_voice")
     controller.select_music_category = Mock(return_value=None)
@@ -243,20 +242,11 @@ def _standard_run_controller(*, visual_pipeline, pipeline_mode):
 
 
 @pytest.mark.parametrize(
-    ("visual_pipeline", "pipeline_mode"),
-    (
-        ("script", "audio"),
-        ("script", "full_without_subtitles"),
-        ("image", "audio"),
-        ("video", "audio"),
-    ),
+    "pipeline_mode",
+    ("audio", "full_without_subtitles"),
 )
-def test_modes_without_subtitles_do_not_ask_subtitle_profile(
-    visual_pipeline,
-    pipeline_mode,
-):
+def test_modes_without_subtitles_do_not_ask_subtitle_profile(pipeline_mode):
     controller, subtitle_selection = _standard_run_controller(
-        visual_pipeline=visual_pipeline,
         pipeline_mode=pipeline_mode,
     )
 
@@ -273,7 +263,6 @@ def test_modes_without_subtitles_do_not_ask_subtitle_profile(
 )
 def test_modes_with_subtitles_still_ask_subtitle_profile(pipeline_mode):
     controller, subtitle_selection = _standard_run_controller(
-        visual_pipeline="script",
         pipeline_mode=pipeline_mode,
     )
 

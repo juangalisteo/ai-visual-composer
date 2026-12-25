@@ -6,6 +6,19 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ## [Sin publicar]
 
+### Eliminado
+
+- **IMAGEN, VIDEO y DISEÑO salen del programa.** El menú principal queda en
+  «1. Guion · 2. Studio · 3. Traductor». Ya no están el guion escrito por la IA a
+  partir de un tema (`input/tema.txt`), los clips de Wan ni la imagen o el clip
+  sueltos de DISEÑO (`input/guion_imagen.txt`, `input/guion_video.txt`). GUION
+  hace siempre un vídeo con imágenes («Generar con IA» o «Mis fotos»), así que ya
+  no pregunta DESTINO: después de Guion sale MODO. Sus demás menús, STUDIO y
+  TRADUCTOR no cambian. Salen también los perfiles `imagen` y `video`, el workflow
+  y los prompts de Wan, los prompts del guion y la sección `script` de
+  `config/ai.json`. La versión completa está en la
+  [Release v3.2.0](https://github.com/juangalisteo/ai-visual-composer/releases/tag/v3.2.0).
+
 ### Añadido
 
 - **«Mis fotos»: el vídeo con tus fotos en lugar de imágenes hechas con IA.**
@@ -270,7 +283,7 @@ protagonista que se mantiene igual en todas sus escenas.
   cambia a lo largo del clip (unos 240 s por clip en vez de 135). Si a ese
   tamaño Wan se queda sin memoria, esa escena va con su imagen y un zoom suave
   en vez de parar el vídeo. Se declara en `people` del documento Wan
-  ([ARCHITECTURE.md §17](docs/ARCHITECTURE.md#17-clips-de-vídeo-i2v)).
+  ([ARCHITECTURE.md §17](docs/ARCHITECTURE.md#17-limpieza-de-comfyui)).
 - **Familia de subtítulos PREMIUM** (solo vertical, en GUION, IMAGEN, VIDEO y
   STUDIO; la última del menú FAMILIA), con dos perfiles:
   - **«Negrita con contorno»**: Montserrat Black en MAYÚSCULAS, blanca con
@@ -646,7 +659,7 @@ los temporales se quedan dentro del proyecto. Licencia GPL-3.0 o posterior.
   `motion_intent_builder.py` a `prompts/video/motion.json` y
   `motion_storyboard_field.txt`; lo que llega a Wan no cambia. Si falta un
   archivo, un texto o un marcador, error de configuración con la ruta. Ver
-  [ARCHITECTURE.md §17](docs/ARCHITECTURE.md#17-clips-de-vídeo-i2v).
+  [ARCHITECTURE.md §17](docs/ARCHITECTURE.md#17-limpieza-de-comfyui).
 - Las restricciones de estabilidad de la imagen de origen de cada clip de Wan
   (conservar composición, geometría e identidad) pasan de
   `source_image_analysis.py` a `prompts/video/motion.json`

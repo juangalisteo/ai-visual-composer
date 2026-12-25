@@ -39,18 +39,18 @@ def test_root_operational_profile_is_discovered_and_resolved_by_canonical_key(
 def test_root_operational_profile_does_not_require_a_family_field(tmp_path):
     _write_root_profile(
         tmp_path,
-        component="imagen",
+        component="guion",
         profile_format="test_format",
         profile_id="test_profile",
     )
 
     descriptor = ProfileResolver(tmp_path).discover_operational_profiles(
-        "imagen",
+        "guion",
         "test_format",
     )[0]
 
     assert descriptor.key == OperationalProfileKey(
-        "imagen",
+        "guion",
         "test_format",
         "test_profile",
     )
@@ -100,17 +100,6 @@ def test_duplicate_root_profiles_are_never_selected_by_filesystem_order(tmp_path
 
     assert captured.value.context.family == "AMBIGUITY"
     assert isinstance(captured.value.__cause__, ValueError)
-
-
-def test_root_technical_wan_document_is_not_an_operational_profile():
-    descriptors = ProfileResolver().discover_operational_profiles(
-        "video",
-        "vertical",
-    )
-
-    assert tuple(descriptor.key.profile_id for descriptor in descriptors) == (
-        "video_vertical",
-    )
 
 
 def _write_root_profile(

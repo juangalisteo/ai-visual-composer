@@ -26,7 +26,7 @@ J3B_ZONES = [
     {"left": 0.85, "top": 0.3, "right": 1.0, "bottom": 0.8},
 ]
 OWN_ZONES = [{"left": 0.0, "top": 0.5, "right": 1.0, "bottom": 0.6}]
-COMPONENTS = ("guion", "imagen", "video", "studio")
+COMPONENTS = ("guion", "studio")
 PREMIUM = ("premium_negrita_contorno", "premium_cine_documental")
 
 

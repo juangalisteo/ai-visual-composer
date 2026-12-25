@@ -24,8 +24,6 @@ class VideoBuilderOrchestrationTest(
             media=SimpleNamespace(
                 output_path=Path(output_path),
                 image_paths=(),
-                media_types=(),
-                media_durations=(),
             ),
             timeline=SimpleNamespace()
         )
@@ -187,78 +185,11 @@ class VideoBuilderOrchestrationTest(
             audio_path="audio.mp3",
             subtitle_path="subtitles.srt",
             images_manifest_path="images.json",
-            video_clips_manifest_path=None,
             output_path="final.mp4"
         )
         self.assertNotIn(
             "overlays_mode",
             context_factory_class.call_args.kwargs,
-        )
-        filter_context.cleanup_temporary_subtitle.assert_called_once_with()
-
-    def test_build_accepts_video_clips_manifest_without_changing_api(
-        self
-    ):
-        context = self.make_context(
-            "final.mp4"
-        )
-        components = self.make_components()
-        artifacts = VideoBuildArtifacts(
-            filter_complex="[vout]",
-            command=[
-                "ffmpeg"
-            ]
-        )
-        filter_context = self.make_filter_context()
-
-        with patch(
-            "app.modules.video.video_builder"
-            ".VideoBuildContextFactory"
-        ) as context_factory_class, patch(
-            "app.modules.video.video_builder"
-            ".VideoComponentFactory"
-        ) as component_factory_class, patch(
-            "app.modules.video.video_builder"
-            ".VideoFilterContextFactory"
-        ) as filter_context_factory_class, patch(
-            "app.modules.video.video_builder"
-            ".VideoRenderService"
-        ) as render_service_class, patch(
-            "app.modules.video.video_builder"
-            ".FFmpegDiagnostics"
-        ):
-            context_factory_class.return_value.build.return_value = (
-                context
-            )
-            component_factory_class.return_value.create.return_value = (
-                components
-            )
-            filter_context_factory_class.return_value.build.return_value = (
-                filter_context
-            )
-            render_service_class.return_value.build_artifacts.return_value = (
-                artifacts
-            )
-
-            output = VideoBuilder().build(
-                audio_path="audio.mp3",
-                subtitle_path="subtitles.srt",
-                video_clips_manifest_path="video_clips.json",
-                output_path="final.mp4"
-            )
-
-        self.assertEqual(
-            Path(
-                "final.mp4"
-            ),
-            output
-        )
-        context_factory_class.return_value.build.assert_called_once_with(
-            audio_path="audio.mp3",
-            subtitle_path="subtitles.srt",
-            images_manifest_path=None,
-            video_clips_manifest_path="video_clips.json",
-            output_path="final.mp4"
         )
         filter_context.cleanup_temporary_subtitle.assert_called_once_with()
 
@@ -323,7 +254,6 @@ class VideoBuilderOrchestrationTest(
             audio_path="audio.mp3",
             subtitle_path="subtitles.srt",
             images_manifest_path="images.json",
-            video_clips_manifest_path=None,
             output_path="final.mp4",
             render_subtitles=False,
         )

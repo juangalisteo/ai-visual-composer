@@ -28,10 +28,6 @@ from tests.test_menu_helpers import MenuAnswers
 OPERATIONAL_PROFILE_IDS = {
     (ProfileComponent.GUION, "vertical"): "guion_vertical",
     (ProfileComponent.GUION, "horizontal"): "guion_horizontal",
-    (ProfileComponent.IMAGEN, "vertical"): "imagen_vertical",
-    (ProfileComponent.IMAGEN, "horizontal"): "imagen_horizontal",
-    (ProfileComponent.VIDEO, "vertical"): "video_vertical",
-    (ProfileComponent.VIDEO, "horizontal"): "video_horizontal",
     (ProfileComponent.STUDIO, "vertical"): "studio_vertical",
     (ProfileComponent.STUDIO, "horizontal"): "studio_horizontal",
 }
@@ -44,18 +40,6 @@ class ProfileIdentityResolverTest(unittest.TestCase):
         ),
         "guion_horizontal": Path(
             "config/profiles/guion/horizontal/perfil_guion_horizontal.json"
-        ),
-        "imagen_vertical": Path(
-            "config/profiles/imagen/vertical/perfil_imagen_vertical.json"
-        ),
-        "imagen_horizontal": Path(
-            "config/profiles/imagen/horizontal/perfil_imagen_horizontal.json"
-        ),
-        "video_vertical": Path(
-            "config/profiles/video/vertical/perfil_video_vertical.json"
-        ),
-        "video_horizontal": Path(
-            "config/profiles/video/horizontal/perfil_video_horizontal.json"
         ),
         "studio_vertical": Path(
             "config/profiles/studio/vertical/perfil_studio_vertical.json"
@@ -84,10 +68,10 @@ class ProfileIdentityResolverTest(unittest.TestCase):
 
     def test_accepts_opaque_profile_ids_across_contexts(self):
         opaque_cases = (
-            ("video", "vertical", "video_horizontal"),
-            ("imagen", "vertical", "video_vertical"),
+            ("studio", "vertical", "studio_horizontal"),
+            ("studio", "vertical", "guion_vertical"),
             ("guion", "horizontal", "guion_vertical"),
-            ("video", "horizontal", "unknown_profile"),
+            ("guion", "horizontal", "unknown_profile"),
         )
 
         for component, profile_format, profile_id in opaque_cases:
@@ -109,9 +93,9 @@ class ProfileIdentityResolverTest(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "Formato de perfil no soportado"):
             OperationalProfileKey(
-                "video",
+                "guion",
                 "formato invalido",
-                "video_vertical",
+                "guion_vertical",
             )
 
     def test_format_is_a_normalized_technical_id(self):
@@ -212,9 +196,9 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             legacy_path.write_text("{}", encoding="utf-8")
             resolver = ProfileResolver(directory)
             profile_key = OperationalProfileKey(
-                ProfileComponent.VIDEO,
+                ProfileComponent.GUION,
                 "vertical",
-                "video_vertical",
+                "guion_vertical",
             )
 
             with self.assertRaises(OperationalError) as caught:
@@ -303,12 +287,12 @@ class ProfileIdentityResolverTest(unittest.TestCase):
     def test_base_resolution_rejects_matching_id_with_wrong_context(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            target = root / "guion/vertical/wrong_context.json"
+            target = root / "studio/vertical/wrong_context.json"
             target.parent.mkdir(parents=True)
             target.write_text(
                 json.dumps(
                     {
-                        "component": "video",
+                        "component": "guion",
                         "format": "vertical",
                         "profile_id": "test_profile",
                     }
@@ -318,7 +302,7 @@ class ProfileIdentityResolverTest(unittest.TestCase):
 
             with self.assertRaises(OperationalError) as caught:
                 ProfileResolver(root).resolve_operational(
-                    OperationalProfileKey("guion", "vertical", "test_profile")
+                    OperationalProfileKey("studio", "vertical", "test_profile")
                 )
 
         self.assertEqual("PROFILE", caught.exception.context.family)
@@ -414,27 +398,6 @@ class ProfileIdentityResolverTest(unittest.TestCase):
     def test_profile_paths_catalog_no_longer_exists(self):
         self.assertFalse(hasattr(ProfileResolver, "_PROFILE_PATHS"))
 
-    def test_missing_official_wan_file_fails_without_legacy_fallback(self):
-        with tempfile.TemporaryDirectory() as directory:
-            legacy_path = Path(directory) / "video" / "vertical.json"
-            legacy_path.parent.mkdir(parents=True)
-            legacy_path.write_text("{}", encoding="utf-8")
-            resolver = ProfileResolver(directory)
-            profile_key = OperationalProfileKey(
-                ProfileComponent.VIDEO,
-                "vertical",
-                "video_vertical",
-            )
-
-            with self.assertRaises(OperationalError) as caught:
-                resolver.resolve_video_component(profile_key)
-
-        self.assertEqual("CONFIG", caught.exception.context.family)
-        self.assertEqual(
-            str(Path(directory) / "video" / "vertical"),
-            caught.exception.context.resource,
-        )
-
     def test_format_resolution_never_crosses_formats(self):
         for component in ProfileComponent:
             vertical_key = OperationalProfileKey(
@@ -484,10 +447,10 @@ class ProfileIdentityResolverTest(unittest.TestCase):
                 )
 
     def test_design_subtitle_family_needs_no_operational_profile(self):
-        root = Path("config/profiles/video/vertical/design")
+        root = Path("config/profiles/guion/vertical/design")
         self.assertFalse(any(root.glob("*.json")))
         descriptor = SubtitleProfileResolver().discover_profiles_for_family(
-            "video",
+            "guion",
             "vertical",
             "design",
         )[0]
@@ -496,23 +459,16 @@ class ProfileIdentityResolverTest(unittest.TestCase):
     def test_design_selector_uses_visible_labels_for_all_vertical_components(self):
         cases = {
             "script": ProfileComponent.GUION,
-            "image": ProfileComponent.IMAGEN,
-            "video": ProfileComponent.VIDEO,
-            "studio": ProfileComponent.STUDIO,
         }
         for scope, component in cases.items():
-            design = (
-                "Modo Conciencia | Podcast"
-                if component is ProfileComponent.STUDIO
-                else "Modo Conciencia | Palabra única"
-            )
+            design = "Modo Conciencia | Palabra única"
             answers = MenuAnswers("Vertical 9:16", "MODO CONCIENCIA", design)
             with (
                 self.subTest(scope=scope),
                 patch("builtins.input", side_effect=answers.input),
                 patch("builtins.print", side_effect=answers.print) as print_mock,
             ):
-                selected = RunController().select_profile(scope)
+                selected = RunController().select_profile()
 
             printed = "\n".join(
                 str(call.args[0]) for call in print_mock.call_args_list if call.args
@@ -526,56 +482,18 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             self.assertIn("2. ESTILO ESTÁNDAR", printed)
             self.assertNotIn("SYSTEM", printed)
 
-    def test_image_and_video_keep_distinct_identity_and_physical_files(self):
-        image_key = OperationalProfileKey(
-            ProfileComponent.IMAGEN,
-            "vertical",
-            "imagen_vertical",
-        )
-        video_key = OperationalProfileKey(
-            ProfileComponent.VIDEO,
-            "vertical",
-            "video_vertical",
-        )
-
-        self.assertNotEqual(image_key, video_key)
-        self.assertNotEqual(image_key.profile_id, video_key.profile_id)
-        self.assertNotEqual(
-            self.resolver.resolve_operational(image_key),
-            self.resolver.resolve_operational(video_key),
-        )
-
-    def test_wan_resolution_requires_video_identity(self):
-        image_key = OperationalProfileKey(
-            ProfileComponent.IMAGEN,
-            "vertical",
-            "imagen_vertical",
-        )
-        with self.assertRaisesRegex(ValueError, "solo pertenece al componente video"):
-            self.resolver.resolve_video_component(image_key)
-
     def test_design_uses_target_component_identity_without_becoming_component(self):
         self.assertNotIn("design", tuple(item.value for item in ProfileComponent))
         cases = (
             (
-                ProfileComponent.IMAGEN,
+                ProfileComponent.GUION,
                 "vertical",
-                "imagen_vertical",
+                "guion_vertical",
             ),
             (
-                ProfileComponent.IMAGEN,
+                ProfileComponent.GUION,
                 "horizontal",
-                "imagen_horizontal",
-            ),
-            (
-                ProfileComponent.VIDEO,
-                "vertical",
-                "video_vertical",
-            ),
-            (
-                ProfileComponent.VIDEO,
-                "horizontal",
-                "video_horizontal",
+                "guion_horizontal",
             ),
         )
         for component, profile_format, profile_id in cases:
@@ -615,7 +533,7 @@ class ProfileIdentityResolverTest(unittest.TestCase):
         design_key = (
             SubtitleProfileResolver()
             .discover_profiles_for_family(
-                "video",
+                "guion",
                 "vertical",
                 "design",
             )[0]
@@ -647,9 +565,9 @@ class ProfileIdentityResolverTest(unittest.TestCase):
 
     def test_external_profile_path_cannot_override_identity(self):
         profile_key = OperationalProfileKey(
-            ProfileComponent.VIDEO,
+            ProfileComponent.GUION,
             "vertical",
-            "video_vertical",
+            "guion_vertical",
         )
         with patch.dict(
             os.environ,
@@ -701,8 +619,6 @@ class ProfileIdentityResolverTest(unittest.TestCase):
     def test_run_controller_returns_structured_identity_for_main_routes(self):
         expected_components = {
             "script": ProfileComponent.GUION,
-            "image": ProfileComponent.IMAGEN,
-            "video": ProfileComponent.VIDEO,
         }
 
         for scope, expected_component in expected_components.items():
@@ -716,7 +632,7 @@ class ProfileIdentityResolverTest(unittest.TestCase):
                 patch("builtins.input", side_effect=answers.input),
                 patch("builtins.print", side_effect=answers.print),
             ):
-                selected = RunController().select_profile(scope)
+                selected = RunController().select_profile()
 
             self.assertEqual(expected_component, selected["profile_key"].component)
             self.assertEqual("vertical", selected["profile_key"].format)
@@ -732,11 +648,11 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             patch("builtins.input", side_effect=answers.input),
             patch("builtins.print", side_effect=answers.print) as print_mock,
         ):
-            selected = controller.select_profile("video")
+            selected = controller.select_profile()
 
         self.assertIsInstance(selected["profile_key"], OperationalProfileKey)
         self.assertEqual(
-            "video_vertical",
+            "guion_vertical",
             selected["profile_key"].profile_id,
         )
         self.assertEqual(
@@ -753,13 +669,13 @@ class ProfileIdentityResolverTest(unittest.TestCase):
     def test_run_controller_transports_selected_profile_key(self):
         controller = RunController()
         profile_key = OperationalProfileKey(
-            ProfileComponent.VIDEO,
+            ProfileComponent.GUION,
             "vertical",
-            "video_vertical",
+            "guion_vertical",
         )
 
         with (
-            patch.object(controller, "select_visual_pipeline", return_value="video"),
+            patch.object(controller, "select_visual_pipeline", return_value="script"),
             patch.object(controller, "select_pipeline_mode", return_value="audio"),
             patch.object(
                 controller,
@@ -778,10 +694,10 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             request = controller.run()
 
         self.assertEqual(
-            ProfileComponent.VIDEO, request.operational_profile_key.component
+            ProfileComponent.GUION, request.operational_profile_key.component
         )
         self.assertEqual("vertical", request.operational_profile_key.format)
-        self.assertEqual("video_vertical", request.operational_profile_key.profile_id)
+        self.assertEqual("guion_vertical", request.operational_profile_key.profile_id)
         self.assertNotIn("profile_path", vars(request))
         self.assertNotIn("profile_path", vars(request.route))
 
@@ -790,15 +706,13 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             project_name="profile identity",
             overwrite_project=False,
             operational_profile_key=OperationalProfileKey(
-                ProfileComponent.VIDEO,
+                ProfileComponent.GUION,
                 "vertical",
-                "video_vertical",
+                "guion_vertical",
             ),
             subtitle_profile_key=None,
             route=StandardExecutionRequest(
                 pipeline_mode="audio",
-                visual_pipeline="video",
-                script_source="generated",
                 voice_config_id="femenina",
                 music_category=None,
                 overlays_mode="off",
@@ -816,9 +730,9 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             self.assertNotIn("MC_PROFILE_PATH", os.environ)
             self.assertNotIn("MC_PROFILE_FAMILY", os.environ)
             profile_key = OperationalProfileKey(
-                ProfileComponent.VIDEO,
+                ProfileComponent.GUION,
                 "vertical",
-                "video_vertical",
+                "guion_vertical",
             )
             self.assertEqual(
                 self.resolver.load_operational(profile_key),
@@ -834,7 +748,7 @@ class ProfileIdentityResolverTest(unittest.TestCase):
 
     def test_main_transports_design_subtitle_identity_without_a_profile_path(self):
         subtitle_profile_key = SubtitleProfileKey(
-            "imagen",
+            "guion",
             "vertical",
             "modo_conciencia_palabra_unica",
             "design",
@@ -843,15 +757,13 @@ class ProfileIdentityResolverTest(unittest.TestCase):
             project_name="design identity",
             overwrite_project=False,
             operational_profile_key=OperationalProfileKey(
-                ProfileComponent.IMAGEN,
+                ProfileComponent.GUION,
                 "vertical",
-                "imagen_vertical",
+                "guion_vertical",
             ),
             subtitle_profile_key=subtitle_profile_key,
             route=StandardExecutionRequest(
                 pipeline_mode="audio",
-                visual_pipeline="image",
-                script_source="generated",
                 voice_config_id=None,
                 music_category=None,
                 overlays_mode="off",

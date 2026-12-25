@@ -10,7 +10,6 @@ import pytest
 
 from app.controllers.interaction.common_options import CommonOptions
 from app.core.execution_request import (
-    DesignExecutionRequest,
     StandardExecutionRequest,
 )
 from app.managers.pipeline_summary import PipelineSummary
@@ -395,15 +394,13 @@ def test_the_project_menu_reads_like_the_other_questions():
 def test_the_requests_carry_a_technical_id():
     standard = StandardExecutionRequest(
         pipeline_mode="full",
-        visual_pipeline="image",
-        script_source="generated",
         image_quality="Test_Fast",
     )
 
     assert standard.image_quality == "test_fast"
-    assert DesignExecutionRequest(mode="design_image").image_quality is None
+    assert StandardExecutionRequest(pipeline_mode="full").image_quality is None
     with pytest.raises(ValueError, match="image_quality"):
-        DesignExecutionRequest(mode="design_image", image_quality="no válida")
+        StandardExecutionRequest(pipeline_mode="full", image_quality="no válida")
 
 
 def _builder(tmp_path, image_quality, backend=None):

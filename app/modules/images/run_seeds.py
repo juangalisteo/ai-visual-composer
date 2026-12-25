@@ -1,17 +1,15 @@
-"""Seeds of one GUION, IMAGEN or VIDEO run (PRV).
+"""Seeds of one GUION run (PRV).
 
 The ``images`` block of the operational profile declares ``seed_mode``:
 
 - ``"random"``: the run draws ONE seed when it starts and every other seed
   comes from it. Scene N (Flux or Kontext) is generated with seed + N, the
   protagonist portrait with the seed itself (scene 0), the quality retries
-  start from it and the WAN clip of scene N takes seed + N. Two runs of the
-  same script are different; the same seed repeats a run.
+  start from it. Two runs of the same script are different; the same seed
+  repeats a run.
 - ``"fixed"``: as before PRV. Scene N takes ``images.seed`` + N, the portrait
   the ``reference_seed`` of its character, the quality retries their own
-  seeds and WAN what its own profile declares.
-
-DISEÑO does not use this: its images keep ``images.seed``.
+  seeds.
 """
 
 from dataclasses import dataclass
@@ -22,13 +20,13 @@ from app.shared.operational_error import create_operational_error
 
 SEED_MODES = ("random", "fixed")
 # Upper bound (excluded) of a drawn seed: an integer every JSON reader keeps
-# exact, with room for seed + scene number in Flux and WAN.
+# exact, with room for seed + scene number in Flux.
 RANDOM_SEED_LIMIT = 2 ** 52
 
 
 @dataclass(frozen=True)
 class RunSeeds:
-    """The seeds one run generates its images and clips with."""
+    """The seeds one run generates its images with."""
 
     mode: str
     # Seed of scene N = image_base + N (Flux and Kontext).
@@ -49,12 +47,6 @@ class RunSeeds:
         if self.drawn:
             return self.scene_seed(0)
         return character.reference_seed
-
-    def clip_seed(self, scene_number):
-        """Seed of the WAN clip of a scene; None: what the WAN profile says."""
-        if self.drawn:
-            return self.scene_seed(scene_number)
-        return None
 
     def describe(self):
         """Text of the record and of the summary."""

@@ -1,1 +1,0 @@
-preserve_storyboard_{campo}: {valor}

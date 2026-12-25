@@ -205,22 +205,14 @@ def test_project_voices_declare_chatterbox_carlfm_davefx_alex_and_dora_in_that_o
 
 
 @pytest.mark.parametrize(
-    ("visual_pipeline", "pipeline_mode"),
-    (
-        ("script", "full"),
-        ("script", "audio"),
-        ("image", "full"),
-        ("video", "full"),
-    ),
+    "pipeline_mode",
+    ("full", "audio"),
 )
-def test_voice_menu_is_the_same_wherever_a_voice_is_chosen(
-    visual_pipeline, pipeline_mode
-):
+def test_voice_menu_is_the_same_wherever_a_voice_is_chosen(pipeline_mode):
     terminal = MenuAnswers("Chatterbox (natural, GPU)")
     controller = RunController(terminal=terminal)
-    controller.select_visual_pipeline = Mock(return_value=visual_pipeline)
+    controller.select_visual_pipeline = Mock(return_value="script")
     controller.select_pipeline_mode = Mock(return_value=pipeline_mode)
-    controller.select_script_destination = Mock(return_value="video")
     controller.select_profile = Mock(
         return_value={"profile_key": _operational_key(), "subtitle_profile_key": None}
     )

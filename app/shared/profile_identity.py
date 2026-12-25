@@ -5,8 +5,6 @@ import re
 
 class ProfileComponent(str, Enum):
     GUION = "guion"
-    IMAGEN = "imagen"
-    VIDEO = "video"
     STUDIO = "studio"
 
 

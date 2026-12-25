@@ -56,8 +56,6 @@ class VoiceTimingAdapterTest(unittest.TestCase):
             "start.py",
             "display_name",
             "guion",
-            "imagen",
-            "video",
         ):
             self.assertNotIn(forbidden, source)
 

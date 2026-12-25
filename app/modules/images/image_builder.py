@@ -85,9 +85,9 @@ class ImageBuilder:
     ):
         self.comfyui_url = comfyui_url
 
-        # RunSeeds of a GUION, IMAGEN or VIDEO run (PRV): the seeds of its
-        # scenes, portrait and quality retries, recorded in the manifest.
-        # None (DISEÑO): images.seed of the profile, as always.
+        # RunSeeds of a GUION run (PRV): the seeds of its scenes, portrait and
+        # quality retries, recorded in the manifest. None (certification/):
+        # images.seed of the profile, as always.
         self.seeds = seeds
 
         # ProtagonistChoice of PROTAGONISTA: Sí (J2); None: every scene with

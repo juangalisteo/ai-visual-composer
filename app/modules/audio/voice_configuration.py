@@ -5,10 +5,10 @@ backend nor performs synthesis.
 """
 
 from dataclasses import dataclass
+import math
 from types import MappingProxyType
 from typing import Mapping
 
-from app.core.script_length import SpeechPacing
 from app.modules.audio.loudness import LoudnessTarget, parse_loudness
 from app.modules.audio.tts_contracts import (
     ResolvedTtsVoice,
@@ -28,7 +28,7 @@ _PROSODY_FIELDS = (
 _OPTIONAL_PROSODY_FIELDS = frozenset(
     {"sentence_pause_seconds", "paragraph_pause_seconds"}
 )
-# Measured reading rate; needed only to size a script generated from a topic.
+# Measured reading rate of the voice.
 _PACING_FIELDS = (
     "letters_per_second",
     "words_per_second",
@@ -49,6 +49,34 @@ _VOICE_CONFIGURATION_FIELDS = frozenset(
         "loudness",
     }
 )
+
+
+def _positive_number(value, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TypeError(f"{name} debe ser un número.")
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{name} debe ser un número mayor que cero.")
+    return float(value)
+
+
+@dataclass(frozen=True)
+class SpeechPacing:
+    """Reading rate measured for one voice and declared in its voice document."""
+
+    letters_per_second: float
+    words_per_second: float
+
+    def __post_init__(self):
+        object.__setattr__(
+            self,
+            "letters_per_second",
+            _positive_number(self.letters_per_second, "letters_per_second"),
+        )
+        object.__setattr__(
+            self,
+            "words_per_second",
+            _positive_number(self.words_per_second, "words_per_second"),
+        )
 
 
 @dataclass(frozen=True)

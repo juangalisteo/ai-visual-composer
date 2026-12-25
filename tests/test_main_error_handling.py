@@ -12,7 +12,7 @@ from app.controllers.run_controller import RunController
 from app.core import start
 from app.core.execution_request import (
     ApplicationExecutionRequest,
-    DesignExecutionRequest,
+    StandardExecutionRequest,
     StudioExecutionRequest,
 )
 from app.modules.script import ScriptPreparationService
@@ -34,17 +34,17 @@ from app.shared.profile_identity import OperationalProfileKey
 
 class MainErrorHandlingTest(unittest.TestCase):
 
-    def design_request(self, project_name="error test", overwrite_project=False):
+    def guion_request(self, project_name="error test", overwrite_project=False):
         return ApplicationExecutionRequest(
             project_name=project_name,
             overwrite_project=overwrite_project,
             operational_profile_key=OperationalProfileKey(
-                "video",
+                "guion",
                 "vertical",
-                "video_vertical",
+                "guion_vertical",
             ),
             subtitle_profile_key=None,
-            route=DesignExecutionRequest(mode="design_video"),
+            route=StandardExecutionRequest(pipeline_mode="full"),
         )
 
     def studio_request(self, input_mode, project_name="error test"):
@@ -61,16 +61,16 @@ class MainErrorHandlingTest(unittest.TestCase):
         )
 
     def test_external_operational_error_is_user_visible_without_traceback(self):
-        request = self.design_request()
+        request = self.guion_request()
         error = OperationalError(
             ErrorContext(
                 family="EXTERNAL_SERVICE",
                 severity=ErrorSeverity.FATAL_OPERATIONAL,
-                user_message="La interpretación visual no pudo completarse.",
+                user_message="El servicio externo no pudo completarse.",
                 exit_kind=ExitKind.OPERATIONAL_ERROR,
-                operation="Interpretar diseño visual",
+                operation="Usar el servicio de prueba",
                 recommended_action="Comprueba el proveedor e inténtalo de nuevo.",
-                technical_metadata={"service": "visual_design"},
+                technical_metadata={"service": "test_service"},
             )
         )
 
@@ -96,8 +96,8 @@ class MainErrorHandlingTest(unittest.TestCase):
         )
         print_mock.assert_called_once_with(
             "ERROR\n"
-            "La interpretación visual no pudo completarse.\n"
-            "Operación: Interpretar diseño visual\n"
+            "El servicio externo no pudo completarse.\n"
+            "Operación: Usar el servicio de prueba\n"
             "Acción recomendada: Comprueba el proveedor e inténtalo de nuevo."
         )
 
@@ -120,7 +120,7 @@ class MainErrorHandlingTest(unittest.TestCase):
             "main.run_application",
             side_effect=OperationalError(context),
         ), patch("builtins.print") as print_mock:
-            controller_mock.return_value.run.return_value = self.design_request()
+            controller_mock.return_value.run.return_value = self.guion_request()
 
             result = main.main()
 
@@ -137,7 +137,7 @@ class MainErrorHandlingTest(unittest.TestCase):
         self.assertNotIn("Traceback", print_mock.call_args.args[0])
 
     def test_manual_review_validation_is_visible_without_internal_traceback(self):
-        request = self.design_request()
+        request = self.guion_request()
         error = OperationalError(
             ErrorContext(
                 family="VALIDATION",
@@ -214,15 +214,15 @@ class MainErrorHandlingTest(unittest.TestCase):
             with patch("main.RunController") as controller_mock, patch(
                 "main.run_application", side_effect=KeyboardInterrupt
             ) as run_application_mock, patch("builtins.print") as print_mock:
-                controller_mock.return_value.run.return_value = self.design_request()
+                controller_mock.return_value.run.return_value = self.guion_request()
 
                 result = main.main()
 
             self.assertEqual(130, result)
             run_application_mock.assert_called_once()
             self.assertEqual(
-                "design_video",
-                run_application_mock.call_args.kwargs["request"].route.mode,
+                "full",
+                run_application_mock.call_args.kwargs["request"].route.pipeline_mode,
             )
             self.assertTrue(os.path.exists(artifact))
             output = print_mock.call_args.args[0]
@@ -299,7 +299,7 @@ class MainErrorHandlingTest(unittest.TestCase):
         ), patch(
             "builtins.print"
         ) as print_mock:
-            controller_mock.return_value.run.return_value = self.design_request()
+            controller_mock.return_value.run.return_value = self.guion_request()
             presenter_mock.return_value.present_context.return_value.text = (
                 "ERROR INTERNO\nSe produjo un error interno inesperado."
             )
@@ -327,7 +327,7 @@ class MainErrorHandlingTest(unittest.TestCase):
             "main.write_internal_error_log",
             return_value=None,
         ), patch("builtins.print") as print_mock:
-            controller_mock.return_value.run.return_value = self.design_request()
+            controller_mock.return_value.run.return_value = self.guion_request()
 
             result = main.main()
 
@@ -350,7 +350,7 @@ class MainErrorHandlingTest(unittest.TestCase):
         ), patch("main._clean_pending_comfyui_files"), patch(
             "builtins.print"
         ) as print_mock:
-            controller_mock.return_value.run.return_value = self.design_request()
+            controller_mock.return_value.run.return_value = self.guion_request()
             result = main.main()
         return result, print_mock.call_args.args[0]
 
@@ -705,12 +705,8 @@ class MainErrorHandlingTest(unittest.TestCase):
             def prepare_empty_script(request):
                 ScriptPreparationService().prepare(
                     builders={"script": True},
-                    ai_config={},
-                    profile={},
                     input_script_path=input_script,
-                    input_topic_path=Path(directory) / "tema.txt",
                     output_script_path=Path(directory) / "salida.txt",
-                    source_mode="manual",
                 )
 
             with patch.dict(os.environ, {}, clear=True), patch(
@@ -719,7 +715,7 @@ class MainErrorHandlingTest(unittest.TestCase):
                 "main.run_application",
                 side_effect=prepare_empty_script,
             ), patch("builtins.print") as print_mock:
-                controller_mock.return_value.run.return_value = self.design_request()
+                controller_mock.return_value.run.return_value = self.guion_request()
 
                 result = main.main()
 
@@ -733,7 +729,7 @@ class MainErrorHandlingTest(unittest.TestCase):
         )
 
     def test_output_reset_blocked_error_stops_pipeline_cleanly(self):
-        request = self.design_request(
+        request = self.guion_request(
             project_name="blocked output",
             overwrite_project=True,
         )
@@ -770,7 +766,7 @@ class MainErrorHandlingTest(unittest.TestCase):
         )
 
     def test_output_reset_normal_path_continues_to_runtime(self):
-        request = self.design_request(
+        request = self.guion_request(
             project_name="reset output",
             overwrite_project=True,
         )
@@ -790,8 +786,8 @@ class MainErrorHandlingTest(unittest.TestCase):
         )
         run_application_mock.assert_called_once()
         self.assertEqual(
-            "design_video",
-            run_application_mock.call_args.kwargs["request"].route.mode,
+            "full",
+            run_application_mock.call_args.kwargs["request"].route.pipeline_mode,
         )
 
 

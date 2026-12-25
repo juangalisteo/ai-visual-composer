@@ -147,8 +147,8 @@ class ScriptComponentProfilesTest(
 
         self.assertEqual(
             Path(
-                "config/profiles/imagen/vertical/"
-                "perfil_imagen_vertical.json"
+                "config/profiles/guion/vertical/"
+                "perfil_guion_vertical.json"
             ),
             selected["path"]
         )

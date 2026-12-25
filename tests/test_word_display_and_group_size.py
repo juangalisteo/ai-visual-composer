@@ -97,7 +97,7 @@ def test_words_of_no_length_at_the_same_time_are_shown():
     assert all(end - start >= 0.2 - 1e-9 for start, end, _ in cues)
 
 
-@pytest.mark.parametrize("component", ["studio", "guion", "imagen", "video"])
+@pytest.mark.parametrize("component", ["studio", "guion"])
 def test_the_four_single_word_styles_have_the_minimum(component):
     policy = _policy(component)
 

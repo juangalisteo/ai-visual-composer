@@ -33,16 +33,15 @@
 
 ## Qué hace
 
-A partir de un guion, un tema o una descripción visual, AI Visual Composer genera voz, subtítulos, imágenes o clips de vídeo y compone el vídeo final; también termina material propio ya grabado y dobla al español vídeos en inglés.
+A partir de un guion, AI Visual Composer genera voz, subtítulos e imágenes (o usa tus fotos) y compone el vídeo final; también termina material propio ya grabado y dobla al español vídeos en inglés.
 
 | Componente | Qué hace |
 |---|---|
-| **GUION** | Parte de un texto completo escrito por el usuario y lo convierte en un proyecto de Imagen o de Video. |
-| **IMAGEN** | A partir de un tema o una idea, escribe el guion con IA y genera el vídeo con imágenes generadas. |
-| **VIDEO** | Igual que IMAGEN, pero convierte cada imagen en un clip (imagen a vídeo) antes de componer el vídeo final. |
-| **DISEÑO** | Dentro de GUION, genera una sola imagen o un solo clip a partir de una descripción visual directa, sin voz ni subtítulos. |
+| **GUION** | Narra un texto escrito por ti y lo convierte en un vídeo con imágenes generadas con IA o con tus fotos, con música, subtítulos, overlays e intro/outro. |
 | **STUDIO** | Termina material propio ya grabado (vídeo, audio o SRT): transcribe, pinta subtítulos, cambia el audio, añade intro/outro, monta varios vídeos o exporta un SRT. |
 | **TRADUCTOR** | Dobla al español un vídeo ajeno que habla en inglés: lo transcribe, traduce cada frase con IA en local y la lee con la voz elegida en su sitio, con subtítulos en español si los pides. Ver [START.md §8](docs/START.md#8-traductor). |
+
+La versión completa, con VIDEO (clips generados a partir de las imágenes), IMAGEN (guion escrito por la IA a partir de un tema) y DISEÑO, está en la [Release v3.2.0](https://github.com/juangalisteo/ai-visual-composer/releases/tag/v3.2.0).
 
 ## Formatos
 
@@ -52,7 +51,7 @@ En horizontal, los subtítulos llevan siempre el estilo por defecto del sistema,
 
 ## Requisitos e instalación
 
-Windows 10 u 11, Python 3.13 y FFmpeg; además, según la ruta que uses, Ollama, ComfyUI (Flux y Wan), Piper (o Chatterbox y Kokoro, cada uno con su propio entorno) y Whisper en local. Guía completa, paso a paso: **[INSTALL.md](docs/INSTALL.md)**.
+Windows 10 u 11, Python 3.13 y FFmpeg; además, según la ruta que uses, Ollama, ComfyUI (Flux), Piper (o Chatterbox y Kokoro, cada uno con su propio entorno) y Whisper en local. Guía completa, paso a paso: **[INSTALL.md](docs/INSTALL.md)**.
 
 ## Uso
 
@@ -68,7 +67,7 @@ Qué pregunta cada menú, qué archivo va en cada carpeta de `input/` y dónde s
 
 - **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** — cómo está construido por dentro.
 - **[SUBTITLES.md](docs/SUBTITLES.md)** — familias y perfiles de subtítulos.
-- **[VOICEOVER.md](docs/VOICEOVER.md)** — voces, ritmo y duración del guion generado.
+- **[VOICEOVER.md](docs/VOICEOVER.md)** — voces, ritmo y duración de la lectura.
 - **[ROADMAP.md](docs/ROADMAP.md)** — estado actual y próximas etapas.
 
 ## Estructura del proyecto
@@ -77,11 +76,11 @@ Qué pregunta cada menú, qué archivo va en cada carpeta de `input/` y dónde s
 AI_VISUAL_COMPOSER
 ├── app/              Código de la aplicación: menús, coordinadores, builders y servicios
 ├── assets/           Fuentes Anton, Oswald, Poppins, Montserrat y Playfair; la música y los overlays los pone cada persona
-├── certification/    Comprobaciones de certificación real de imagen y vídeo
+├── certification/    Comprobaciones de certificación real de imagen
 ├── config/           Formatos, perfiles operacionales y de subtítulos, workflows de ComfyUI
 ├── docs/             Toda la documentación del proyecto
-├── input/            Guion, tema y material de STUDIO y del TRADUCTOR que aporta el usuario
-├── prompts/          Textos de los prompts de guion, storyboard, imagen y vídeo
+├── input/            Guion y material de STUDIO y del TRADUCTOR que aporta el usuario
+├── prompts/          Textos de los prompts de storyboard, imagen y traducción
 ├── tests/            Pruebas automáticas (pytest)
 ├── tools/            Utilidades de desarrollo
 ├── main.py           Punto de arranque del programa
@@ -96,8 +95,8 @@ Las reglas para los agentes de IA que colaboran en el desarrollo están en [AGEN
 |---|---|
 | **Python** | Lenguaje de la aplicación |
 | **FFmpeg / FFprobe** | Procesado, inspección y composición final de audio y vídeo |
-| **Ollama** | Modelo de lenguaje local: guion, storyboard, dirección cinematográfica y traducción |
-| **ComfyUI** (Flux + Wan) | Generación de imágenes y de clips imagen a vídeo (I2V) |
+| **Ollama** | Modelo de lenguaje local: storyboard, personajes y traducción |
+| **ComfyUI** (Flux) | Generación de imágenes |
 | **Piper** | Síntesis de voz local |
 | **Chatterbox Multilingual** (Resemble AI) | Voz local más natural, en la GPU; también lee con una voz clonada de una grabación (`assets/voces_clonadas/`). Licencia MIT; proyecto retirado (sin mantenimiento desde agosto de 2026); cada audio lleva una marca de agua inaudible (Perth). Ver [VOICEOVER.md §9](docs/VOICEOVER.md#9-licencias-de-las-voces) |
 | **Kokoro** (hexgrad) | Voz local natural y ligera (Alex y Dora), en la GPU o en el procesador. Licencia Apache-2.0 (código y pesos). Ver [VOICEOVER.md §9](docs/VOICEOVER.md#9-licencias-de-las-voces) |

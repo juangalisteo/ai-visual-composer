@@ -14,7 +14,7 @@ from app.managers.font_manager import FontManager
 from app.modules.video.config.loaders.subtitle_loader import SubtitleConfigLoader
 from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 
-COMPONENTS = ("guion", "imagen", "video", "studio")
+COMPONENTS = ("guion", "studio")
 FAMILY = "premium"
 
 

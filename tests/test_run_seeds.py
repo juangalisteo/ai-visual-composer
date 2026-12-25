@@ -36,7 +36,6 @@ def test_random_draws_one_seed_and_every_seed_comes_from_it():
     assert seeds.drawn
     assert [seeds.scene_seed(number) for number in (1, 2, 3)] == [78, 79, 80]
     assert seeds.portrait_seed(SimpleNamespace(reference_seed=5)) == 77
-    assert seeds.clip_seed(4) == 81
 
 
 def test_random_draws_a_new_seed_in_each_run():
@@ -65,7 +64,6 @@ def test_fixed_keeps_the_seeds_of_always():
     assert not seeds.drawn
     assert seeds.scene_seed(2) == 1002
     assert seeds.portrait_seed(SimpleNamespace(reference_seed=5)) == 5
-    assert seeds.clip_seed(2) is None
 
 
 def test_the_record_says_the_seed_and_its_mode():
@@ -102,7 +100,7 @@ def test_profile_image_seed_reads_the_seed_of_the_profile():
         profile_image_seed({})
 
 
-@pytest.mark.parametrize("component", ["guion", "imagen", "video"])
+@pytest.mark.parametrize("component", ["guion"])
 @pytest.mark.parametrize("profile_format", ["horizontal", "vertical"])
 def test_the_repository_profiles_draw_a_new_seed_in_each_video(component, profile_format):
     path = (

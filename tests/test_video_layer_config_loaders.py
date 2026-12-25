@@ -290,7 +290,7 @@ class LayerConfigLoaderTest(
     ):
         profile_paths = sorted(
             path
-            for component in ("guion", "imagen", "video")
+            for component in ("guion",)
             for path in Path(
                 "config/profiles"
             ).glob(
@@ -299,7 +299,7 @@ class LayerConfigLoaderTest(
         )
 
         self.assertEqual(
-            6,
+            2,
             len(profile_paths)
         )
 

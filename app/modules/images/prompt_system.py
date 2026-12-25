@@ -93,17 +93,6 @@ class ImagePromptTexts:
         )
 
 
-def load_human_subject_cues(prompts=None):
-    """``human_subject_cues`` of prompts/image/rules.json (lowercase words)."""
-    prompts = prompts or PromptLibrary()
-    return require_prompt_texts(
-        prompts.mapping(IMAGE_RULES),
-        "human_subject_cues",
-        prompts,
-        IMAGE_RULES,
-    )
-
-
 def mentions_human_subject(value, cues):
     """True when ``value`` (lowercase text) has one of ``cues`` as a word."""
     normalized = "".join(

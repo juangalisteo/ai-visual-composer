@@ -138,7 +138,7 @@ class PipelineTelemetryTest(unittest.TestCase):
         self.assertEqual(8.0, summary.total_time())
         print_summary.assert_called_once_with()
 
-    def test_complete_without_artifacts_preserves_direct_i2v_summary(self):
+    def test_complete_without_artifacts_keeps_the_summary(self):
         summary = PipelineSummary("telemetry")
         summary.set_media_duration(4.0)
         telemetry = PipelineTelemetry(
@@ -148,14 +148,14 @@ class PipelineTelemetryTest(unittest.TestCase):
         with patch.object(summary, "print") as print_summary:
             telemetry.complete(
                 summary=summary,
-                stage_times={"Clips de vídeo": 3.0},
+                stage_times={"Imágenes": 3.0},
                 pipeline_start=1.0,
             )
 
         self.assertEqual(0, summary.scene_count)
         self.assertEqual(0, summary.image_count)
         self.assertEqual(4.0, summary.media_duration)
-        self.assertEqual(("Clips de vídeo",), tuple(summary.stage_times))
+        self.assertEqual(("Imágenes",), tuple(summary.stage_times))
         self.assertEqual(6.0, summary.total_time())
         print_summary.assert_called_once_with()
 

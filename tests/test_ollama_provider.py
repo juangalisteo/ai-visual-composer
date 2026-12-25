@@ -7,7 +7,6 @@ from unittest.mock import patch
 
 import requests
 
-from app.modules.script.script_builder import ScriptBuilder
 from app.providers.ollama_errors import load_ollama_error_texts
 from app.providers.ollama_provider import (
     OllamaProvider,
@@ -17,7 +16,6 @@ from app.providers.ollama_provider import (
 from app.providers.ollama_settings import ollama_call_settings
 from app.shared.error_context import ErrorContext, ErrorSeverity, ExitKind
 from app.shared.operational_error import OperationalError
-from app.shared.prompt_library import PromptLibrary
 
 
 REPOSITORY_PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
@@ -213,27 +211,6 @@ class OllamaProviderTest(unittest.TestCase):
         self.assertNotIn("format", second_payload)
         self.assertNotIn("options", second_payload)
 
-    def test_script_builder_keeps_the_legacy_free_text_payload(self):
-        with patch(
-            "app.providers.ollama_provider.requests.post",
-            return_value=FakeResponse({"response": "Guion libre válido."}),
-        ) as post_mock:
-            script = ScriptBuilder(
-                {"model": "fake-model"},
-                max_attempts=1,
-            ).build("Prompt libre")
-
-        self.assertEqual("Guion libre válido.", script)
-        self.assertEqual(
-            {
-                "model": "fake-model",
-                "prompt": "Prompt libre",
-                "stream": False,
-            },
-            post_mock.call_args.kwargs["json"],
-        )
-        self.assertNotIn("timeout", post_mock.call_args.kwargs)
-
     def test_policy_mapping_is_immutable_snapshot(self):
         options = {"seed": 7}
         policy = OllamaRequestPolicy(options=options)
@@ -302,85 +279,14 @@ class OllamaConfiguredCallsTest(unittest.TestCase):
 
         self.assertNotIn("keep_alive", post_mock.call_args.kwargs["json"])
 
-    def test_default_script_provider_uses_model_and_keep_alive(self):
-        provider = ScriptBuilder(
-            {"model": "m", "keep_alive": "5m", "script": {"model": "t"}},
-        ).provider
-
-        self.assertEqual("t", provider.model)
-        self.assertEqual("5m", provider.keep_alive)
-
-    def test_script_builder_sends_the_script_section(self):
-        ai_config = {
-            "model": "global-model",
-            "keep_alive": 0,
-            "script": {
-                "model": "script-model",
-                "think": False,
-                "options": {"num_ctx": 8192},
-            },
-        }
-        with self._post({"response": "Guion libre válido."}) as post_mock:
-            # The test runs in a temporary folder: prompts/ is the repository one.
-            builder = ScriptBuilder(
-                ai_config,
-                max_attempts=1,
-                prompts=PromptLibrary(REPOSITORY_PROMPTS),
-            )
-            builder.build("Prompt libre")
-            builder.adjust(
-                "Prompt libre",
-                length=_length_budget(),
-                previous_script="Guion anterior más largo de lo pedido.",
-                measured_seconds=40.0,
-            )
-
-        self.assertEqual("script-model", builder.model)
-        for call in post_mock.call_args_list:
-            payload = call.kwargs["json"]
-            self.assertEqual("script-model", payload["model"])
-            self.assertEqual(0, payload["keep_alive"])
-            self.assertIs(False, payload["think"])
-            self.assertEqual({"num_ctx": 8192}, payload["options"])
-            self.assertNotIn("format", payload)
-        self.assertEqual(2, len(post_mock.call_args_list))
-
-    def test_script_think_true_is_sent_and_null_is_not(self):
-        for think, expected in ((True, True), (None, "absent")):
-            with self.subTest(think=think):
-                with self._post({"response": "Guion libre válido."}) as post_mock:
-                    ScriptBuilder(
-                        {"model": "m", "script": {"think": think}},
-                        max_attempts=1,
-                    ).build("Prompt libre")
-                payload = post_mock.call_args.kwargs["json"]
-                if expected == "absent":
-                    self.assertNotIn("think", payload)
-                else:
-                    self.assertIs(True, payload["think"])
-
-    def test_script_section_does_not_reach_other_tasks(self):
+    def test_the_section_of_a_task_does_not_reach_other_tasks(self):
         settings = ollama_call_settings(
-            {"model": "m", "script": {"think": True, "options": {"num_ctx": 1}}},
+            {"model": "m", "test_task": {"think": True, "options": {"num_ctx": 1}}},
             "storyboard",
         )
 
         self.assertIsNone(settings.think)
         self.assertIsNone(settings.options)
-
-
-def _length_budget():
-    from app.core.script_length import (
-        DurationMargin,
-        ScriptLengthBudget,
-        SpeechPacing,
-    )
-
-    return ScriptLengthBudget.for_duration(
-        30,
-        SpeechPacing(letters_per_second=13.0, words_per_second=2.5),
-        DurationMargin(below=0.10, above=None),
-    )
 
 
 class _HttpErrorResponse(FakeResponse):

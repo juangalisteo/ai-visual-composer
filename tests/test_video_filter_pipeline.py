@@ -2,7 +2,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
 
 from app.modules.video.ffmpeg.filter_builder import FilterBuilder
 from app.modules.video.ffmpeg.filter_pipeline import FilterPipeline
@@ -289,106 +288,6 @@ class FilterPipelineTest(
         )
         self.assertEqual("[vout]", stages[-1].output_stream)
 
-    def test_motion_graph_applies_i2v_transform_to_raw_video_clips(
-        self
-    ):
-        class MotionBuilderSpy:
-
-            def __init__(
-                self
-            ):
-                self.calls = []
-
-            def build(
-                self,
-                **kwargs
-            ):
-                self.calls.append(
-                    kwargs
-                )
-                return {
-                    "type": "zoom_in",
-                    "filter": (
-                        "scale=672:378:"
-                        "force_original_aspect_ratio=increase,"
-                        "crop=672:378,"
-                        "format=yuv444p,"
-                        "zoompan=z='1':x='0':y='0':"
-                        "d=1:s=672x378:fps=24,"
-                        "scale=640:360:flags=lanczos"
-                    ),
-                    "duration": kwargs[
-                        "duration"
-                    ],
-                    "frame_count": 96
-                }
-
-        context = SimpleNamespace(
-            media=SimpleNamespace(
-                image_paths=(
-                    Path("scene_001.mp4"),
-                ),
-                media_types=(
-                    "video",
-                ),
-                media_durations=(
-                    2.0,
-                )
-            ),
-            timeline=SimpleNamespace(
-                image_duration=4.0
-            ),
-            config=SimpleNamespace(
-                transitions=SimpleNamespace(
-                    enabled=False,
-                    duration=0.4
-                ),
-                width=640,
-                height=360,
-                fps=24,
-                pixel_format="yuv420p"
-            )
-        )
-        graph = SimpleNamespace(
-            context=context,
-            filter_parts=[]
-        )
-
-        motion_builder = MotionBuilderSpy()
-
-        with patch(
-            "app.modules.video.ffmpeg.graphs.motion_graph_builder"
-            ".MediaProbe.get_video_frame_count",
-            return_value=48,
-        ):
-            result = MotionGraphBuilder(
-                motion_builder
-            ).build(
-                graph
-            )
-
-        self.assertEqual(
-            result.video_streams,
-            (
-                "[v0]",
-            )
-        )
-        self.assertIn("trim=duration=4.000000", result.parts[0])
-        self.assertIn(
-            "fps=24,format=yuv420p",
-            result.parts[0]
-        )
-        self.assertIn("reverse", result.parts[0])
-        self.assertIn("loop=loop=-1:size=94:start=0", result.parts[0])
-        self.assertNotIn(
-            "zoompan",
-            result.parts[0]
-        )
-        self.assertEqual(
-            motion_builder.calls,
-            []
-        )
-
     def test_motion_graph_keeps_motion_for_static_images(self):
         class MotionBuilderSpy:
 
@@ -404,8 +303,6 @@ class FilterPipelineTest(
         context = SimpleNamespace(
             media=SimpleNamespace(
                 image_paths=(Path("scene_001.png"),),
-                media_types=("image",),
-                media_durations=(None,),
             ),
             timeline=SimpleNamespace(image_duration=4.0),
             config=SimpleNamespace(

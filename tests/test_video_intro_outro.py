@@ -269,15 +269,13 @@ class IntroOutroTest(unittest.TestCase):
             project_name="project",
             overwrite_project=False,
             operational_profile_key=OperationalProfileKey(
-                "video",
+                "guion",
                 "vertical",
-                "video_vertical",
+                "guion_vertical",
             ),
             subtitle_profile_key=None,
             route=StandardExecutionRequest(
                 pipeline_mode="full",
-                visual_pipeline="video",
-                script_source="generated",
                 voice_config_id="masculina",
                 music_category=None,
                 overlays_mode="off",

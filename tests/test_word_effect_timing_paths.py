@@ -427,7 +427,7 @@ def test_guion_context_without_whisper_times_carries_none(tmp_path):
 
 @pytest.mark.parametrize(
     "component",
-    (ProfileComponent.GUION, ProfileComponent.IMAGEN, ProfileComponent.VIDEO),
+    (ProfileComponent.GUION,),
 )
 def test_guion_renders_word_effects_with_the_whisper_times(tmp_path, component):
     profile = _subtitle_profile(component, "highlight_in_sentence")
@@ -447,7 +447,7 @@ def test_guion_renders_word_effects_with_the_whisper_times(tmp_path, component):
 
 @pytest.mark.parametrize(
     "component",
-    (ProfileComponent.GUION, ProfileComponent.IMAGEN, ProfileComponent.VIDEO),
+    (ProfileComponent.GUION,),
 )
 def test_guion_karaoke_uses_the_whisper_times(tmp_path, component):
     profile = _subtitle_profile(component, "continuous_karaoke", "karaoke")

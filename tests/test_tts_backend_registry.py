@@ -123,8 +123,6 @@ class TtsBackendRegistryTest(unittest.TestCase):
         source = inspect.getsource(tts_backend_registry).lower()
         for forbidden in (
             "guion",
-            "imagen",
-            "video",
             "projectmanager",
             "start.py",
             "display_name",

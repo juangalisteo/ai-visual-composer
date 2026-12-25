@@ -2,9 +2,6 @@ import json
 import unittest
 from pathlib import Path
 
-from app.modules.video_component.profile_parameters import (
-    load_video_component_parameters,
-)
 from app.modules.video.video_config import VideoConfigLoader
 from app.shared.config_manager import ConfigManager
 from app.shared.profile_identity import (
@@ -19,10 +16,6 @@ from app.shared.subtitle_profile_resolver import SubtitleProfileResolver
 OPERATIONAL_PROFILE_IDS = {
     (ProfileComponent.GUION, "vertical"): "guion_vertical",
     (ProfileComponent.GUION, "horizontal"): "guion_horizontal",
-    (ProfileComponent.IMAGEN, "vertical"): "imagen_vertical",
-    (ProfileComponent.IMAGEN, "horizontal"): "imagen_horizontal",
-    (ProfileComponent.VIDEO, "vertical"): "video_vertical",
-    (ProfileComponent.VIDEO, "horizontal"): "video_horizontal",
 }
 
 OFFICIAL_SUBTITLE_PROFILES = {
@@ -31,16 +24,6 @@ OFFICIAL_SUBTITLE_PROFILES = {
         "subtitulo_guion_vertical_palabra_por_palabra",
     ),
     (ProfileComponent.GUION, "horizontal"): ("aivc", "aivc_modo_estandar"),
-    (ProfileComponent.IMAGEN, "vertical"): (
-        "estandar",
-        "subtitulo_imagen_vertical_palabra_por_palabra",
-    ),
-    (ProfileComponent.IMAGEN, "horizontal"): ("aivc", "aivc_modo_estandar"),
-    (ProfileComponent.VIDEO, "vertical"): (
-        "estandar",
-        "subtitulo_video_vertical_palabra_por_palabra",
-    ),
-    (ProfileComponent.VIDEO, "horizontal"): ("aivc", "aivc_modo_estandar"),
 }
 
 
@@ -75,8 +58,6 @@ def _operational_key(profile_key):
 class ProfileCharacterizationTest(unittest.TestCase):
     RUNTIME_COMPONENTS = (
         ProfileComponent.GUION,
-        ProfileComponent.IMAGEN,
-        ProfileComponent.VIDEO,
     )
 
     FORMAT_EXPECTATIONS = {
@@ -108,7 +89,7 @@ class ProfileCharacterizationTest(unittest.TestCase):
         self.resolver = ProfileResolver()
         self.subtitle_resolver = SubtitleProfileResolver()
 
-    def test_guion_image_and_video_profiles_keep_effective_behavior(self):
+    def test_guion_profiles_keep_effective_behavior(self):
         for component in self.RUNTIME_COMPONENTS:
             for profile_format, expected in self.FORMAT_EXPECTATIONS.items():
                 with self.subTest(
@@ -143,69 +124,10 @@ class ProfileCharacterizationTest(unittest.TestCase):
                     self.assertEqual("slow", profile["video"]["preset"])
                     self.assertEqual(16, profile["video"]["crf"])
 
-    def test_design_targets_use_component_profiles_without_own_tree(self):
-        for target_component in (
-            ProfileComponent.IMAGEN,
-            ProfileComponent.VIDEO,
-        ):
-            for profile_format, expected in self.FORMAT_EXPECTATIONS.items():
-                with self.subTest(
-                    target=target_component.value, profile_format=profile_format
-                ):
-                    profile_key = _profile_key(target_component, profile_format)
-                    operational_key = _operational_key(profile_key)
-                    path = self.resolver.resolve_operational(operational_key)
-                    profile = self.resolver.load_operational(operational_key)
-                    self.assertEqual(
-                        self.resolver.resolve_operational(operational_key), path
-                    )
-                    self.assertFalse(Path("config/profiles/diseno").exists())
-                    self.assertEqual(expected["width"], profile["video_style"]["width"])
-                    self.assertEqual(
-                        expected["height"], profile["video_style"]["height"]
-                    )
-
-    def test_video_wan_profiles_keep_current_parameters(self):
-        expected_by_format = {
-            "vertical": (448, 800),
-            "horizontal": (800, 448),
-        }
-
-        for profile_format, dimensions in expected_by_format.items():
-            with self.subTest(profile_format=profile_format):
-                profile_key = OperationalProfileKey(
-                    ProfileComponent.VIDEO,
-                    profile_format,
-                    f"video_{profile_format}",
-                )
-                path = self.resolver.resolve_video_component(profile_key)
-                profile = self.resolver.load_video_component(profile_key)
-                video = profile["video_component"]
-
-                self.assertEqual(
-                    Path("config/profiles/video")
-                    / profile_format
-                    / f"wan_i2v_{profile_format}.json",
-                    path,
-                )
-                self.assertEqual(
-                    dimensions,
-                    (
-                        video["generation"]["width"],
-                        video["generation"]["height"],
-                    ),
-                )
-                self.assertEqual(81, video["frames"])
-                self.assertEqual(12, video["fps"])
-                self.assertEqual(20, video["sampling"]["steps"])
-                self.assertEqual(5.0, video["sampling"]["cfg"])
-                self.assertEqual("uni_pc", video["sampling"]["sampler"])
-                self.assertEqual("simple", video["sampling"]["scheduler"])
-
     def test_official_subtitle_configuration_is_unified_and_equivalent(self):
         for profile_format, expected in self.FORMAT_EXPECTATIONS.items():
             with self.subTest(profile_format=profile_format):
-                profile_key = _profile_key(ProfileComponent.VIDEO, profile_format)
+                profile_key = _profile_key(ProfileComponent.GUION, profile_format)
                 subtitle_profile = self._config_manager(
                     profile_key
                 ).get_subtitle_profile_by_key(_official_subtitle_key(profile_key))
@@ -217,68 +139,20 @@ class ProfileCharacterizationTest(unittest.TestCase):
                     expected["subtitle_config"], subtitle_profile.cue_policy["mode"]
                 )
 
-    def test_structured_identity_controls_wan_profile_resolution(self):
-        vertical_key = OperationalProfileKey(
-            ProfileComponent.VIDEO,
-            "vertical",
-            "video_vertical",
-        )
-
-        self.assertEqual(
-            self.resolver.load_video_component(vertical_key),
-            load_video_component_parameters(vertical_key),
-        )
-
-    def test_wan_profile_rejects_legacy_platform_and_format_inference(self):
-        video_formats = self.resolver.discover_formats(ProfileComponent.VIDEO)
-        self.assertTrue(video_formats)
-        legacy_profiles = [
-            {"video_component": {}},
-        ]
-        for video_format in video_formats:
-            legacy_profiles.extend(
-                (
-                    {"platform": video_format},
-                    {"format": video_format},
-                )
-            )
-
-        for legacy_profile in legacy_profiles:
-            with (
-                self.subTest(legacy_profile=legacy_profile),
-                self.assertRaisesRegex(
-                    TypeError, "identidad operacional VIDEO explícita"
-                ),
-            ):
-                load_video_component_parameters(legacy_profile)
-
-    def test_wan_profile_rejects_missing_or_incompatible_identity(self):
-        with self.assertRaisesRegex(TypeError, "identidad operacional VIDEO explícita"):
-            load_video_component_parameters(None)
-
-        image_key = OperationalProfileKey(
-            ProfileComponent.IMAGEN,
-            "vertical",
-            "imagen_vertical",
-        )
-        with self.assertRaisesRegex(ValueError, "componente video"):
-            load_video_component_parameters(image_key)
-
     def test_runtime_objects_are_consistent_with_structured_identity(self):
         for profile_format, expected in self.FORMAT_EXPECTATIONS.items():
             with self.subTest(profile_format=profile_format):
-                profile_key = _profile_key(ProfileComponent.VIDEO, profile_format)
+                profile_key = _profile_key(ProfileComponent.GUION, profile_format)
 
                 config = self._config_manager(profile_key)
                 identity_profile = config.get_profile_config()
                 subtitle_profile = config.get_subtitle_profile_by_key(
                     _official_subtitle_key(profile_key)
                 )
-                # The VIDEO profile only montages video clips.
                 identity_video = VideoConfigLoader(
                     subtitle_profile=subtitle_profile,
                     config_manager=config,
-                ).load(still_images=False)
+                ).load()
 
                 self.assertEqual(
                     self.resolver.load_operational(_operational_key(profile_key)),
@@ -286,10 +160,6 @@ class ProfileCharacterizationTest(unittest.TestCase):
                 )
                 self.assertEqual(expected["width"], identity_video.width)
                 self.assertEqual(expected["height"], identity_video.height)
-                self.assertEqual(
-                    self.resolver.load_video_component(_operational_key(profile_key)),
-                    load_video_component_parameters(_operational_key(profile_key)),
-                )
 
     def _config_manager(self, profile_key):
         return ConfigManager(operational_profile_key=_operational_key(profile_key))

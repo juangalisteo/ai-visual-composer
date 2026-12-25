@@ -1,6 +1,6 @@
 """Script words the final audio does not say (CV1e).
 
-With a script (GUION, IMAGEN, VIDEO), the SRT puts the script's words on the
+With a script (GUION), the SRT puts the script's words on the
 times Whisper heard in the voice (``punctuation._script_aligned_timing``). A
 script word with no heard word at all is glued to its neighbours and shares
 their time: when the voice skipped a sentence, that made subtitles of a few

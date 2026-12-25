@@ -1,7 +1,7 @@
 # Voz de AI Visual Composer
 
 Este documento es la referencia de la voz: qué voces hay, cómo se declara cada
-una, cuántas palabras se piden al guion generado, a qué ritmo lee de verdad
+una, cuánto dura un guion, a qué ritmo lee de verdad
 Piper, cómo hace las pausas, cómo repetir el mismo audio (semilla), cómo
 funcionan Chatterbox y Kokoro, qué licencia tiene cada voz y cómo se usa una
 voz clonada.
@@ -11,7 +11,7 @@ Otros documentos:
 | Para saber… | Documento |
 |---|---|
 | Cómo se genera y se mezcla el audio (Piper, música, `audio_final.mp3`) | [ARCHITECTURE.md, apartado 13](ARCHITECTURE.md#13-voz-y-música) |
-| Cómo se escribe el guion y cómo se valida | [ARCHITECTURE.md, apartado 12](ARCHITECTURE.md#12-guion) |
+| Cómo se prepara el guion | [ARCHITECTURE.md, apartado 12](ARCHITECTURE.md#12-guion) |
 | Cómo se instalan Piper y sus modelos, y los entornos de Chatterbox y Kokoro | [INSTALL.md, apartado 10](INSTALL.md#10-voz-piper-onnx-chatterbox-y-kokoro) |
 | Subtítulos | [SUBTITLES.md](SUBTITLES.md) |
 
@@ -30,7 +30,7 @@ Otros documentos:
 - El menú VOZ lista los documentos de `config/voice_configs/` por el
   `menu_order` que declara cada uno (Chatterbox 1, Carlfm 2, Davefx 3, Alex 4,
   Dora 5) y
-  muestra su `display_name`. Es el mismo menú en GUION, IMAGEN, VIDEO y
+  muestra su `display_name`. Es el mismo menú en GUION y
   TRADUCTOR:
 
   ```text
@@ -44,7 +44,7 @@ Otros documentos:
   ```
 
 - Las **voces clonadas** (un WAV en `assets/voces_clonadas/`, apartado 10) van
-  delante en GUION, IMAGEN, VIDEO y TRADUCTOR, por orden alfabético; con
+  delante en GUION y TRADUCTOR, por orden alfabético; con
   `Juan.wav`, el menú empieza por «1. Juan (voz clonada)» y las de arriba pasan
   a ser 2–6.
 
@@ -131,30 +131,7 @@ voz no se genera y el error CONFIG nombra `config/voice.json`
 
 ## 3. Cuánto dura un guion
 
-- **Guion generado (IMAGEN y VIDEO).** El prompt pide a Ollama un número de
-  palabras según la duración (`duration`, en segundos) del perfil operacional y
-  el ritmo (`pacing`) de la voz elegida (`PromptEngine`,
-  `app/core/prompt_engine.py`). El margen aceptado es
-  `script.duration_margin` de `config/ai.json` (`below` 0.10 y `above` null en
-  el proyecto: hasta un 10 % más corto y, por arriba, sin tope):
-
-  ```text
-  palabras objetivo = redondeo de (duration × words_per_second)
-  mínimo            = redondeo de (objetivo × (1 − below))   (al menos 1)
-  máximo            = sin máximo con above null; si no, objetivo × (1 + above)
-  ```
-
-  | `duration` | Voz (palabras/s) | Objetivo | Mínimo | Voz aceptada |
-  |---|---|---|---|---|
-  | 50 s | Chatterbox (3,17) | 158 palabras | 142 | 45 s o más |
-  | 50 s | Piper Davefx (2,53) | 126 palabras | 113 | 45 s o más |
-
-  Las palabras se cuentan con `count_script_words`
-  (`app/modules/script/validator.py`): cada secuencia de letras o cifras es una
-  palabra. La duración se comprueba con letras/s antes de la voz y con la voz
-  real después, con una sola corrección de Ollama en total:
-  [ARCHITECTURE.md, apartado 12](ARCHITECTURE.md#12-guion).
-- **Guion escrito a mano (GUION, `input/guion.txt`).** No hay rango: la voz lee
+- **El guion (`input/guion.txt`) manda.** No hay rango: la voz lee
   el texto tal cual, salvo los números, y la duración del vídeo la marca la voz.
 - **Números.** Todas las voces leen los números en palabras («2027» → «dos mil
   veintisiete»): `VoiceBuilder` convierte el texto antes de dárselo a la voz.
@@ -164,8 +141,7 @@ voz no se genera y el error CONFIG nombra `config/voice.json`
 
 ## 4. Ritmo real de Piper
 
-El cálculo del apartado 3 supone 2,6 palabras por segundo. Medido con las dos
-voces, Piper lee más deprisa:
+Ritmo medido con las dos voces:
 
 | Voz | Texto | Palabras | Duración | Palabras/s |
 |---|---|---|---|---|
@@ -179,9 +155,7 @@ voces, Piper lee más deprisa:
 | **Carlfm** | **total** | **428** | **134,8 s** | **3,18** |
 
 Con Davefx (la voz por defecto cuando se midió) son unas 3,15 palabras por segundo (unas 190
-por minuto), un 21 % más que las 2,6 del cálculo. Por eso un guion generado
-dura menos que su `duration`: con 30 s se piden 70–85 palabras, que Davefx lee
-en unos 22–27 s.
+por minuto).
 
 **Cómo se midió** (31-10-2026): desde la raíz del repositorio, con el
 `VoiceBuilder` del programa y cada voz
@@ -205,9 +179,6 @@ modelo. Con 1,10, medido el 01-11-2026 de la misma forma pero con las pausas a
 |---|---|---|---|
 | Davefx | 96,0 s (3,12 palabras/s) | 100,1 s (3,00 palabras/s) | 4,2 % |
 | Carlfm | 92,9 s (3,23 palabras/s) | 94,5 s (3,18 palabras/s) | 1,7 % |
-
-Así, con Davefx las 70–85 palabras de un guion de 30 s se leen en unos
-23–28 s, más sus pausas.
 
 ---
 
@@ -234,8 +205,7 @@ La voz hace dos pausas, que declara cada documento de voz en `prosody`:
 - **Un salto de línea simple no hace nada especial:** las dos líneas se leen
   seguidas, como una sola frase si no hay punto entre ellas. Un texto sin
   líneas en blanco solo lleva las pausas de frase.
-- Es la misma regla para el guion escrito a mano (`input/guion.txt`) y para el
-  generado. Las pausas solo cambian el audio: el guion guardado
+- Las pausas solo cambian el audio: el guion guardado
   (`scripts/guion.txt`) y el texto de los subtítulos son los mismos.
 
 **Cómo se hacen (Piper).** `PiperBackend`
@@ -321,7 +291,7 @@ con el Python de su entorno:
    `app/modules/audio/workers/chatterbox_worker.py` con el Python declarado.
 3. El proceso carga el modelo, lee cada trozo, escribe un WAV por trozo y su
    resultado, y **termina**: la GPU queda libre para Whisper, Ollama y ComfyUI.
-   No tiene tiempo límite (como Ollama y Wan).
+   No tiene tiempo límite (como Ollama).
 4. El programa une los WAV con las pausas declaradas y publica `voz.mp3` como
    con Piper.
 
@@ -421,8 +391,7 @@ trozo (0,28–0,34 s); la voz, de 34,5 a 30,4 s.
 
 ### Ritmo, tiempo y memoria
 
-Ritmo declarado en su `pacing` (sirve para calcular cuánto texto pedir a
-Ollama en un guion por tema): **15,71 letras/s y 3,17 palabras/s**, medido el
+Ritmo declarado en su `pacing` (dato de cada voz; hoy no se usa para calcular nada): **15,71 letras/s y 3,17 palabras/s**, medido el
 23-11-2026 con el `VoiceBuilder` del programa, sin semilla, con 8 guiones reales
 de Ollama (los de I2: 4 de 30 s y 4 de 60 s), la configuración de arriba y la
 duración del `voz.mp3` publicado (pausas incluidas):
@@ -669,7 +638,7 @@ de la última palabra del texto del trozo no suene nada**:
   arriba; si tras `max_rereads` lecturas siguen faltando, el programa para con
   un error que dice el trozo y la frase que falta (`… no leyó bien el trozo 2
   de 4 en 4 lecturas (falta «Las conexiones neuronales…»; palabras sin oír:
-  26)`). Nunca sigue con un audio incompleto. Vale para GUION, IMAGEN, VIDEO y
+  26)`). Nunca sigue con un audio incompleto. Vale para GUION y
   el TRADUCTOR.
 
 Dónde acaba la última palabra: Whisper dice qué palabra oída es la última del

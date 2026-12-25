@@ -11,8 +11,8 @@ def cleanup_settings(pending_file, attempts=1, wait=0.0):
         retry_attempts=attempts,
         retry_wait_seconds=wait,
         pending_file=Path(pending_file),
-        input_folders=("wan_i2v", "aivc_kontext"),
-        output_folders=("aivc_flux", "aivc_wan_lossless"),
+        input_folders=("aivc_kontext",),
+        output_folders=("aivc_flux",),
     )
 
 

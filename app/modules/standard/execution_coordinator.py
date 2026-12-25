@@ -1,4 +1,4 @@
-"""Coordination for the standard GUION, IMAGEN and VIDEO execution route."""
+"""Coordination for the GUION execution route."""
 
 import time
 from pathlib import Path
@@ -7,7 +7,6 @@ from app.core.pipeline_telemetry import (
     PipelineTelemetry,
     PipelineTelemetryArtifacts,
 )
-from app.core.script_length import script_duration_margin
 from app.managers.pipeline_summary import PipelineSummary
 from app.modules.audio.audio_mixer import AudioMixer
 from app.modules.audio.music_selector import MusicSelector
@@ -35,19 +34,11 @@ from app.modules.images.protagonist import (
     load_protagonist,
 )
 from app.modules.images.run_seeds import resolve_run_seeds
-from app.modules.script import (
-    ScriptAdjustment,
-    ScriptOperation,
-)
-from app.modules.standard.script_duration_fit import ScriptDurationFit
+from app.modules.script import ScriptOperation
 from app.modules.storyboard.storyboard_builder import StoryboardBuilder
 from app.modules.subtitles.io.subtitle_builder import SubtitleBuilder
 from app.modules.subtitles.pipeline.srt_optimizer import SrtOptimizer
 from app.modules.video.video_builder import VideoBuilder
-from app.modules.video_component.clip_batch import (
-    build_public_video,
-    generate_video_clips,
-)
 from app.shared.config_contract import (
     require_bool,
     require_int,
@@ -55,14 +46,9 @@ from app.shared.config_contract import (
     require_text,
 )
 from app.shared.format_catalog import FormatCatalog
-from app.shared.media_probe import MediaProbe
 from app.shared.operational_error import (
     create_missing_asset_error,
     create_operational_error,
-)
-from app.shared.profile_identity import (
-    OperationalProfileKey,
-    ProfileComponent,
 )
 from app.shared.progress_logger import ProgressLogger
 from app.shared.subtitle_profile_identity import require_subtitle_profile_key
@@ -109,15 +95,12 @@ class StandardExecutionCoordinator:
         self,
         route,
         subtitle_profile_key,
-        operational_profile_key,
         config_manager,
         project,
         pipeline_start,
     ):
         """Run one typed standard route up to the last stage of its mode."""
         pipeline_mode = route.pipeline_mode
-        visual_pipeline = route.visual_pipeline
-        script_source = route.script_source
         music_category = route.music_category
         voice_config_id = route.voice_config_id
         overlays_mode = route.overlays_mode
@@ -192,10 +175,6 @@ class StandardExecutionCoordinator:
             "input/guion.txt"
         )
 
-        input_topic_path = Path(
-            "input/tema.txt"
-        )
-
         output_script_path = (
             project.script_path()
         )
@@ -219,8 +198,6 @@ class StandardExecutionCoordinator:
                 "voice",
                 False
             ),
-            # A video made of I2V clips has scenes, not still images.
-            still_images=visual_pipeline != "video",
         )
         telemetry_artifacts = _pipeline_telemetry_artifacts(
             project
@@ -233,7 +210,7 @@ class StandardExecutionCoordinator:
 
         stage_times = {}
 
-        # PRV: the seeds of the images, the portrait and the WAN clips, drawn
+        # PRV: the seeds of the images and the portrait, drawn
         # once for the whole run (or the fixed ones of the profile).
         # «Mis fotos» generates nothing: no seed.
         run_seeds = None
@@ -250,24 +227,11 @@ class StandardExecutionCoordinator:
                 summary,
             )
 
-        voice_pacing = (
-            _generated_script_pacing(config_manager)
-            if script_source == "generated" and builders["script"]
-            else None
-        )
-        script_options = {
-            "builders": builders,
-            "ai_config": ai_config,
-            "profile": profile,
-            "input_script_path": input_script_path,
-            "input_topic_path": input_topic_path,
-            "output_script_path": output_script_path,
-            "source_mode": script_source,
-            "voice_pacing": voice_pacing,
-        }
         prepared_script, script_elapsed = self._pipeline_telemetry.measure_stage(
             ScriptOperation().execute,
-            **script_options,
+            builders=builders,
+            input_script_path=input_script_path,
+            output_script_path=output_script_path,
         )
 
         stage_times["Guion"] = (
@@ -324,27 +288,6 @@ class StandardExecutionCoordinator:
             voice_pauses = _voice_pauses(
                 voice_builder
             )
-
-            if voice_pacing is not None:
-                fit = self._fit_script_duration(
-                    voice_builder=voice_builder,
-                    script_options=script_options,
-                    script_text=script_text,
-                    target_seconds=require_int(
-                        profile,
-                        "duration",
-                        "duration"
-                    ),
-                    voice_path=voice_path,
-                    voice_pauses=voice_pauses,
-                    stage_times=stage_times,
-                    warnings=summary.warnings,
-                    adjustment_allowed=not _length_already_corrected(
-                        prepared_script
-                    ),
-                )
-                script_text = fit.script_text
-                voice_pauses = fit.voice_pauses
 
             final_result = voice_path
 
@@ -567,70 +510,9 @@ class StandardExecutionCoordinator:
                     "intro_outro_selection"
                 ] = intro_outro_selection
 
-            if visual_pipeline == "video":
-                profile_key = operational_profile_key
-                if (
-                    isinstance(
-                        profile_key,
-                        OperationalProfileKey
-                    )
-                    and profile_key.component is ProfileComponent.GUION
-                ):
-                    profile_key = _resolve_single_video_operational_key(
-                        config_manager.profile_resolver,
-                        profile_key.format,
-                    )
-                video_clips_manifest_path, video_i2v_elapsed = (
-                    self._pipeline_telemetry.measure_stage(
-                        generate_video_clips,
-                        storyboard_path=(
-                            storyboard_path
-                            or project.storyboard_path()
-                        ),
-                        images_manifest_path=(
-                            images_manifest_path
-                            or project.images_manifest_path()
-                        ),
-                        project=project,
-                        profile_key=profile_key,
-                        seeds=run_seeds,
-                    )
-                )
-
-                stage_times["Clips de vídeo"] = (
-                    video_i2v_elapsed
-                )
-
-                final_result = (
-                    video_clips_manifest_path
-                )
-
-                video_path, video_elapsed = (
-                    self._pipeline_telemetry.measure_stage(
-                        build_public_video,
-                        video_builder=VideoBuilder(
-                            **video_builder_options,
-                            config_manager=config_manager,
-                            project=project,
-                        ),
-                        video_clips_manifest_path=(
-                            video_clips_manifest_path
-                        )
-                    )
-                )
-
-                stage_times["Vídeo final"] = (
-                    video_elapsed
-                )
-
-                final_result = video_path
-
-            if (
-                visual_pipeline != "video"
-                and builders.get(
-                    "video",
-                    False
-                )
+            if builders.get(
+                "video",
+                False
             ):
                 video_path, video_elapsed = (
                     self._pipeline_telemetry.measure_stage(
@@ -739,60 +621,6 @@ class StandardExecutionCoordinator:
             return None
         return load_protagonist().choose(option.character_id)
 
-    def _fit_script_duration(
-        self,
-        *,
-        voice_builder,
-        script_options,
-        script_text,
-        target_seconds,
-        voice_path,
-        voice_pauses,
-        stage_times,
-        warnings,
-        adjustment_allowed,
-    ):
-        """Measure a topic script's voice and ask once for an adjusted script."""
-
-        def adjust_script(*, previous_script, measured_seconds, output_path):
-            adjusted, elapsed = self._pipeline_telemetry.measure_stage(
-                ScriptOperation().execute,
-                **{
-                    **script_options,
-                    "output_script_path": output_path,
-                    "adjustment": ScriptAdjustment(
-                        previous_script=previous_script,
-                        measured_seconds=measured_seconds,
-                    ),
-                },
-            )
-            stage_times["Guion"] += elapsed
-            return adjusted.text
-
-        def synthesize_voice(text, output_path):
-            path, elapsed = self._pipeline_telemetry.measure_stage(
-                voice_builder.build,
-                text,
-                output_path=output_path,
-            )
-            stage_times["Voz"] += elapsed
-            return path, _voice_pauses(voice_builder)
-
-        return ScriptDurationFit(
-            measure_seconds=MediaProbe.get_duration,
-            adjust_script=adjust_script,
-            synthesize_voice=synthesize_voice,
-            margin=script_duration_margin(script_options["ai_config"]),
-            warnings=warnings,
-        ).fit(
-            script_text=script_text,
-            target_seconds=target_seconds,
-            script_path=script_options["output_script_path"],
-            voice_path=voice_path,
-            voice_pauses=voice_pauses,
-            adjustment_allowed=adjustment_allowed,
-        )
-
 
 def _protagonist_detail(new_protagonist, protagonist):
     """PROTAGONISTA in the summary: the menu option, and who for a person.
@@ -896,12 +724,6 @@ def _invent_protagonist(*, catalog, ai_config, script_text, seed, images_dir):
     return choice
 
 
-def _length_already_corrected(prepared_script):
-    """True when Ollama already fixed the script's length before the voice."""
-    metadata = getattr(prepared_script, "metadata", None)
-    return bool(getattr(metadata, "length_corrected", False))
-
-
 def _voice_pauses(voice_builder):
     """Silences the backend wrote into the last voice, as (start, end) seconds."""
     return tuple(
@@ -914,29 +736,6 @@ def _stages_for(pipeline_mode):
     """Return the stages one pipeline mode runs, in execution order."""
     last_stage = _LAST_STAGE_BY_PIPELINE_MODE[pipeline_mode]
     return _STAGES[:_STAGES.index(last_stage) + 1]
-
-
-def _resolve_single_video_operational_key(profile_resolver, profile_format):
-    """Resolve the only applicable VIDEO operational identity for I2V."""
-    candidates = []
-    candidates.extend(
-        descriptor.key
-        for descriptor in profile_resolver.discover_operational_profiles(
-            ProfileComponent.VIDEO,
-            profile_format,
-        )
-    )
-    if not candidates:
-        raise FileNotFoundError(
-            "No existe un perfil operacional VIDEO para el formato: "
-            f"{profile_format}."
-        )
-    if len(candidates) > 1:
-        raise ValueError(
-            "La identidad operacional VIDEO es ambigua para el formato: "
-            f"{profile_format}."
-        )
-    return candidates[0]
 
 
 def _check_voice(config_manager):
@@ -952,40 +751,6 @@ def _check_voice(config_manager):
             ),
             operation="Preparar la voz",
         ) from error
-
-
-def _generated_script_pacing(config_manager):
-    """Reading rate of the selected voice, required to size a topic script."""
-    try:
-        configuration = config_manager.get_tts_voice_configuration()
-    except TtsVoiceConfigurationError as error:
-        raise create_operational_error(
-            family="CONFIG",
-            user_message=f"La configuración de la voz no es válida: {error}",
-            recommended_action=(
-                "Corrige el documento de la voz en config/voice_configs/."
-            ),
-            operation="Preparar el guion",
-        ) from error
-    if configuration.pacing is None:
-        raise create_operational_error(
-            family="CONFIG",
-            user_message=(
-                f"La voz «{configuration.display_name}» no declara su ritmo "
-                "(«pacing»), que hace falta para calcular la extensión de un "
-                "guion generado por tema."
-            ),
-            recommended_action=(
-                "Añade a su documento en config/voice_configs/ el bloque "
-                "«pacing» con «letters_per_second» y «words_per_second» "
-                "medidos con esa voz."
-            ),
-            operation="Preparar el guion",
-            technical_metadata={
-                "voice_id": configuration.voice.voice_id,
-            },
-        )
-    return configuration.pacing
 
 
 def _required_builders(profile):

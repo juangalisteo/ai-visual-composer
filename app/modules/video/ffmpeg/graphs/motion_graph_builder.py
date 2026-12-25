@@ -4,11 +4,7 @@ from app.modules.video.ffmpeg.graphs.base_graph_builder import (
     BaseGraphBuilder
 )
 from app.modules.video.ffmpeg.graphs.graph_result import GraphResult
-from app.modules.video.ffmpeg.i2v_normalizer import (
-    I2VClipTransform,
-)
 from app.modules.video.media.timeline_builder import scene_spans
-from app.shared.media_probe import MediaProbe
 from app.shared.progress_logger import ProgressLogger
 
 
@@ -18,14 +14,9 @@ class MotionGraphBuilder(
 
     def __init__(
         self,
-        motion_builder,
-        i2v_transform=None,
+        motion_builder
     ):
         self.motion_builder = motion_builder
-        self.i2v_transform = (
-            i2v_transform
-            or I2VClipTransform()
-        )
 
     def build(
         self,
@@ -102,14 +93,6 @@ class MotionGraphBuilder(
                     index=index,
                     image_count=image_count,
                     image_path=image_path,
-                    media_type=self._media_type(
-                        media=media,
-                        index=index
-                    ),
-                    source_duration=self._media_duration(
-                        media=media,
-                        index=index
-                    ),
                     duration=motion_duration,
                     width=config.width,
                     height=config.height,
@@ -141,8 +124,6 @@ class MotionGraphBuilder(
         index,
         image_count,
         image_path,
-        media_type,
-        source_duration,
         duration,
         width,
         height,
@@ -150,25 +131,6 @@ class MotionGraphBuilder(
         pixel_format,
         stream_name
     ):
-        if media_type == "video":
-            ProgressLogger.detail(
-                f"Clip escena {index + 1}: "
-                f"{duration:.2f} s"
-            )
-
-            return self._video_filter(
-                index=index,
-                image_count=image_count,
-                image_path=image_path,
-                source_duration=source_duration,
-                duration=duration,
-                width=width,
-                height=height,
-                fps=fps,
-                pixel_format=pixel_format,
-                stream_name=stream_name
-            )
-
         motion = self.motion_builder.build(
             image_index=index,
             image_count=image_count,
@@ -190,66 +152,3 @@ class MotionGraphBuilder(
             "setpts=PTS-STARTPTS"
             f"[{stream_name}]"
         )
-
-    def _video_filter(
-        self,
-        index,
-        image_count,
-        image_path,
-        source_duration,
-        duration,
-        width,
-        height,
-        fps,
-        pixel_format,
-        stream_name
-    ):
-        return self.i2v_transform.build_filter(
-            source_frame_count=(
-                MediaProbe.get_video_frame_count(
-                    image_path
-                )
-            ),
-            duration=duration,
-            width=width,
-            height=height,
-            fps=fps,
-            pixel_format=pixel_format,
-            input_stream=f"[{index}:v]",
-            output_stream=f"[{stream_name}]",
-            label_prefix=f"i2v_{index}",
-        )
-
-    def _media_type(
-        self,
-        media,
-        index
-    ):
-        media_types = getattr(
-            media,
-            "media_types",
-            ()
-        )
-        if not media_types:
-            return "image"
-        return str(
-            media_types[
-                index
-            ]
-        ).strip().lower()
-
-    def _media_duration(
-        self,
-        media,
-        index
-    ):
-        media_durations = getattr(
-            media,
-            "media_durations",
-            ()
-        )
-        if not media_durations:
-            return None
-        return media_durations[
-            index
-        ]

@@ -33,7 +33,6 @@ class VideoBuildContextFactory:
         subtitle_path=None,
         images_manifest_path=None,
         output_path=None,
-        video_clips_manifest_path=None,
         render_subtitles=True,
     ):
         project = self.project or ProjectManager()
@@ -54,18 +53,10 @@ class VideoBuildContextFactory:
             else None
         )
 
-        media_manifest_type = "images"
-
-        if video_clips_manifest_path is not None:
-            resolved_manifest_path = Path(
-                video_clips_manifest_path
-            )
-            media_manifest_type = "video_clips"
-        else:
-            resolved_manifest_path = Path(
-                images_manifest_path
-                or project.images_manifest_path()
-            )
+        resolved_manifest_path = Path(
+            images_manifest_path
+            or project.images_manifest_path()
+        )
 
         resolved_output_path = Path(
             output_path
@@ -79,8 +70,6 @@ class VideoBuildContextFactory:
         load_options = {}
         if not render_subtitles:
             load_options["render_subtitles"] = False
-        if media_manifest_type == "video_clips":
-            load_options["still_images"] = False
         video_config = config_loader.load(**load_options)
 
         video_config = (
@@ -94,7 +83,6 @@ class VideoBuildContextFactory:
             "subtitle_path": resolved_subtitle_path,
             "images_manifest_path": resolved_manifest_path,
             "output_path": resolved_output_path,
-            "media_manifest_type": media_manifest_type,
             "storyboard_path": project.storyboard_path(),
         }
         if not render_subtitles:
@@ -112,11 +100,8 @@ class VideoBuildContextFactory:
             f"Audio: {media.audio_path.name}"
         )
 
-        made_of_clips = media_manifest_type == "video_clips"
         ProgressLogger.detail(
-            f"Escenas: {image_count}"
-            if made_of_clips
-            else f"Imágenes: {image_count}"
+            f"Imágenes: {image_count}"
         )
 
         timeline_options = {
@@ -153,13 +138,7 @@ class VideoBuildContextFactory:
             "scene_durations",
             ()
         )
-        if made_of_clips:
-            scene_message = "Duración de cada escena: " + (
-                " · ".join(f"{duration:.2f}" for duration in timed_scenes)
-                if timed_scenes
-                else f"{timeline.image_duration:.2f}"
-            ) + " segundos"
-        elif timed_scenes:
+        if timed_scenes:
             scene_message = (
                 f"Duración por imagen: "
                 f"de {min(timed_scenes):.2f} a {max(timed_scenes):.2f} "

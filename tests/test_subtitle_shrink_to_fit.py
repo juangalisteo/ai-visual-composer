@@ -427,7 +427,7 @@ def test_an_unexpected_dialogue_is_an_error():
 # --- PREMIUM profiles -----------------------------------------------------
 
 PREMIUM = ("premium_negrita_contorno", "premium_cine_documental")
-COMPONENTS = ("guion", "imagen", "video", "studio")
+COMPONENTS = ("guion", "studio")
 # The extremes of J3a: a word of 19 letters and an SRT line of 88.
 LONG_WORD = "Extraordinariamente"
 LONG_LINE = (

@@ -27,10 +27,8 @@ tienen que estar en marcha antes de lanzar las rutas que los usan:
 |---|---|---|
 | GUION: «Solo audio» o «Audio + subtítulos» | No | No |
 | GUION: «Audio + subtítulos + storyboard» | Sí | No |
-| GUION: «Proyecto completo» o «Proyecto completo sin subtítulos» | Sí | Sí |
-| IMAGEN o VIDEO: «Solo audio», «Audio + subtítulos» o «Audio + subtítulos + storyboard» | Sí (escribe el guion) | No |
-| IMAGEN o VIDEO: «Proyecto completo» | Sí | Sí |
-| DISEÑO | Sí | Sí |
+| GUION: «Proyecto completo» o «Proyecto completo sin subtítulos», generando las imágenes con IA | Sí | Sí |
+| GUION: lo mismo, con «Mis fotos» | No | No |
 | STUDIO | No | No |
 | TRADUCTOR | Sí (traduce) | No |
 
@@ -89,8 +87,7 @@ está mal, se para con un error y no muestra ningún menú.
 - **Al terminar:** cierra la terminal de AI Visual Composer, después la de
   ComfyUI y por último Ollama, si ya no los necesitas. No los cierres mientras
   haya una generación en marcha.
-- **Las generaciones de Ollama y de los clips de vídeo (Wan) no tienen tiempo
-  límite:** una que tarda mucho no es un fallo, solo hay que esperar.
+- **Las generaciones de Ollama no tienen tiempo límite:** una que tarda mucho no es un fallo, solo hay que esperar.
 
 ---
 
@@ -100,17 +97,13 @@ está mal, se para con un error y no muestra ningún menú.
 AI VISUAL COMPOSER
 
 1. Guion
-2. Imagen
-3. Video
-4. Studio
-5. Traductor
+2. Studio
+3. Traductor
 ```
 
 | Opción | Para qué sirve | Apartado |
 |---|---|---|
-| Guion | Narrar un texto escrito por ti y hacer con él un proyecto de Imagen o de Video; también abre DISEÑO | [5](#5-guion-imagen-y-video) y [6](#6-diseño) |
-| Imagen | Escribir un tema; la IA escribe el guion y el vídeo se hace con imágenes generadas | [5](#5-guion-imagen-y-video) |
-| Video | Como Imagen, pero cada imagen se convierte en un clip de vídeo | [5](#5-guion-imagen-y-video) |
+| Guion | Narrar un texto escrito por ti y hacer con él un vídeo, con imágenes generadas o con tus fotos | [5](#5-guion) y [6](#6-mis-fotos) |
 | Studio | Terminar vídeos, audios y SRT que ya tienes | [7](#7-studio) |
 | Traductor | Entender en español un vídeo que habla en inglés | [8](#8-traductor) |
 
@@ -145,56 +138,39 @@ Tres preguntas salen en casi todas las rutas:
 
 ---
 
-## 5. GUION, IMAGEN y VIDEO
+## 5. GUION
 
 ### Qué escribir antes de lanzar
 
-| Componente | Archivo | Qué escribir |
-|---|---|---|
-| Guion | `input/guion.txt` | El texto completo que se va a narrar |
-| Imagen y Video | `input/tema.txt` | Un tema o una idea; la IA escribe el guion |
+Escribe en `input/guion.txt` el texto completo que se va a narrar.
 
-**Guion escrito por ti.** GUION narra el texto de `input/guion.txt` tal cual:
+GUION narra el texto de `input/guion.txt` tal cual:
 manda el texto, no se recorta ni se alarga, y la duración del vídeo es la que
 dure su lectura. Una línea en blanco entre párrafos hace una pausa en la voz, y
 tras cada frase hay otra; los valores están en
 [VOICEOVER.md, apartado 5](VOICEOVER.md#5-pausas).
 
-Con un tema, la duración la marca el perfil de Imagen o Video
-([VOICEOVER.md, apartado 3](VOICEOVER.md#3-cuánto-dura-un-guion)).
-
-Los cuatro `.txt` de `input/` están vacíos en el repositorio; cómo evitar que
-lo que escribas salga en Git: [INSTALL.md](INSTALL.md).
+`input/guion.txt` está vacío en el repositorio; cómo evitar que lo que escribas
+salga en Git: [INSTALL.md](INSTALL.md).
 
 ### Menús
 
-GUION pregunta primero el destino:
+Al elegir Guion salen estos menús (los que no corresponden a lo elegido no
+salen):
 
 ```text
-DESTINO
-
-1. Imagen
-2. Video
-3. Diseño
-```
-
-«Diseño» abre DISEÑO ([apartado 6](#6-diseño)). Con «Imagen» o
-«Video», y directamente en Imagen y en Video, siguen estos menús (los que no
-corresponden al modo elegido no salen):
-
-```text
-MODO → FORMATO → SUBTÍTULOS (FAMILIA → PERFIL) → VOZ → MÚSICA → CALIDAD DE IMAGEN → PROTAGONISTA → OVERLAYS → INTRO / OUTRO → PROYECTO
+MODO → FORMATO → SUBTÍTULOS (FAMILIA → PERFIL) → VOZ → MÚSICA → IMÁGENES → CALIDAD DE IMAGEN → PROTAGONISTA → OVERLAYS → INTRO / OUTRO → PROYECTO
 ```
 
 ### Modos
 
-| Modo (menú MODO) | Qué obtienes | Pide subtítulos | Pide CALIDAD DE IMAGEN, PROTAGONISTA, OVERLAYS e INTRO / OUTRO |
+| Modo (menú MODO) | Qué obtienes | Pide subtítulos | Pide IMÁGENES, CALIDAD DE IMAGEN, PROTAGONISTA, OVERLAYS e INTRO / OUTRO |
 |---|---|---|---|
 | Proyecto completo | El vídeo final con subtítulos | Sí | Sí |
 | Solo audio | La locución y el audio con música | No | No |
 | Audio + subtítulos | Lo anterior y el SRT | Sí | No |
 | Audio + subtítulos + storyboard | Lo anterior y las escenas del vídeo | Sí | No |
-| Proyecto completo sin subtítulos | El vídeo final sin texto (solo en GUION) | No | Sí |
+| Proyecto completo sin subtítulos | El vídeo final sin texto | No | Sí |
 
 Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#6-modos-de-ejecución).
 
@@ -214,6 +190,8 @@ Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#
   ([VOICEOVER.md](VOICEOVER.md#1-voces)).
 - **MÚSICA:** «1. Aleatoria» (una pista al azar de `assets/music/`, por debajo
   de la voz) o «2. Sin música».
+- **IMÁGENES:** «1. Generar con IA» o «2. Mis fotos» ([apartado 6](#6-mis-fotos)).
+  Con «Mis fotos» no se preguntan CALIDAD DE IMAGEN ni PROTAGONISTA.
 - **CALIDAD DE IMAGEN:** «1. Normal (mejor calidad)», Flux con 20 pasos, como
   siempre; o «2. Rápida (unas 2 veces más rápida)», Flux con la LoRA
   FLUX.1-Turbo-Alpha y 8 pasos (en el portátil de 8 GB, unos 41 s por imagen en
@@ -223,8 +201,7 @@ Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#
   misma en los dos modos, pero la
   imagen rápida **no es la misma** que la normal: la composición puede cambiar.
   La rápida necesita la LoRA en `ComfyUI/ComfyUI/models/loras/`
-  ([ARCHITECTURE.md, apartado 16](ARCHITECTURE.md#16-imágenes)). Los clips de
-  Wan de VIDEO no cambian.
+  ([ARCHITECTURE.md, apartado 16](ARCHITECTURE.md#16-imágenes)).
 - **PROTAGONISTA:** «1. Escena según el guion» (la de siempre): cada escena
   dibuja lo que pida el guion. «2. Personaje aleatorio»: Ollama lee el guion e
   inventa una persona que encaje con la historia (edad, rasgos, pelo y ropa),
@@ -261,22 +238,21 @@ Hasta qué etapa llega cada modo: [ARCHITECTURE.md, apartado 6](ARCHITECTURE.md#
 
 ---
 
-## 6. DISEÑO
+## 6. «Mis fotos»
 
-Genera **una sola** imagen o **un solo** clip a partir de una descripción
-visual escrita por ti. No hace voz, música, subtítulos ni vídeo final.
+En IMÁGENES, «2. Mis fotos» hace el vídeo con tus fotos en lugar de generarlas.
+No usa Ollama ni ComfyUI.
 
-```text
-Guion → DESTINO: Diseño → DISEÑO: Imagen o Video → FORMATO → CALIDAD DE IMAGEN → PROYECTO
-```
+1. Tras la voz y los subtítulos, el programa crea `output/<proyecto>/mis_fotos/`
+   con `escenas.txt`: qué se dice en cada escena y cuándo.
+2. Te pide tantas fotos como escenas, verticales (9:16) u horizontales (16:9)
+   según el formato. Ponlas en esa carpeta con los nombres 1, 2, 3… (JPG o PNG)
+   y elige «1. Ya están las fotos». Si algo no cuadra, lo dice y vuelve a esperar.
+3. Cada foto se escala hasta cubrir el cuadro y se recorta al centro, sin
+   deformarla, y se monta el vídeo.
 
-| Destino | Archivo | Resultado |
-|---|---|---|
-| Diseño → Imagen | `input/guion_imagen.txt` | Una imagen en `output/<proyecto>/images/` |
-| Diseño → Video | `input/guion_video.txt` | Un clip en `output/<proyecto>/video_clips/` |
-
-La descripción tiene que dar una sola escena; si no, la ejecución se para con
-un error. Cómo funciona: [ARCHITECTURE.md, apartado 7](ARCHITECTURE.md#7-diseño).
+«2. Volver» muestra IMÁGENES otra vez sin perder lo ya hecho. Cómo funciona:
+[ARCHITECTURE.md, apartado 7](ARCHITECTURE.md#7-mis-fotos).
 
 ---
 
@@ -447,7 +423,7 @@ con subtítulos en español si los pides, además del texto.
 1. Pon el vídeo **MP4 en inglés**, con sonido, en `input/traductor/`. Solo
    cuentan los `.mp4` de esa carpeta, no los de sus subcarpetas
    ([su README](../input/traductor/README_TRADUCTOR.md)).
-2. Abre el programa y elige `5. Traductor`.
+2. Abre el programa y elige `3. Traductor`.
 3. **PROYECTO**: el nombre de la carpeta de salida (si ya existe, la misma
    pregunta de siempre: [apartado 4](#4-menú-principal-y-preguntas-comunes)).
 4. **FORMATO**: «1. Vertical» o «2. Horizontal», el del vídeo. Si el vídeo es
@@ -537,7 +513,6 @@ Todo se escribe en `output/<proyecto>/`. Lo principal de cada ruta:
 | «Solo audio» | `audio/voz.mp3` (locución) y `audio/audio_final.mp3` (con música) |
 | «Audio + subtítulos» | Lo anterior y `subtitles/subtitulos.srt` |
 | «Audio + subtítulos + storyboard» | Lo anterior y `storyboard/storyboard.json` |
-| DISEÑO | Una imagen en `images/` o un clip en `video_clips/` |
 | STUDIO | `video/<proyecto>.mp4` y, si hay subtítulos, los SRT de `subtitles/` ([apartado 7](#dónde-sale-el-resultado)) |
 | TRADUCTOR | `video/<proyecto>.mp4` (el vídeo doblado), `<proyecto>_voz_es.mp3`, `<proyecto>_en.srt`, `<proyecto>_es.srt` y `<proyecto>_bilingue.txt` ([apartado 8](#8-traductor)) |
 
@@ -565,8 +540,8 @@ vez:
 - No hay respuesta por defecto: hay que escribir 1 o 2.
 - **Sí**: borra **todos** los proyectos de `output/` menos
   `output/default_project` (que nunca se borra), vacía las carpetas que el
-  programa deja en ComfyUI (`aivc_flux` y `aivc_wan_lossless` de
-  `ComfyUI/ComfyUI/output/`, `wan_i2v` y `aivc_kontext` de
+  programa deja en ComfyUI (`aivc_flux` de
+  `ComfyUI/ComfyUI/output/` y `aivc_kontext` de
   `ComfyUI/ComfyUI/input/`; nada más de ComfyUI) y sigue creando el vídeo con
   el nombre que escribiste.
 - **No**: no borra nada y vuelve a las tres opciones.
@@ -595,10 +570,9 @@ La tabla recoge los mensajes más frecuentes:
 | Lo que ves | Qué hacer |
 |---|---|
 | «No se pudo completar la solicitud a Ollama.» | Arranca Ollama y comprueba que el modelo esté descargado ([INSTALL.md](INSTALL.md)) |
-| «ComfyUI no pudo generar la imagen solicitada.» o «… el clip de video solicitado.» | Comprueba que ComfyUI esté abierto en `http://127.0.0.1:8188` |
+| «ComfyUI no pudo generar la imagen solicitada.» | Comprueba que ComfyUI esté abierto en `http://127.0.0.1:8188` |
 | «No se puede sobrescribir el proyecto «X» porque uno de sus archivos está siendo utilizado por otro programa.» | Cierra el programa que tiene abierto ese archivo (reproductor, editor de vídeo…) y vuelve a lanzar |
-| «El archivo input/guion.txt está vacío.» o «No existe input/guion.txt.» (lo mismo con `input/tema.txt`) | Escribe el guion en `input/guion.txt` (Guion) o el tema en `input/tema.txt` (Imagen y Video) y vuelve a lanzar |
-| «El diseño visual manual está vacío: input/guion_imagen.txt.», «El diseño visual de vídeo está vacío: input/guion_video.txt.» o «No existe el diseño visual …» | Escribe el diseño en ese archivo ([apartado 6](#6-diseño)) y vuelve a lanzar |
+| «El archivo input/guion.txt está vacío.» o «No existe input/guion.txt.» | Escribe el guion en `input/guion.txt` y vuelve a lanzar |
 | «No hay archivos MP4 disponibles para INTRO en assets/videos/intro_outro/vertical/intro/.» (o para OUTRO, o en `horizontal/`) | Pon al menos un `.mp4` en esa carpeta o elige otra opción en INTRO / OUTRO |
 | «No existe la carpeta de música: assets\music», «No se encontraron pistas musicales válidas en: assets\music» o «No existe la carpeta de overlays: assets\videos\overlays» | La música y los overlays no vienen con el proyecto: pon los tuyos ([assets/README.md](../assets/README.md)) o elige «Sin música» u OVERLAYS «No» |
 | «No existe la carpeta de entrada STUDIO: input\studio\montaje_videos» (o «… para INTRO / OUTRO: input\studio\intro_outro.», «… VIDEO + AUDIO \| SRT: input\studio\video_audio_srt.», «… EXPORTAR SRT: input\studio\exportar_srt\transcribir») | Crea esa carpeta y pon en ella los archivos del modo ([apartado 7](#qué-archivo-va-en-cada-carpeta)) |
@@ -614,7 +588,7 @@ La tabla recoge los mensajes más frecuentes:
 | «ERROR INTERNO / Se produjo un error interno inesperado. / Operación: Ejecución principal / Diagnóstico técnico: logs/error_interno_….txt» | Es un fallo del programa, no de tus archivos. El detalle queda en ese archivo de `logs/`: avisa, adjunta el archivo (puede incluir rutas de tu equipo) y di qué ruta y qué opciones elegiste. Si no sale la línea «Diagnóstico técnico», el archivo no se pudo guardar: copia las líneas de la terminal |
 | «No se puede borrar «X»: uno de sus archivos está abierto en otro programa. No se ha borrado nada; …» | Cierra el programa que tiene abierto ese archivo y vuelve a elegir «3. Eliminar output» en PROYECTO |
 | «ADVERTENCIA: No se pudo borrar de ComfyUI «…»: sigue en uso. Puede borrarlo a mano.» | ComfyUI aún tiene abierto ese archivo. El programa lo vuelve a intentar al empezar cada vídeo y con «Eliminar output» de PROYECTO; también puedes borrar esa carpeta a mano con ComfyUI cerrado |
-| Una generación tarda mucho | Es normal: Ollama y Wan no tienen tiempo límite. Espera o córtala con Ctrl+C |
+| Una generación tarda mucho | Es normal: Ollama no tiene tiempo límite. Espera o córtala con Ctrl+C |
 | Falta una dependencia o un programa externo | [INSTALL.md](INSTALL.md) |
 
 ---

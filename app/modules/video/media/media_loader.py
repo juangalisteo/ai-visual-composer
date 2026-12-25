@@ -10,8 +10,6 @@ class VideoMedia:
     images_manifest_path: Path
     output_path: Path
     image_paths: tuple[Path, ...]
-    media_types: tuple[str, ...] = ()
-    media_durations: tuple[float | None, ...] = ()
     # Storyboard duration of each entry's scene, in seconds (None if the
     # storyboard does not give it).
     scene_durations: tuple[float | None, ...] = ()
@@ -25,7 +23,6 @@ class MediaLoader:
         subtitle_path,
         images_manifest_path,
         output_path,
-        media_manifest_type="images",
         storyboard_path=None,
         render_subtitles=True,
     ):
@@ -59,43 +56,13 @@ class MediaLoader:
             render_subtitles=render_subtitles,
         )
 
-        if media_manifest_type == "video_clips":
-            clip_entries = self._load_video_clip_entries(
-                images_manifest_path
-            )
-            image_paths = tuple(
-                clip_path
-                for _, clip_path, _ in clip_entries
-            )
-            media_durations = tuple(
-                duration
-                for _, _, duration in clip_entries
-            )
-            media_types = tuple(
-                "video"
-                for _ in image_paths
-            )
-            scene_entries = tuple(
-                (scene_number, clip_path)
-                for scene_number, clip_path, _ in clip_entries
-            )
-        else:
-            image_entries = self._load_image_entries(
-                images_manifest_path
-            )
-            image_paths = tuple(
-                image_path
-                for _, image_path in image_entries
-            )
-            media_durations = tuple(
-                None
-                for _ in image_paths
-            )
-            media_types = tuple(
-                "image"
-                for _ in image_paths
-            )
-            scene_entries = image_entries
+        image_entries = self._load_image_entries(
+            images_manifest_path
+        )
+        image_paths = tuple(
+            image_path
+            for _, image_path in image_entries
+        )
 
         storyboard_durations = self._load_storyboard_durations(
             storyboard_path
@@ -104,7 +71,7 @@ class MediaLoader:
             storyboard_durations.get(
                 scene_number
             )
-            for scene_number, _ in scene_entries
+            for scene_number, _ in image_entries
         )
 
         return VideoMedia(
@@ -112,11 +79,7 @@ class MediaLoader:
             subtitle_path=subtitle_path,
             images_manifest_path=images_manifest_path,
             output_path=output_path,
-            image_paths=tuple(
-                image_paths
-            ),
-            media_types=media_types,
-            media_durations=media_durations,
+            image_paths=image_paths,
             scene_durations=scene_durations
         )
 
@@ -310,143 +273,3 @@ class MediaLoader:
             ValueError
         ):
             return None
-
-    def _load_video_clip_entries(
-        self,
-        video_clips_manifest_path
-    ):
-        try:
-            clips_data = json.loads(
-                video_clips_manifest_path.read_text(
-                    encoding="utf-8"
-                )
-            )
-
-        except json.JSONDecodeError as error:
-            raise ValueError(
-                "No se pudo interpretar el manifiesto "
-                "de clips de vídeo."
-            ) from error
-
-        if not isinstance(
-            clips_data,
-            list
-        ):
-            raise ValueError(
-                "El manifiesto de clips de vídeo "
-                "debe contener una lista."
-            )
-
-        entries = []
-        seen_scenes = set()
-
-        for item in clips_data:
-            if not isinstance(
-                item,
-                dict
-            ):
-                raise ValueError(
-                        "Cada clip de vídeo debe declararse "
-                    "como un diccionario."
-                )
-
-            try:
-                scene_number = int(
-                    item[
-                        "scene"
-                    ]
-                )
-            except (
-                KeyError,
-                TypeError,
-                ValueError
-            ) as error:
-                raise ValueError(
-                    "Cada clip de vídeo debe declarar "
-                    "un scene válido."
-                ) from error
-
-            if scene_number in seen_scenes:
-                raise ValueError(
-                    "El manifiesto de clips de vídeo "
-                    f"contiene la escena duplicada {scene_number}."
-                )
-
-            seen_scenes.add(
-                scene_number
-            )
-
-            clip_value = item.get(
-                "output_clip"
-            )
-
-            if not clip_value:
-                raise ValueError(
-                    "Cada clip de vídeo debe declarar output_clip."
-                )
-
-            clip_path = Path(
-                clip_value
-            )
-
-            if item.get("kept") is False:
-                raise FileNotFoundError(
-                    "El clip de vídeo de la escena "
-                    f"{scene_number} se borró tras el render del vídeo "
-                    "final (\"kept\": false en el manifiesto). Vuelve a "
-                    "generar los clips."
-                )
-
-            if not clip_path.exists():
-                raise FileNotFoundError(
-                    "No existe el clip de vídeo "
-                    f"de la escena {scene_number}: "
-                    f"{clip_path}"
-                )
-
-            entries.append(
-                (
-                    scene_number,
-                    clip_path,
-                    self._clip_duration(
-                        item
-                    )
-                )
-            )
-
-        if not entries:
-            raise FileNotFoundError(
-                "No se encontraron clips de vídeo válidos "
-                "para montar el vídeo final."
-            )
-
-        return sorted(
-                entries,
-                key=lambda entry: entry[0]
-        )
-
-    def _clip_duration(
-        self,
-        item
-    ):
-        duration = item.get(
-            "duration_seconds"
-        )
-
-        if duration is None:
-            return None
-
-        try:
-            duration = float(
-                duration
-            )
-        except (
-            TypeError,
-            ValueError
-        ):
-            return None
-
-        if duration <= 0:
-            return None
-
-        return duration

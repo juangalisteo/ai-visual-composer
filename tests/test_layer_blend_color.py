@@ -137,7 +137,7 @@ class _ProfileConfigManager:
         return self._profile
 
 
-@pytest.mark.parametrize("component", ("guion", "imagen", "video"))
+@pytest.mark.parametrize("component", ("guion",))
 def test_the_video_settings_carry_the_declared_mixing(component, monkeypatch):
     from app.modules.video.video_config import VideoConfigLoader
     from app.shared.profile_identity import OperationalProfileKey
@@ -150,7 +150,7 @@ def test_the_video_settings_carry_the_declared_mixing(component, monkeypatch):
     config = VideoConfigLoader(
         subtitle_profile=None,
         config_manager=_ProfileConfigManager(profile),
-    ).load(render_subtitles=False, still_images=component != "video")
+    ).load(render_subtitles=False)
 
     assert config.layer_blend == load_layer_blend_settings(
         REPOSITORY_ROOT / "config" / "video.json"

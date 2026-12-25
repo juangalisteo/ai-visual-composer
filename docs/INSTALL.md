@@ -31,7 +31,7 @@ Aceleración de GPU: entorno compatible con CUDA
 
 El sistema necesita además suficiente:
 
-- VRAM de GPU para la generación local de imagen e I2V;
+- VRAM de GPU para la generación local de imagen;
 - RAM del sistema;
 - espacio en disco para los modelos de IA;
 - espacio en disco para el contenido audiovisual generado.
@@ -55,7 +55,6 @@ Chatterbox Multilingual (opcional, con su propio entorno de Python)
 Kokoro (opcional, con su propio entorno de Python)
 OpenAI Whisper
 Modelos Flux
-Modelos Wan I2V
 ```
 
 Cada componente cumple una función distinta: no son dependencias
@@ -211,12 +210,8 @@ Ver [START.md](START.md) para el procedimiento de arranque normal.
 
 ## 6. ComfyUI
 
-AI Visual Composer usa ComfyUI como runtime local de generación para:
-
-```text
-Generación de imagen
-Generación de vídeo I2V
-```
+AI Visual Composer usa ComfyUI como runtime local de generación de
+imagen.
 
 ComfyUI se mantiene como runtime externo local y no forma parte del
 repositorio público.
@@ -252,7 +247,7 @@ http://127.0.0.1:8188
 ```
 
 Comprueba que ComfyUI arranca correctamente antes de intentar una generación
-real de imagen o de I2V.
+real de imagen.
 
 ---
 
@@ -325,7 +320,9 @@ nodo, ComfyUI rechaza el workflow al generar la primera escena del protagonista.
 El modelo, sus pasos y su guía se cambian en `config/protagonist.json`
 ([ARCHITECTURE.md, apartado 16](ARCHITECTURE.md#16-imágenes)).
 
-### Control de calidad de imagen (NudeNet)
+---
+
+## 8. Control de calidad de imagen (NudeNet)
 
 El control de calidad de las imágenes generadas incluye siempre un filtro de
 desnudos (NudeNet), con independencia del perfil. Espera el modelo ONNX en:
@@ -333,33 +330,6 @@ desnudos (NudeNet), con independencia del perfil. Espera el modelo ONNX en:
 ```text
 models/visual_safety/nudenet-320n.onnx
 ```
-
----
-
-## 8. Wan I2V
-
-AI Visual Composer usa Wan a través de ComfyUI para la generación de vídeo
-Imagen-a-Vídeo (I2V). El workflow configurado está en
-`config/comfyui_wan22_ti2v_i2v_workflow_api.json`.
-
-El workflow configurado se mantiene dentro de la configuración del proyecto.
-
-El modelo externo correspondiente debe instalarse en local, en la carpeta de
-modelos de ComfyUI que corresponda.
-
-Los archivos del modelo Wan no se guardan en el repositorio público.
-
-Antes de ejecutar un flujo completo de Vídeo, comprueba que:
-
-```text
-ComfyUI arranca correctamente
-El modelo Wan está disponible
-Los nodos necesarios están disponibles
-El workflow configurado se carga correctamente
-La generación I2V se puede ejecutar
-```
-
-Wan tampoco tiene tiempo límite de respuesta en AI Visual Composer.
 
 ---
 
@@ -614,7 +584,7 @@ curl.exe -L -o "models\vad\silero_vad.onnx" "https://github.com/snakers4/silero-
 
 Licencia: **MIT** (Silero Team, `github.com/snakers4/silero-vad`, archivo
 `LICENSE` de ese repositorio), compatible con la GPL-3.0-or-later del proyecto.
-Si falta el modelo, todo lo que transcribe con Whisper (GUION, IMAGEN, VIDEO,
+Si falta el modelo, todo lo que transcribe con Whisper (GUION,
 STUDIO SOLO VIDEO y EXPORTAR SRT · TRANSCRIBIR, TRADUCTOR) se para antes de
 empezar con un error que dice qué falta y remite a este apartado: nunca sigue
 sin detector. STUDIO SRT + VIDEO no lo necesita (no transcribe).
@@ -742,8 +712,6 @@ Familias de perfiles relevantes:
 
 ```text
 config/profiles/guion/
-config/profiles/imagen/
-config/profiles/video/
 config/profiles/studio/
 ```
 
@@ -770,26 +738,19 @@ repositorio público.
 
 ## 15. Entradas y salidas locales
 
-AI Visual Composer incluye cuatro archivos de entrada vacíos en tiempo de
-ejecución:
+AI Visual Composer lee el guion de este archivo:
 
 ```text
 input/guion.txt
-input/tema.txt
-input/guion_imagen.txt
-input/guion_video.txt
 ```
 
-Estos archivos forman parte de la estructura pública del proyecto y están
-incluidos al clonar o descargar el repositorio.
+Forma parte de la estructura pública del proyecto y está incluido al clonar o
+descargar el repositorio, vacío a propósito: el usuario escribe en él al preparar
+una generación local.
 
-Están vacíos a propósito. El usuario escribe en ellos al preparar una
-generación local.
-
-Para que tus cambios locales en ellos no salgan en `git status` ni en los
-commits, ejecuta `git update-index --skip-worktree input/guion.txt
-input/guion_imagen.txt input/guion_video.txt input/tema.txt`; para deshacerlo,
-usa `git update-index --no-skip-worktree` con los mismos archivos.
+Para que tus cambios en él no salgan en `git status` ni en los commits, ejecuta
+`git update-index --skip-worktree input/guion.txt`; para deshacerlo, usa
+`git update-index --no-skip-worktree input/guion.txt`.
 
 Los proyectos generados se guardan bajo:
 
@@ -958,8 +919,6 @@ ComfyUI
    ↓
 Flux
    ↓
-Wan I2V
-   ↓
 FFmpeg
    ↓
 Resultado final
@@ -995,7 +954,6 @@ Antes de considerar lista la instalación local:
 [ ] Modelo de Ollama configurado disponible
 [ ] ComfyUI instalado en local
 [ ] Requisitos de Flux disponibles en ComfyUI
-[ ] Requisitos de Wan I2V disponibles en ComfyUI
 [ ] Workflows de ComfyUI necesarios compatibles
 [ ] Recursos de voz de Piper provistos en models/audio/piper/
 [ ] Entorno y pesos de Chatterbox en models/tts/, si usas esa voz

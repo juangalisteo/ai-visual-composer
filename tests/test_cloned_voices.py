@@ -542,12 +542,11 @@ def test_tests_never_see_the_recordings_of_the_project_folder():
     assert settings.discover() == ()
 
 
-def _controller(terminal, settings, visual_pipeline="script", pipeline_mode="full"):
+def _controller(terminal, settings, pipeline_mode="full"):
     controller = RunController(terminal=terminal)
     controller.common_options = _options(terminal, settings)
-    controller.select_visual_pipeline = Mock(return_value=visual_pipeline)
+    controller.select_visual_pipeline = Mock(return_value="script")
     controller.select_pipeline_mode = Mock(return_value=pipeline_mode)
-    controller.select_script_destination = Mock(return_value="video")
     controller.select_profile = Mock(
         return_value={"profile_key": _operational_key(), "subtitle_profile_key": None}
     )
@@ -562,17 +561,17 @@ def _controller(terminal, settings, visual_pipeline="script", pipeline_mode="ful
 
 
 @pytest.mark.parametrize(
-    ("visual_pipeline", "pipeline_mode"),
-    (("script", "full"), ("script", "audio"), ("image", "full"), ("video", "full")),
+    "pipeline_mode",
+    ("full", "audio"),
 )
 def test_a_chosen_cloned_voice_reaches_the_request_by_its_name(
-    tmp_path, visual_pipeline, pipeline_mode
+    tmp_path, pipeline_mode
 ):
     _write_wav(tmp_path / "test_voices" / "María José.wav", 0.1)
     terminal = MenuAnswers("María José (voz clonada)")
 
     request = _controller(
-        terminal, _settings(tmp_path), visual_pipeline, pipeline_mode
+        terminal, _settings(tmp_path), pipeline_mode
     ).run()
 
     assert request.route.cloned_voice == "María José"
@@ -656,7 +655,7 @@ def test_translator_stops_in_spanish_before_whisper_without_the_recording(tmp_pa
 
 
 def _route(**changes):
-    values = {"pipeline_mode": "full", "visual_pipeline": "script", "script_source": "manual"}
+    values = {"pipeline_mode": "full"}
     values.update(changes)
     return StandardExecutionRequest(**values)
 
@@ -1218,7 +1217,6 @@ def test_cloned_voice_is_checked_before_the_project_is_prepared(monkeypatch):
         StandardExecutionCoordinator().run(
             route=_route(cloned_voice="Juan"),
             subtitle_profile_key=None,
-            operational_profile_key=None,
             config_manager=_Config(),
             project=_Project(),
             pipeline_start=0.0,
@@ -1249,7 +1247,6 @@ def test_a_built_in_voice_is_not_loaded_before_the_project():
         StandardExecutionCoordinator().run(
             route=_route(voice_config_id="piper_davefx"),
             subtitle_profile_key=None,
-            operational_profile_key=None,
             config_manager=_Config(),
             project=_Project(),
             pipeline_start=0.0,

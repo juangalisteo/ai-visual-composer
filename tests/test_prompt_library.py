@@ -4,10 +4,7 @@ import unittest
 from pathlib import Path
 
 from app.core.prompt_engine import PromptEngine
-from app.core.script_length import DurationMargin, SpeechPacing
 from app.modules.images.prompt_system import ImagePromptSystem, ImagePromptTexts
-from app.modules.script.script_builder import ScriptBuilder
-from app.modules.video_component import MotionIntent, VideoPromptTranslator
 from app.shared.operational_error import OperationalError
 from app.shared.prompt_library import (
     PromptLibrary,
@@ -248,71 +245,6 @@ class PromptFilesInUseTest(unittest.TestCase):
             "criteria/storyboard/default.txt",
             context.exception.context.user_message,
         )
-
-    def test_script_template_without_a_marker_is_a_config_error(self):
-        template = (self.root / "templates/script.txt").read_text(encoding="utf-8")
-        self._write(
-            "templates/script.txt",
-            template.replace("{palabras}", "70"),
-        )
-
-        with self.assertRaises(OperationalError) as context:
-            PromptEngine(self.library).build_script_request(
-                "Tema de prueba",
-                {"tone": "modo_conciencia", "format": "vertical", "duration": 30},
-                SpeechPacing(letters_per_second=14.0, words_per_second=2.6),
-                DurationMargin(below=0.10, above=None),
-            )
-
-        self.assertIn(
-            "le falta el marcador {palabras}",
-            context.exception.context.user_message,
-        )
-
-    def test_script_retry_reads_its_template(self):
-        self._write("templates/script_retry.txt", "ARREGLO: {motivo}.")
-
-        class FakeProvider:
-            def __init__(self):
-                self.prompts = []
-
-            def generate(self, prompt, **_):
-                self.prompts.append(prompt)
-                return "" if len(self.prompts) == 1 else "Guion corregido."
-
-        provider = FakeProvider()
-        builder = ScriptBuilder(
-            {"model": "test_model"},
-            provider=provider,
-            prompts=self.library,
-        )
-
-        self.assertEqual(
-            "Guion corregido.",
-            builder.generate_result("Prompt de prueba.").script,
-        )
-        self.assertEqual(
-            "Prompt de prueba.\n\nARREGLO: empty_script.",
-            provider.prompts[1],
-        )
-
-    def test_wan_reads_its_prompt_and_negative(self):
-        self._write("video/wan.txt", "Mueve {movimiento_camara} ({intensidad}, {ritmo}, {estabilidad}); {conservar}")
-        self._write("video/wan_negative.txt", "Evita: {evitar}")
-        intent = MotionIntent(
-            source="test_source",
-            camera_motion="test_motion",
-            motion_intensity="subtle",
-            stability="high",
-            temporal_rhythm="slow",
-            preservation_constraints=("keep_a",),
-            avoidance_constraints=("no_b", "no_c"),
-        )
-
-        plan = VideoPromptTranslator(self.library).translate(intent)
-
-        self.assertEqual("Mueve test_motion (subtle, slow, high); keep_a", plan.prompt)
-        self.assertEqual("Evita: no_b, no_c", plan.negative_prompt)
 
     def test_image_identity_follows_the_tone_and_rules_are_shared(self):
         self._write(

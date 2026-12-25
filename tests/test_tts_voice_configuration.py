@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from app.core.script_length import SpeechPacing
 from app.modules.audio.voice_configuration import (
+    SpeechPacing,
     TtsVoiceConfiguration,
     load_tts_voice_configuration,
 )

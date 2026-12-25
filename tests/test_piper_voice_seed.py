@@ -28,7 +28,6 @@ from app.modules.audio.tts_contracts import (
 )
 from app.modules.audio.voice_builder import VoiceBuilder
 from app.modules.audio.voice_configuration import load_tts_voice_configuration
-from app.modules.standard.execution_coordinator import _generated_script_pacing
 from app.shared.config_manager import ConfigManager
 from app.shared.operational_error import OperationalError
 from tests.test_piper_backend import (
@@ -185,21 +184,6 @@ def test_voice_builder_reports_an_invalid_seed_as_config_error_with_path(
         f"{SEED_MESSAGE}-1."
     )
     assert backend.requests == []
-
-
-def test_topic_script_reports_an_invalid_seed_as_config_error_with_path(
-    tmp_path, monkeypatch
-):
-    _write_voice_config(tmp_path, "test_voice_seed", _document(seed=True))
-    monkeypatch.chdir(tmp_path)
-
-    with pytest.raises(OperationalError) as error:
-        _generated_script_pacing(ConfigManager(voice_config_id="test_voice_seed"))
-
-    assert error.value.context.family == "CONFIG"
-    assert "«config/voice_configs/test_voice_seed.json», seed debe ser" in (
-        error.value.context.user_message
-    )
 
 
 def test_voice_menu_reports_an_invalid_seed_as_config_error_with_path(

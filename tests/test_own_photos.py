@@ -90,16 +90,6 @@ def test_the_repository_declares_the_images_menu_and_my_photos():
             (1920, 1080),
             "horizontales (16:9)",
         ),
-        (
-            "config/profiles/imagen/vertical/perfil_imagen_vertical.json",
-            (1080, 1920),
-            "verticales (9:16)",
-        ),
-        (
-            "config/profiles/imagen/horizontal/perfil_imagen_horizontal.json",
-            (1920, 1080),
-            "horizontales (16:9)",
-        ),
     ],
 )
 def test_the_size_and_the_words_come_from_the_chosen_format(profile_path, size, shape):
@@ -255,10 +245,9 @@ def _no_protagonist_label():
     return load_protagonist().menu[0].label
 
 
-def test_guion_imagen_asks_images_after_music_with_volver_last():
+def test_guion_asks_images_after_music_with_volver_last():
     controller, screen = _controller(
         "Guion",
-        "Imagen",
         "Proyecto completo",
         "Sin música",
         "Mis fotos",
@@ -269,13 +258,12 @@ def test_guion_imagen_asks_images_after_music_with_volver_last():
 
     assert screen.titles() == [
         "AI VISUAL COMPOSER",
-        "DESTINO",
         "MODO",
         "MÚSICA",
         "IMÁGENES",
         "OVERLAYS",
     ]
-    assert screen.menus[4].strip().splitlines() == [
+    assert screen.menus[3].strip().splitlines() == [
         "IMÁGENES",
         "",
         "1. Generar con IA",
@@ -287,7 +275,6 @@ def test_guion_imagen_asks_images_after_music_with_volver_last():
 def test_my_photos_skips_image_quality_and_protagonist():
     controller, screen = _controller(
         "Guion",
-        "Imagen",
         "Proyecto completo",
         "Sin música",
         "Mis fotos",
@@ -308,7 +295,6 @@ def test_my_photos_skips_image_quality_and_protagonist():
 def test_generate_with_ai_asks_and_builds_what_it_did_before():
     controller, screen = _controller(
         "Guion",
-        "Imagen",
         "Proyecto completo",
         "Sin música",
         "Generar con IA",
@@ -321,7 +307,6 @@ def test_generate_with_ai_asks_and_builds_what_it_did_before():
 
     assert screen.titles() == [
         "AI VISUAL COMPOSER",
-        "DESTINO",
         "MODO",
         "MÚSICA",
         "IMÁGENES",
@@ -332,8 +317,6 @@ def test_generate_with_ai_asks_and_builds_what_it_did_before():
     # The request of always: own_photos is not even given.
     assert request.route == StandardExecutionRequest(
         pipeline_mode="full",
-        visual_pipeline="image",
-        script_source="manual",
         voice_config_id="piper_davefx",
         music_category=None,
         overlays_mode="off",
@@ -347,7 +330,6 @@ def test_generate_with_ai_asks_and_builds_what_it_did_before():
 def test_volver_in_images_shows_music_again():
     controller, screen = _controller(
         "Guion",
-        "Imagen",
         "Proyecto completo",
         "Sin música",
         "Volver",
@@ -358,7 +340,7 @@ def test_volver_in_images_shows_music_again():
 
     request = controller.run()
 
-    assert screen.titles()[3:] == [
+    assert screen.titles()[2:] == [
         "MÚSICA",
         "IMÁGENES",
         "MÚSICA",
@@ -371,7 +353,6 @@ def test_volver_in_images_shows_music_again():
 def test_volver_after_my_photos_shows_images_again():
     controller, screen = _controller(
         "Guion",
-        "Imagen",
         "Proyecto completo",
         "Sin música",
         "Mis fotos",
@@ -384,7 +365,7 @@ def test_volver_after_my_photos_shows_images_again():
 
     request = controller.run()
 
-    assert screen.titles()[3:] == [
+    assert screen.titles()[2:] == [
         "MÚSICA",
         "IMÁGENES",
         "OVERLAYS",
@@ -396,26 +377,9 @@ def test_volver_after_my_photos_shows_images_again():
     assert request.route.own_photos is False
 
 
-def test_imagen_also_asks_images():
-    controller, screen = _controller(
-        "Imagen",
-        "Proyecto completo",
-        "Sin música",
-        "Mis fotos",
-        "No",
-    )
-
-    request = controller.run()
-
-    assert "IMÁGENES" in screen.titles()
-    assert request.route.own_photos is True
-    assert request.route.script_source == "generated"
-
-
-def test_guion_imagen_without_subtitles_also_asks_images():
+def test_guion_without_subtitles_also_asks_images():
     controller, screen = _controller(
         "Guion",
-        "Imagen",
         "Proyecto completo sin subtítulos",
         "Sin música",
         "Mis fotos",
@@ -429,29 +393,12 @@ def test_guion_imagen_without_subtitles_also_asks_images():
     assert request.route.own_photos is True
 
 
-@pytest.mark.parametrize("start", [("Video",), ("Guion", "Video")])
-def test_video_never_asks_images(start):
-    controller, screen = _controller(
-        *start,
-        "Proyecto completo",
-        "Sin música",
-        _quality_label(),
-        _no_protagonist_label(),
-        "No",
-    )
-
-    request = controller.run()
-
-    assert "IMÁGENES" not in screen.titles()
-    assert request.route.own_photos is False
-
-
 @pytest.mark.parametrize(
     "mode",
     ["Solo audio", "Audio + subtítulos", "Audio + subtítulos + storyboard"],
 )
 def test_modes_without_images_never_ask_images(mode):
-    controller, screen = _controller("Guion", "Imagen", mode, "Sin música")
+    controller, screen = _controller("Guion", mode, "Sin música")
 
     request = controller.run()
 
@@ -462,7 +409,6 @@ def test_modes_without_images_never_ask_images(mode):
 @pytest.mark.parametrize(
     ("options", "error"),
     [
-        ({"visual_pipeline": "video"}, ValueError),
         ({"pipeline_mode": "storyboard"}, ValueError),
         ({"image_quality": "normal"}, ValueError),
         ({"protagonist": "dummy_character"}, ValueError),
@@ -473,8 +419,6 @@ def test_modes_without_images_never_ask_images(mode):
 def test_the_request_refuses_my_photos_where_it_does_not_fit(options, error):
     fields = {
         "pipeline_mode": "full",
-        "visual_pipeline": "image",
-        "script_source": "manual",
         "voice_config_id": "piper_davefx",
         "own_photos": True,
         **options,
@@ -1068,8 +1012,6 @@ class _PhotosArrive:
 def _route(**options):
     return StandardExecutionRequest(
         pipeline_mode="full_without_subtitles",
-        visual_pipeline="image",
-        script_source="manual",
         voice_config_id="piper_davefx",
         **options,
     )
@@ -1131,7 +1073,6 @@ def _run(tmp_path, route, menus, durations=(6.0, 5.5, 7.0), profile=PROFILE):
         ).run(
             route=route,
             subtitle_profile_key=None,
-            operational_profile_key=None,
             config_manager=config,
             project=project,
             pipeline_start=0.0,

@@ -15,43 +15,35 @@ class _ProfileConfigManager:
         return self._profile
 
 
-def _video_config(profile, still_images=True):
+def _video_config(profile):
     return VideoConfigLoader(
         subtitle_profile=None,
         config_manager=_ProfileConfigManager(profile),
-    ).load(render_subtitles=False, still_images=still_images)
+    ).load(render_subtitles=False)
 
 
-def test_guion_imagen_and_video_use_video_style_dimensions_without_resolution():
+def test_guion_uses_video_style_dimensions_without_resolution():
     resolver = ProfileResolver()
     expected_dimensions = {
         "vertical": (1080, 1920),
         "horizontal": (1920, 1080),
     }
 
-    for component in (
-        ProfileComponent.GUION,
-        ProfileComponent.IMAGEN,
-        ProfileComponent.VIDEO,
-    ):
+    for component in (ProfileComponent.GUION,):
         for profile_format, dimensions in expected_dimensions.items():
             key = OperationalProfileKey(component, profile_format, f"{component.value}_{profile_format}")
             profile = resolver.load_operational(key)
 
             assert "resolution" not in profile
             assert (profile["video_style"]["width"], profile["video_style"]["height"]) == dimensions
-            # The VIDEO profile only montages video clips (no still images).
-            video_config = _video_config(
-                profile,
-                still_images=component is not ProfileComponent.VIDEO,
-            )
+            video_config = _video_config(profile)
             assert (video_config.width, video_config.height) == dimensions
 
 
 def test_legacy_resolution_and_format_do_not_determine_runtime_pixels():
     resolver = ProfileResolver()
     profile = resolver.load_operational(
-        OperationalProfileKey("imagen", "vertical", "imagen_vertical")
+        OperationalProfileKey("guion", "vertical", "guion_vertical")
     )
     variant = deepcopy(profile)
     variant["resolution"] = "1x1"

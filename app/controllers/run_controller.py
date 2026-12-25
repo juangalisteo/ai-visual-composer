@@ -41,7 +41,6 @@ from app.controllers.interaction.translator_selection import (
 )
 from app.core.execution_request import (
     ApplicationExecutionRequest,
-    DesignExecutionRequest,
     StandardExecutionRequest,
     StudioExecutionRequest,
     TranslatorExecutionRequest,
@@ -231,16 +230,6 @@ class RunController:
 
     def _run_menus(self):
         visual_pipeline = self.select_visual_pipeline()
-        script_source = "generated"
-        design_target = ""
-
-        if visual_pipeline == "script":
-            script_source = "manual"
-            visual_pipeline = self.select_script_destination()
-            if visual_pipeline == "design":
-                script_source = "manual_design"
-                design_target = self.select_design_target()
-                visual_pipeline = design_target
 
         if visual_pipeline == "studio":
             return self._run_studio()
@@ -248,36 +237,21 @@ class RunController:
         if visual_pipeline == "translator":
             return self._run_translator()
 
-        if script_source == "manual_design":
-            pipeline_mode = f"design_{design_target}"
-        else:
-            pipeline_mode = self.select_pipeline_mode(
-                include_full_without_subtitles=(script_source == "manual")
-            )
+        pipeline_mode = self.select_pipeline_mode()
 
         produces_final_video = pipeline_mode in {
             "full",
             "full_without_subtitles",
         }
 
-        profile_scope = self._profile_scope(
-            script_source=script_source,
-            visual_pipeline=visual_pipeline,
-            design_target=design_target,
-        )
         if pipeline_mode in {
             "audio",
             "full_without_subtitles",
         }:
-            profile = self.select_profile(
-                profile_scope,
-                select_subtitles=False,
-            )
+            profile = self.select_profile(select_subtitles=False)
         else:
-            profile = self.select_profile(profile_scope)
+            profile = self.select_profile()
         profile_key = profile.get("profile_key")
-        voice_config = None
-        music_category = None
         overlays_mode = "off"
         intro_outro_selection = None
         image_quality = None
@@ -285,23 +259,16 @@ class RunController:
         new_protagonist = False
         own_photos = False
 
-        if pipeline_mode not in {"design_image", "design_video"}:
-            voice_config = self.select_voice_config()
-            music_category = self.select_music_category()
+        voice_config = self.select_voice_config()
+        music_category = self.select_music_category()
 
-        # IMÁGENES (FOTOS): a video of still images may use the owner's
-        # photos instead of ComfyUI; the clips of VIDEO are not touched.
-        if produces_final_video and visual_pipeline == "image":
+        # IMÁGENES (FOTOS): the owner's photos instead of ComfyUI.
+        if produces_final_video:
             own_photos = self.select_image_source().own_photos
 
-        # Every route that generates images with Flux asks it.
-        if (
-            produces_final_video or pipeline_mode in {"design_image", "design_video"}
-        ) and not own_photos:
-            image_quality = self.select_image_quality()
-
-        # Only a storyboard with its images can keep the same person.
+        # Only asked when the images are generated with Flux.
         if produces_final_video and not own_photos:
+            image_quality = self.select_image_quality()
             protagonist_option = self.select_protagonist()
             protagonist = protagonist_option.character_id
             new_protagonist = protagonist_option.new_per_video
@@ -313,34 +280,26 @@ class RunController:
             intro_outro_selection = self.select_intro_outro(profile_key.format)
 
         project_name, overwrite_project = self.ask_project()
-        if pipeline_mode in {"design_image", "design_video"}:
-            route = DesignExecutionRequest(
-                mode=pipeline_mode,
-                image_quality=image_quality,
-            )
-        else:
-            route = StandardExecutionRequest(
-                pipeline_mode=pipeline_mode,
-                visual_pipeline=visual_pipeline,
-                script_source=script_source,
-                voice_config_id=(
-                    None
-                    if isinstance(voice_config, ClonedVoiceChoice)
-                    else voice_config
-                ),
-                cloned_voice=(
-                    voice_config.name
-                    if isinstance(voice_config, ClonedVoiceChoice)
-                    else None
-                ),
-                music_category=music_category,
-                overlays_mode=overlays_mode,
-                intro_outro_plan=intro_outro_selection,
-                image_quality=image_quality,
-                protagonist=protagonist,
-                new_protagonist=new_protagonist,
-                own_photos=own_photos,
-            )
+        route = StandardExecutionRequest(
+            pipeline_mode=pipeline_mode,
+            voice_config_id=(
+                None
+                if isinstance(voice_config, ClonedVoiceChoice)
+                else voice_config
+            ),
+            cloned_voice=(
+                voice_config.name
+                if isinstance(voice_config, ClonedVoiceChoice)
+                else None
+            ),
+            music_category=music_category,
+            overlays_mode=overlays_mode,
+            intro_outro_plan=intro_outro_selection,
+            image_quality=image_quality,
+            protagonist=protagonist,
+            new_protagonist=new_protagonist,
+            own_photos=own_photos,
+        )
         return ApplicationExecutionRequest(
             project_name=project_name,
             overwrite_project=overwrite_project,
@@ -356,48 +315,18 @@ class RunController:
             selector=self._select_main_menu,
         )
 
-    def select_script_destination(self):
-        return self.navigation.select_script_destination(
-            writer=self._print,
-            selector=self._select_from_list,
-        )
-
-    def select_design_target(self):
-        return self.navigation.select_design_target(
-            writer=self._print,
-            selector=self._select_from_list,
-        )
-
-    def select_pipeline_mode(
-        self,
-        include_full_without_subtitles=False,
-    ):
+    def select_pipeline_mode(self):
         return self.navigation.select_pipeline_mode(
-            include_full_without_subtitles=include_full_without_subtitles,
             writer=self._print,
             selector=self._select_from_list,
         )
 
-    def select_profile(
-        self,
-        visual_pipeline="image",
-        select_subtitles=True,
-    ):
-        components = {
-            "script": (ProfileComponent.GUION, True),
-            "design_image": (ProfileComponent.IMAGEN, False),
-            "design_video": (ProfileComponent.VIDEO, False),
-            "image": (ProfileComponent.IMAGEN, True),
-            "video": (ProfileComponent.VIDEO, True),
-            "studio": (ProfileComponent.STUDIO, True),
-        }
-        if visual_pipeline in components:
-            component, scope_selects_subtitles = components[visual_pipeline]
-            return self._select_profile_identity(
-                component,
-                select_subtitles=(scope_selects_subtitles and select_subtitles),
-            )
-        raise ValueError(f"Ámbito de perfil no soportado: {visual_pipeline}")
+    def select_profile(self, select_subtitles=True):
+        """FORMATO of GUION and, with subtitles, its FAMILIA and PERFIL."""
+        return self._select_profile_identity(
+            ProfileComponent.GUION,
+            select_subtitles=select_subtitles,
+        )
 
     def _select_profile_identity(self, component, select_subtitles=True):
         selection = self.profile_selection.select_profile_identity(
@@ -678,15 +607,6 @@ class RunController:
 
     def _format_order(self, profile_formats):
         return self.format_catalog.ordered(profile_formats)
-
-    def _profile_scope(self, script_source, visual_pipeline, design_target):
-        if script_source == "manual":
-            return "script"
-
-        if script_source == "manual_design":
-            return f"design_{design_target}"
-
-        return visual_pipeline
 
     def _run_studio(self):
         input_mode = self.select_studio_input_mode()

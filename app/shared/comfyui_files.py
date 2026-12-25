@@ -4,9 +4,9 @@
 
 - ``input_directory`` and ``output_directory``: the ``input/`` and
   ``output/`` folders of the local ComfyUI. The program copies into the input
-  folder the source image of each WAN clip, and ComfyUI saves into the output
-  folder every image and clip it generates.
-- ``cleanup_after_copy``: true to delete, as soon as each image or clip has
+  folder the reference portrait of the protagonist, and ComfyUI saves into the
+  output folder every image it generates.
+- ``cleanup_after_copy``: true to delete, as soon as each image has
   been copied into the project, the files this program left in those folders;
   false to keep them there.
 - ``cleanup``: how a deletion is retried and where the program's folders are:
@@ -21,7 +21,7 @@
 
 Every key is required: the code never invents a value.
 
-Each image or clip leaves its files in a folder of its own job (a new
+Each image leaves its files in a folder of its own job (a new
 technical name), so the cleanup only ever deletes what that job created: the
 job folder with what is inside and the empty folders above it that did not
 exist before the job. A deletion that fails is tried again; if it still
