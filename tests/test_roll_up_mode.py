@@ -190,6 +190,33 @@ def test_ass_roll_up_resets_the_buffer_after_a_declared_significant_gap(tmp_path
     assert "dos" not in paused_dialogues[0]
 
 
+def test_ass_roll_up_keeps_the_second_voice_colour_and_hides_the_marker(tmp_path):
+    source = _write_srt(tmp_path / "voices.srt", (
+        ("00:00:00,000", "00:00:00,200", "*uno"),
+        ("00:00:00,200", "00:00:00,400", "dos"),
+        ("00:00:00,400", "00:00:00,600", "tres"),
+    ))
+    output = tmp_path / "voices.ass"
+    config = SubtitleConfigLoader().load_render_style(
+        STYLE | {"second_voice": {"marker": "*", "primary_colour": "&H000FC5F0"}}
+    )
+
+    AssSubtitleBuilder().build(
+        source, config, 1080, 1920, output, cue_policy=_policy()
+    )
+    dialogues = _dialogues(output)
+
+    marked = [line for line in dialogues if "uno" in line]
+    assert marked
+    assert all(r"{\1c&H0FC5F0&\1a&H00&}" in line for line in marked)
+    assert all("*" not in line for line in dialogues)
+    assert all(
+        r"\1c" not in line
+        for line in dialogues
+        if "uno" not in line
+    )
+
+
 def test_roll_up_falls_back_to_the_normal_static_dialogue_for_one_line(tmp_path):
     source = _write_srt(tmp_path / "single.srt", (
         ("00:00:00,000", "00:00:00,400", "una linea"),

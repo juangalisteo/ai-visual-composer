@@ -244,14 +244,24 @@ class MicroCuePolicy:
                 next_index += 1
 
             if len(word_group) > 1:
-                cues.append(
-                    self._cue_from_words(
-                        tuple(
-                            word_group
-                        ),
-                        formatter
-                    )
+                cue = self._cue_from_words(
+                    tuple(
+                        word_group
+                    ),
+                    formatter
                 )
+                if cue.end - cue.start < self.minimum_visual_duration:
+                    end = cue.start + self.minimum_visual_duration
+                    if next_index < len(prepared_words):
+                        end = min(end, prepared_words[next_index].start)
+                    if end > cue.end:
+                        cue = SubtitleCue(
+                            text=cue.text,
+                            start=cue.start,
+                            end=end,
+                            words=cue.words,
+                        )
+                cues.append(cue)
                 merged += self._micro_count(
                     word_group
                 )

@@ -143,6 +143,23 @@ def test_the_count_of_lines_without_times_does_not_count_words_of_0_s(tmp_path):
     assert AssSubtitleBuilder().cues_without_word_times(srt, timing) == 0
 
 
+def test_a_line_ending_in_a_zero_second_word_keeps_its_word_times():
+    timing = _timing(
+        (("uno", 0.0, 0.5), ("dos", 0.5, 1.0), ("tres", 1.0, 1.0))
+    )
+    builder = AssSubtitleBuilder()
+
+    document = builder._document(
+        ((0, 1000, "UNO DOS TRES"),), _style(), 1080, 1920, timing=timing
+    )
+
+    # The 1 ms added to «tres» does not send the line back to letters.
+    assert _intervals(document) == [
+        ("0:00:00.00", "0:00:00.50"),
+        ("0:00:00.50", "0:00:01.00"),
+    ]
+
+
 def test_a_segment_keeps_its_own_end_when_it_goes_past_its_words():
     words = (WordTiming("uno", 0.0, 0.0), WordTiming("dos", 0.4, 0.9))
     timing = SubtitleTiming(

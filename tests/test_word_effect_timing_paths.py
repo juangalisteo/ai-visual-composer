@@ -514,7 +514,9 @@ WHISPER_INTERVALS = [
 ]
 
 
-def _context_timing(tmp_path, whisper_words, script=SCRIPT, voice_pauses=None):
+def _context_timing(
+    tmp_path, whisper_words, script=SCRIPT, voice_pauses=None, offset=0.0
+):
     """Return the timing the video context gets from the project's saved
     Whisper words and, when given, its script."""
     subtitle_path = tmp_path / "subtitulos.srt"
@@ -565,7 +567,7 @@ def _context_timing(tmp_path, whisper_words, script=SCRIPT, voice_pauses=None):
         patch(f"{module}.TimelineBuilder") as timeline_builder,
     ):
         config_loader.return_value.load.return_value = SimpleNamespace(
-            subtitle_offset=0.0,
+            subtitle_offset=offset,
             transitions=SimpleNamespace(duration=0.4),
             width=1080,
             height=1920,
@@ -625,6 +627,21 @@ def test_guion_context_without_a_script_keeps_the_whisper_words(tmp_path):
         "tres",
         "hola",
         "mundo",
+    ]
+
+
+def test_guion_word_times_take_the_same_offset_as_the_srt(tmp_path):
+    timing = _context_timing(tmp_path, WHISPER_WORDS, offset=-0.06)
+
+    assert [
+        (word.text, round(word.start, 3), round(word.end, 3))
+        for word in timing.words
+    ] == [
+        ("Uno", 0.04, 0.34),
+        ("dos", 0.44, 0.84),
+        ("tres.", 0.94, 1.44),
+        ("Hola", 1.94, 2.24),
+        ("mundo.", 2.54, 2.94),
     ]
 
 

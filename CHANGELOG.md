@@ -161,6 +161,15 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Corregido
 
+- **Los subtítulos miden la altura de línea como libass.** El recuadro de la
+  palabra activa y las líneas de `roll_up` usan el tamaño ASS de la fuente (con
+  su escala vertical), no la altura de las métricas de PIL.
+- **Los micro-cues fusionados duran al menos el mínimo visible**, y una palabra
+  de 0 s al final de una línea ya no devuelve la línea entera a tiempos
+  aproximados por letras.
+- **`render_style.offset` también desplaza los tiempos por palabra** de los
+  efectos, igual que el SRT; `second_voice` conserva color y oculta la marca
+  también con `roll_up`.
 - **La voz avisa de una configuración mal escrita en el menú VOZ.** Un JSON roto
   o un documento de voz con una clave que falta o sobra da un error CONFIG en
   español que nombra el archivo, en vez de un error interno. `ConfigManager`
