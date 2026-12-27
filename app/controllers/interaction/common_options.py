@@ -7,7 +7,6 @@ from app.modules.audio.cloned_voices import (
     ClonedVoiceChoice,
     load_cloned_voice_settings,
 )
-from app.modules.audio.tts_contracts import TtsVoiceConfigurationError
 from app.modules.audio.voice_configuration import load_tts_voice_configuration
 from app.shared.operational_error import create_operational_error
 
@@ -79,20 +78,43 @@ class CommonOptions:
     @staticmethod
     def _voice_configuration(config: Path):
         """Read presentation data from the canonical neutral voice document."""
-        with config.open(encoding="utf-8") as voice_config_file:
-            document = json.load(voice_config_file)
+        resource = config.as_posix()
+        try:
+            with config.open(encoding="utf-8") as voice_config_file:
+                document = json.load(voice_config_file)
+        except (OSError, UnicodeDecodeError) as error:
+            raise create_operational_error(
+                family="CONFIG",
+                user_message=(
+                    f"No se pudo leer la configuración de la voz «{resource}»: "
+                    f"{error}"
+                ),
+                recommended_action=f"Revisa el archivo «{resource}».",
+                operation="Elegir la voz",
+                resource=resource,
+            ) from error
+        except json.JSONDecodeError as error:
+            raise create_operational_error(
+                family="CONFIG",
+                user_message=(
+                    f"«{resource}» no es un JSON válido (línea {error.lineno})."
+                ),
+                recommended_action=f"Corrige el JSON de «{resource}».",
+                operation="Elegir la voz",
+                resource=resource,
+            ) from error
         try:
             return load_tts_voice_configuration(document)
-        except TtsVoiceConfigurationError as error:
+        except (TypeError, ValueError) as error:
             raise create_operational_error(
                 family="CONFIG",
                 user_message=(
                     "La configuración de la voz no es válida: "
-                    f"en «{config.as_posix()}», {error}"
+                    f"en «{resource}», {error}"
                 ),
-                recommended_action=f"Corrige «{config.as_posix()}».",
+                recommended_action=f"Corrige «{resource}».",
                 operation="Elegir la voz",
-                resource=config.as_posix(),
+                resource=resource,
             ) from error
 
     def select_music_category(self, writer=None, selector=None):

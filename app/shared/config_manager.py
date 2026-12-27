@@ -112,7 +112,7 @@ class ConfigManager:
         document = self.load_json(voice_config_path)
         try:
             return load_tts_voice_configuration(document)
-        except TtsVoiceConfigurationError as error:
+        except (TypeError, ValueError) as error:
             raise TtsVoiceConfigurationError(
                 f"en «{voice_config_path.as_posix()}», {error}"
             ) from error

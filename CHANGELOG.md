@@ -161,6 +161,14 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Corregido
 
+- **La voz avisa de una configuración mal escrita en el menú VOZ.** Un JSON roto
+  o un documento de voz con una clave que falta o sobra da un error CONFIG en
+  español que nombra el archivo, en vez de un error interno. `ConfigManager`
+  también nombra el archivo al validar la voz elegida.
+- **VIDEO + AUDIO | SRT con «2. CON MÚSICA» sin pistas** da el error de recurso
+  que falta (con la acción de `assets/README.md`), no un error interno.
+- **MONTAJE VÍDEOS centra los clips** al normalizarlos y en las transiciones: el
+  relleno vertical usaba `(oh-ih)` en lugar de `(oh-ih)/2`.
 - **Cada palabra de los subtítulos sale cuando se dice.** Whisper ponía algunas
   palabras hasta 0,7 s tarde o con 0 s de duración, aunque hubiera voz. Ahora,
   tras Whisper, un modelo de voz en español (wav2vec2, Apache 2.0, fuera de Git:
