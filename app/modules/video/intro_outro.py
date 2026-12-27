@@ -477,6 +477,7 @@ class IntroOutroComposer:
             ])
             audio_source = "[1:a:0]"
 
+        video_time_base, timescale = self._video_time_base(target_info.time_base)
         filter_complex = (
             "[0:v:0]"
             f"scale={target_info.width}:{target_info.height}:"
@@ -486,7 +487,7 @@ class IntroOutroComposer:
             "setsar=1,"
             f"fps={config.fps},"
             f"format={config.pixel_format},"
-            "settb=AVTB,setpts=PTS-STARTPTS[vout];"
+            f"settb={video_time_base},setpts=PTS-STARTPTS[vout];"
             f"{audio_source}"
             f"aresample={audio_sample_rate},"
             f"aformat=channel_layouts={self._channel_layout(audio_channels)},"
@@ -523,9 +524,26 @@ class IntroOutroComposer:
             str(audio_channels),
             "-movflags",
             config.movflags,
-            str(output_path),
         ])
+        if timescale is not None:
+            command.extend(["-video_track_timescale", str(timescale)])
+        command.append(str(output_path))
         return command
+
+    @staticmethod
+    def _video_time_base(time_base):
+        """The main video's ``time_base`` as a filter value and timescale."""
+        text = str(time_base or "").strip()
+        numerator, separator, denominator = text.partition("/")
+        if (
+            separator
+            and numerator.isdigit()
+            and denominator.isdigit()
+            and int(numerator) > 0
+            and int(denominator) > 0
+        ):
+            return f"{int(numerator)}/{int(denominator)}", int(denominator)
+        return "AVTB", None
 
     def build_concat_command(
         self,

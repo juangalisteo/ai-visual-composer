@@ -68,7 +68,14 @@ class AssSubtitleBuilder:
         self.physics = physics or KineticPhysicsEngine()
 
     def build_temporary(
-        self, subtitle_path, render_style, width, height, timing=None, cue_policy=None
+        self,
+        subtitle_path,
+        render_style,
+        width,
+        height,
+        timing=None,
+        cue_policy=None,
+        preserve_cues=False,
     ):
         with tempfile.NamedTemporaryFile(
             mode="w",
@@ -88,6 +95,7 @@ class AssSubtitleBuilder:
                 output_path=target,
                 timing=timing,
                 cue_policy=cue_policy,
+                preserve_cues=preserve_cues,
             )
         except Exception:
             if target.exists():
@@ -104,6 +112,7 @@ class AssSubtitleBuilder:
         output_path,
         timing=None,
         cue_policy=None,
+        preserve_cues=False,
     ):
         subtitle_path = Path(subtitle_path)
         output_path = Path(output_path)
@@ -116,13 +125,23 @@ class AssSubtitleBuilder:
                 height,
                 timing=timing,
                 cue_policy=cue_policy,
+                preserve_cues=preserve_cues,
             ),
             encoding="utf-8",
             newline="\n",
         )
         return output_path
 
-    def _document(self, cues, style, width, height, timing=None, cue_policy=None):
+    def _document(
+        self,
+        cues,
+        style,
+        width,
+        height,
+        timing=None,
+        cue_policy=None,
+        preserve_cues=False,
+    ):
         if width <= 0 or height <= 0:
             raise ValueError("La resolución ASS debe ser positiva.")
         timing = with_time_for_untimed_words(timing)
@@ -169,8 +188,12 @@ class AssSubtitleBuilder:
             "Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text",
         ]
         cues, second_voice_cues = self._without_second_voice_marker(cues, style)
-        dialogues = self._roll_up_dialogues(
-            cues, style, width, height, cue_policy, second_voice_cues
+        dialogues = (
+            None
+            if preserve_cues
+            else self._roll_up_dialogues(
+                cues, style, width, height, cue_policy, second_voice_cues
+            )
         )
         if dialogues is None:
             dialogues = []

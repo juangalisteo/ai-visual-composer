@@ -161,6 +161,20 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Corregido
 
+- **TRADUCTOR no cuenta las abreviaturas como frases.** «Sr.», «Mr.» o «Dr.» ya
+  no hacen rechazar una traducción por «más frases que el original».
+- **Un número con coma va entero en una línea** al cortar subtítulos («uno coma
+  cinco»), y un símbolo compartido en un rango se dice una vez al final («cinco
+  a diez dólares», «un a dos millones de dólares»).
+- **Las voces clonadas aceptan `menu_label` como «{name}»**, sin rechazarlo por
+  mostrar un nombre vacío en la comprobación de la plantilla; al releer sin
+  `synthesize_many`, cada audio se lee antes de sintetizar el siguiente.
+- **INTRO / OUTRO normaliza al `time_base` del vídeo principal**, para que un
+  vídeo copiado sin recodificar y su recurso normalizado se puedan concatenar.
+- **Un fallo de FFmpeg en STUDIO da un error FFMPEG claro**, no un error interno.
+- **SRT + VIDEO y VIDEO + AUDIO | SRT no aplican `roll_up`** al SRT original:
+  cada cue se pinta tal cual. Un SRT UTF-8 con BOM se acepta, y el desplazamiento
+  `offset` solo cambia las líneas de tiempos, nunca el texto de los subtítulos.
 - **Los subtítulos miden la altura de línea como libass.** El recuadro de la
   palabra activa y las líneas de `roll_up` usan el tamaño ASS de la fuente (con
   su escala vertical), no la altura de las métricas de PIL.

@@ -426,7 +426,7 @@ def probe_audio_duration(path):
 def _check_template(settings):
     document = dict(settings.voice_template)
     document["voice_id"] = "cloned_voice_template_check"
-    document["display_name"] = settings.label("")
+    document["display_name"] = settings.label("voz")
     options = document.get("backend_options")
     if isinstance(options, dict):
         document["backend_options"] = {

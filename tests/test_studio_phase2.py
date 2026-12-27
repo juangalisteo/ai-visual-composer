@@ -155,6 +155,7 @@ class StudioPhase2Test(unittest.TestCase):
             subtitle_profile=preparation.subtitle_profile,
             output_path=Path("output/studio/result.mp4"),
             music_path=None,
+            original_subtitles=True,
         )
 
     def test_runtime_studio_bypasses_all_audiovisual_builders(self):

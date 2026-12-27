@@ -107,6 +107,20 @@ def test_without_a_duration_for_every_image_the_audio_is_shared_equally(
     ]
 
 
+def test_the_srt_offset_changes_only_the_time_lines(tmp_path):
+    source = tmp_path / "source.srt"
+    source.write_text(
+        "1\n00:00:01,000 --> 00:00:02,000\n"
+        "A las 00:00:01,000 empieza\n",
+        encoding="utf-8",
+    )
+
+    shifted = TimelineBuilder()._shift_srt(source, -0.06).read_text(encoding="utf-8")
+
+    assert "00:00:00,940 --> 00:00:01,940" in shifted
+    assert "A las 00:00:01,000 empieza" in shifted
+
+
 def test_scene_spans_follow_one_another_from_zero():
     assert _rounded(scene_spans(_timeline(), 3)) == [
         (0.0, 6.6),

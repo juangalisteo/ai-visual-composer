@@ -35,6 +35,7 @@ class SubtitleRenderPreparation:
         style_source,
         timing=None,
         cue_policy=None,
+        preserve_cues=False,
     ):
         backend = self.backend_resolver.resolve(render_style)
         if backend is SubtitleRenderBackend.STATIC:
@@ -55,6 +56,7 @@ class SubtitleRenderPreparation:
             height=height,
             timing=timing,
             cue_policy=cue_policy,
+            preserve_cues=preserve_cues,
         )
         return PreparedSubtitle(
             path=temporary_path,

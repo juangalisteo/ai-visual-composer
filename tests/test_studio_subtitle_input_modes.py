@@ -93,6 +93,22 @@ class StudioSubtitleInputModesTest(unittest.TestCase):
             if descriptor.profile_id == "modo_conciencia_palabra_unica"
         )
 
+    def test_srt_with_utf8_bom_is_accepted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            srt_video = root / "srt_video"
+            srt_video.mkdir()
+            (srt_video / "source.mp4").write_bytes(b"source")
+            source_srt = srt_video / "bom.srt"
+            source_srt.write_text(self.SOURCE_SRT, encoding="utf-8-sig")
+
+            prepared = StudioInputPreparationService(root).prepare(
+                self.profile,
+                StudioInputMode.SRT_VIDEO,
+            )
+
+        self.assertEqual(source_srt, prepared.subtitle_path)
+
     def test_selected_srt_video_directory_ignores_video_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

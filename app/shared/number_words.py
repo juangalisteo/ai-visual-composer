@@ -245,6 +245,23 @@ class _NumberReader:
             if date:
                 return last.end, date
             link = " "
+        if (
+            len(amounts) > 1
+            and amounts[0].sign is not None
+            and all(item.sign is None for item in amounts[1:])
+        ):
+            # A symbol shared by the whole range («$5-10», «$1-2 millones»)
+            # is said once, after the last number.
+            amounts = [
+                replace(amounts[0], sign=None),
+                *amounts[1:-1],
+                replace(
+                    amounts[-1],
+                    sign=amounts[0].sign,
+                    sign_is_before=amounts[0].sign_is_before,
+                ),
+            ]
+            last = amounts[-1]
         big = last.sign_is_before and self._big_word.match(text, last.end)
         if big:
             # «$5 millones» is said «cinco millones de dólares».
@@ -479,11 +496,7 @@ class _NumberReader:
             words.append(_letters_of(text))
             if not text[-1:].isalnum():
                 break
-        if (
-            len(words) < 2
-            or words[0] not in self._number_words
-            or (words[0] in self._ones and words[1] not in self._big)
-        ):
+        if len(words) < 2 or words[0] not in self._number_words:
             return ()
         end = 1
         while end < len(words):

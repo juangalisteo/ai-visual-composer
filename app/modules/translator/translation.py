@@ -95,6 +95,7 @@ class PhraseTranslator:
             options=settings.options,
         )
         self._sentence_break = _sentence_break_pattern(phrase_rules)
+        self._no_cut_words = phrase_rules.no_cut_words
         self._loaded_templates = None
 
     def prepare(self):
@@ -239,7 +240,15 @@ class PhraseTranslator:
         return spanish, None
 
     def _sentence_breaks(self, text):
-        return len(self._sentence_break.findall(text))
+        breaks = 0
+        for match in self._sentence_break.finditer(text):
+            token_start = match.start()
+            while token_start > 0 and not text[token_start - 1].isspace():
+                token_start -= 1
+            token = text[token_start : match.end()].casefold()
+            if token not in self._no_cut_words:
+                breaks += 1
+        return breaks
 
     def _free_model(self):
         unload = getattr(self.provider, "unload", None)
@@ -258,4 +267,4 @@ def _sentence_break_pattern(phrase_rules):
     marks = "|".join(re.escape(mark) for mark in phrase_rules.end_marks)
     closing = "|".join(re.escape(mark) for mark in phrase_rules.closing_marks)
     closing_part = f"(?:{closing})*" if closing else ""
-    return re.compile(f"(?:{marks})+{closing_part}\\s+\\S")
+    return re.compile(f"(?:{marks})+{closing_part}(?=\\s+\\S)")

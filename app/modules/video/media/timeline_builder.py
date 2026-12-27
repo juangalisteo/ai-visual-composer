@@ -148,72 +148,37 @@ class TimelineBuilder:
         text = input_path.read_text(
             encoding="utf-8"
         )
-
+        offset_ms = int(
+            round(
+                offset_seconds
+                * 1000
+            )
+        )
         pattern = re.compile(
-            r"(\d{2}):"
-            r"(\d{2}):"
-            r"(\d{2}),"
-            r"(\d{3})"
+            r"(?m)^(\d{2}:\d{2}:\d{2},\d{3})"
+            r"(\s*-->\s*)"
+            r"(\d{2}:\d{2}:\d{2},\d{3})(.*)$"
         )
 
-        def shift(match):
-
-            hours = int(
-                match.group(1)
+        def shift(value):
+            hours, minutes, seconds, milliseconds = (
+                int(part)
+                for part in re.fullmatch(
+                    r"(\d{2}):(\d{2}):(\d{2}),(\d{3})",
+                    value,
+                ).groups()
             )
-
-            minutes = int(
-                match.group(2)
-            )
-
-            seconds = int(
-                match.group(3)
-            )
-
-            milliseconds = int(
-                match.group(4)
-            )
-
-            total_ms = (
+            total_ms = max(
                 hours * 3600000
                 + minutes * 60000
                 + seconds * 1000
                 + milliseconds
-                + int(
-                    offset_seconds
-                    * 1000
-                )
+                + offset_ms,
+                0,
             )
-
-            total_ms = max(
-                total_ms,
-                0
-            )
-
-            new_hours = (
-                total_ms
-                // 3600000
-            )
-
-            total_ms %= 3600000
-
-            new_minutes = (
-                total_ms
-                // 60000
-            )
-
-            total_ms %= 60000
-
-            new_seconds = (
-                total_ms
-                // 1000
-            )
-
-            new_milliseconds = (
-                total_ms
-                % 1000
-            )
-
+            new_hours, total_ms = divmod(total_ms, 3600000)
+            new_minutes, total_ms = divmod(total_ms, 60000)
+            new_seconds, new_milliseconds = divmod(total_ms, 1000)
             return (
                 f"{new_hours:02}:"
                 f"{new_minutes:02}:"
@@ -221,8 +186,16 @@ class TimelineBuilder:
                 f"{new_milliseconds:03}"
             )
 
+        def shift_line(match):
+            return (
+                shift(match.group(1))
+                + match.group(2)
+                + shift(match.group(3))
+                + match.group(4)
+            )
+
         shifted = pattern.sub(
-            shift,
+            shift_line,
             text
         )
 

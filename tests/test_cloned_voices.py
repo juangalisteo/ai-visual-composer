@@ -245,6 +245,13 @@ def test_menu_label_must_hold_only_the_name_field(tmp_path, label):
     assert "«menu_label»" in context.user_message
 
 
+@pytest.mark.parametrize("label", ("{name}", "{name} "))
+def test_menu_label_with_only_the_name_is_valid(tmp_path, label):
+    settings = _settings(tmp_path, menu_label=label)
+
+    assert settings.label("voz") == label.format(name="voz")
+
+
 @pytest.mark.parametrize(
     "seconds", (0, -1, True, "6", None, float("nan"), float("inf"))
 )
@@ -1595,6 +1602,31 @@ def _result(path, pauses=()):
         word_timings=None,
         pauses=pauses,
     )
+
+
+def test_reread_without_batch_reads_each_audio_before_the_next(tmp_path):
+    first = _tone(0.2)
+    second = _tone(0.4)
+
+    class _FixedStagingBackend:
+        def __init__(self):
+            self.pieces = iter((first, second))
+
+        def synthesize(self, request):
+            path = request.workspace.path / "voz_fija.wav"
+            _write_frames(path, next(self.pieces))
+            return _result(path)
+
+    pieces = ClonedSegmentCheck._read_again(
+        _FixedStagingBackend(),
+        _cloned_voice_document(),
+        7,
+        ("uno", "dos"),
+        tmp_path / "lectura",
+        RATE,
+    )
+
+    assert pieces == [first, second]
 
 
 def _two_segments(tmp_path, second=None, seed=None):

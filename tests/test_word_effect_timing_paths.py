@@ -445,6 +445,17 @@ def test_guion_renders_word_effects_with_the_whisper_times(tmp_path, component):
     _assert_word_intervals_inside_cues(ass, words_per_cue=(6, 3))
 
 
+def test_srt_video_with_roll_up_style_paints_the_cues_without_roll_up(tmp_path):
+    profile = _subtitle_profile(ProfileComponent.STUDIO, "roll_up", "karaoke")
+
+    runner, _ = _run_srt_video(tmp_path, profile)
+
+    (ass,) = runner.ass
+    assert r"\move(" not in ass
+    assert ass.count("UNO DOS TRES") == 1
+    assert ass.count("HOLA MUNDO") == 1
+
+
 @pytest.mark.parametrize(
     "component",
     (ProfileComponent.GUION,),
