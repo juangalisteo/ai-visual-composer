@@ -422,6 +422,25 @@ class SubtitleRealTimingTest(unittest.TestCase):
         self.assertIn("y la", blocks[0])
         self.assertIn("voz", blocks[1])
 
+    def test_merged_micro_cues_reach_the_minimum_display_time(self):
+        model = self._word_by_word_model(fps=30)
+
+        blocks = model.optimize(
+            [],
+            timing=self._timing(
+                (
+                    WordTiming("a", 1.000, 1.020),
+                    WordTiming("b", 1.030, 1.040),
+                    WordTiming("c", 2.000, 2.200),
+                )
+            ),
+        )
+
+        self.assertEqual(len(blocks), 2)
+        self.assertIn("a b", blocks[0])
+        self.assertIn("00:00:01,000 --> 00:00:01,050", blocks[0])
+        self.assertIn("00:00:02,000 --> 00:00:02,200", blocks[1])
+
     def test_three_consecutive_micro_cues_are_deterministic(self):
         model = self._word_by_word_model(
             fps=30

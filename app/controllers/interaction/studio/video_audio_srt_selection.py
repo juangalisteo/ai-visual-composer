@@ -9,6 +9,7 @@ from app.modules.studio import (
     to_studio_operational_error,
 )
 from app.modules.studio.studio_settings import video_audio_tail_margin
+from app.shared.operational_error import create_missing_asset_error
 
 
 _MODE = StudioInputMode.VIDEO_AUDIO_SRT
@@ -130,11 +131,15 @@ class StudioVideoAudioSrtSelection:
         (writer or (lambda message: None))("2. CON MÚSICA")
         (writer or (lambda message: None))("3. CORTAR EL VÍDEO DONDE ACABA EL AUDIO")
         mode = selector(("silence", "music", "cut_video"))
-        music_path = (
-            self._music_selector.select("random")
-            if mode == "music"
-            else None
-        )
+        if mode == "music":
+            try:
+                music_path = self._music_selector.select("random")
+            except (FileNotFoundError, NotADirectoryError) as error:
+                raise create_missing_asset_error(
+                    error, operation="Seleccionar música"
+                ) from error
+        else:
+            music_path = None
         return replace(
             plan,
             audio_tail_mode=mode,

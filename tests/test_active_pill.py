@@ -101,6 +101,15 @@ def test_active_pill_spreads_the_cue_over_its_words_without_word_timing(tmp_path
         prepared.cleanup()
 
 
+def test_line_height_is_the_ass_font_size_with_its_vertical_scale():
+    style = SubtitleConfigLoader().load_render_style(STYLE | {"scale_y": 105.0})
+    metrics = FontMetricsEngine()
+    boxes = metrics.word_boxes("UNO", style, 1080, 1920)
+
+    assert metrics.line_height(style) == pytest.approx(22 * 1.05)
+    assert boxes[0].bottom - boxes[0].top == pytest.approx(22 * 1.05)
+
+
 def test_active_pill_profiles_resolve_declaratively():
     resolver = SubtitleProfileResolver()
 

@@ -307,6 +307,7 @@ class StudioExecutionCoordinator:
                 original=getattr(preparation, "subtitle_original", False),
             )
             render_options["subtitle_path"] = render_subtitle_path
+            render_options["original_subtitles"] = True
             timing = (word_times or StudioWordTimes()).for_srt_video(
                 preparation.subtitle_path,
                 render_subtitle_path,
@@ -461,6 +462,7 @@ class StudioExecutionCoordinator:
                 plan,
                 subtitle_path=render_subtitle_path,
             )
+            render_options["original_subtitles"] = True
             timing = (word_times or StudioWordTimes()).for_srt_video(
                 plan.subtitle_path,
                 render_subtitle_path,

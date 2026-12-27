@@ -118,6 +118,7 @@ class StudioMontageTransitionsContractTest(unittest.TestCase):
 
         self.assertEqual(3, script.count("xfade=transition=fade"))
         self.assertEqual(3, script.count("tpad=stop_mode=clone:stop_duration=0.500"))
+        self.assertIn("pad=160:90:(ow-iw)/2:(oh-ih)/2", script)
         self.assertNotIn("acrossfade=", script)
         self.assertNotIn("atrim=", script)
         self.assertIn("concat=n=4:v=0:a=1[aout]", script)

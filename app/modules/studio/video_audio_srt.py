@@ -178,6 +178,7 @@ class StudioVideoAudioSrtService:
         profile,
         subtitle_profile=None,
         subtitle_timing=None,
+        original_subtitles=False,
     ):
         """Render the plan; ``subtitle_timing`` lights up the word that sounds
         with real word times (the words file beside the SRT, J3c)."""
@@ -225,11 +226,15 @@ class StudioVideoAudioSrtService:
             )
         output_path.parent.mkdir(parents=True, exist_ok=True)
         temporary = output_path.with_name(f"{output_path.stem}.rendering.mp4")
+        preparation_options = {}
+        if original_subtitles:
+            preparation_options["original_subtitles"] = True
         prepared_subtitle = self._prepare_subtitles(
             plan.subtitle_path,
             subtitle_profile,
             profile,
             subtitle_timing,
+            **preparation_options,
         )
         hold = (
             f"tpad=stop_mode=clone:stop_duration={audio_duration - video_duration:.6f},"
@@ -341,7 +346,12 @@ class StudioVideoAudioSrtService:
         return music_path
 
     def _prepare_subtitles(
-        self, subtitle_path, subtitle_profile, profile, subtitle_timing=None
+        self,
+        subtitle_path,
+        subtitle_profile,
+        profile,
+        subtitle_timing=None,
+        original_subtitles=False,
     ):
         if subtitle_path is None:
             if subtitle_profile is not None:
@@ -378,6 +388,7 @@ class StudioVideoAudioSrtService:
             style_source=subtitle_profile.render_style,
             timing=subtitle_timing,
             cue_policy=getattr(subtitle_profile, "cue_policy", None),
+            preserve_cues=original_subtitles,
         )
 
     @staticmethod

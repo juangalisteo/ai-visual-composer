@@ -547,36 +547,39 @@ class ClonedSegmentCheck:
         voice = replace(voice, seed=seed)
         workspace = TtsSynthesisWorkspace(workspace_id=folder.name, path=folder)
         many = getattr(backend, "synthesize_many", None)
-        if callable(many):
-            results = tuple(
-                many(
-                    TtsBatchSynthesisRequest(
-                        texts=tuple(texts), voice=voice, workspace=workspace
-                    )
-                )
-            )
-        else:
+        if not callable(many):
+            # A backend without batch reuses its staging file name: read
+            # each result before synthesizing the next one.
             from app.modules.audio.tts_contracts import TtsSynthesisRequest
 
-            results = tuple(
-                backend.synthesize(
+            pieces = []
+            for text in texts:
+                result = backend.synthesize(
                     TtsSynthesisRequest(text=text, voice=voice, workspace=workspace)
                 )
-                for text in texts
+                pieces.append(_read_again_frames(result, sample_rate))
+            return pieces
+        results = tuple(
+            many(
+                TtsBatchSynthesisRequest(
+                    texts=tuple(texts), voice=voice, workspace=workspace
+                )
             )
+        )
         if len(results) != len(texts):
             raise ValueError(
                 "La voz devolvió un número de audios distinto del de textos."
             )
-        pieces = []
-        for result in results:
-            rate, frames = _read_wav(result.staged_audio.path)
-            if rate != sample_rate:
-                raise ValueError(
-                    "El trozo leído de nuevo tiene otra frecuencia de muestreo."
-                )
-            pieces.append(frames)
-        return pieces
+        return [_read_again_frames(result, sample_rate) for result in results]
+
+
+def _read_again_frames(result, sample_rate):
+    rate, frames = _read_wav(result.staged_audio.path)
+    if rate != sample_rate:
+        raise ValueError(
+            "El trozo leído de nuevo tiene otra frecuencia de muestreo."
+        )
+    return frames
 
 
 def analyze_segment(frames, sample_rate, words, text, settings, keep_seconds):

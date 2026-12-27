@@ -31,7 +31,7 @@ from tests.translator_fakes import (
 )
 
 
-PHRASE_RULES = PhraseRules((".", "?", "!"), ('"',), frozenset({"mr."}), 0.8)
+PHRASE_RULES = PhraseRules((".", "?", "!"), ('"',), frozenset({"mr.", "sr."}), 0.8)
 LONG_RULES = LongPhraseRules(8.0, 2.0, (",",), 0.3)
 RULES = TranslationRules(
     context_phrases=1, max_attempts=3, min_ratio=0.6, max_ratio=2.5, slack_characters=20
@@ -225,6 +225,7 @@ def test_a_model_that_cannot_be_freed_is_only_a_warning(capsys):
     "english, spanish, accepted",
     [
         ("Mr. Smith left.", "El Sr. Smith se fue.", True),
+        ("Hello.", "Hola, Sr. Pérez.", True),
         ("I... I don't know.", "Yo... no lo sé.", True),
         ("Well", "Bueno.", True),
         ('He said "no." Then left', 'Dijo "no." Luego se fue', True),

@@ -127,6 +127,8 @@ class StudioMontagePhase3ContractTest(unittest.TestCase):
             command[command.index("-filter_complex") + 1],
         )
         self.assertIn("-video_track_timescale", command)
+        filters = command[command.index("-filter_complex") + 1]
+        self.assertIn("pad=160:90:(ow-iw)/2:(oh-ih)/2", filters)
         self.assertTrue(service._requires_normalization(source, contract, self.profile))
 
     def test_preparation_and_normalization_use_non_overlapping_clocks(self):

@@ -68,7 +68,14 @@ class AssSubtitleBuilder:
         self.physics = physics or KineticPhysicsEngine()
 
     def build_temporary(
-        self, subtitle_path, render_style, width, height, timing=None, cue_policy=None
+        self,
+        subtitle_path,
+        render_style,
+        width,
+        height,
+        timing=None,
+        cue_policy=None,
+        preserve_cues=False,
     ):
         with tempfile.NamedTemporaryFile(
             mode="w",
@@ -88,6 +95,7 @@ class AssSubtitleBuilder:
                 output_path=target,
                 timing=timing,
                 cue_policy=cue_policy,
+                preserve_cues=preserve_cues,
             )
         except Exception:
             if target.exists():
@@ -104,6 +112,7 @@ class AssSubtitleBuilder:
         output_path,
         timing=None,
         cue_policy=None,
+        preserve_cues=False,
     ):
         subtitle_path = Path(subtitle_path)
         output_path = Path(output_path)
@@ -116,13 +125,23 @@ class AssSubtitleBuilder:
                 height,
                 timing=timing,
                 cue_policy=cue_policy,
+                preserve_cues=preserve_cues,
             ),
             encoding="utf-8",
             newline="\n",
         )
         return output_path
 
-    def _document(self, cues, style, width, height, timing=None, cue_policy=None):
+    def _document(
+        self,
+        cues,
+        style,
+        width,
+        height,
+        timing=None,
+        cue_policy=None,
+        preserve_cues=False,
+    ):
         if width <= 0 or height <= 0:
             raise ValueError("La resolución ASS debe ser positiva.")
         timing = with_time_for_untimed_words(timing)
@@ -169,7 +188,13 @@ class AssSubtitleBuilder:
             "Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text",
         ]
         cues, second_voice_cues = self._without_second_voice_marker(cues, style)
-        dialogues = self._roll_up_dialogues(cues, style, width, height, cue_policy)
+        dialogues = (
+            None
+            if preserve_cues
+            else self._roll_up_dialogues(
+                cues, style, width, height, cue_policy, second_voice_cues
+            )
+        )
         if dialogues is None:
             dialogues = []
             for position, (start, end, text) in enumerate(cues):
@@ -381,7 +406,9 @@ class AssSubtitleBuilder:
         digits = ass_colour[2:]
         return f"&H{digits[2:]}&", f"&H{digits[:2]}&"
 
-    def _roll_up_dialogues(self, cues, style, width, height, cue_policy):
+    def _roll_up_dialogues(
+        self, cues, style, width, height, cue_policy, second_voice_cues=frozenset()
+    ):
         if not isinstance(cue_policy, dict):
             return None
         mode = cue_policy.get("mode")
@@ -413,7 +440,7 @@ class AssSubtitleBuilder:
                 continue
             if buffer and start - buffer[-1][1] >= threshold * 1_000:
                 buffer = []
-            buffer.append((start, end, text))
+            buffer.append((start, end, text, index in second_voice_cues))
             buffer = buffer[-visible_lines:]
             following = cues[index + 1] if index + 1 < len(cues) else None
             follows_after_pause = (
@@ -427,10 +454,10 @@ class AssSubtitleBuilder:
                 continue
             duration = state_end - start
             scroll = min(style.scroll_duration_ms, duration)
-            for line_index, (_, _, line_text) in enumerate(buffer):
+            for line_index, (_, _, line_text, is_second_voice) in enumerate(buffer):
                 target_y = base_y - line_height * (len(buffer) - line_index - 1)
                 source_y = target_y + line_height
-                dialogues.append(
+                dialogue = (
                     "Dialogue: 0,"
                     f"{self._ass_time(start)},{self._ass_time(state_end)},"
                     "Default,,0,0,0,,"
@@ -438,6 +465,9 @@ class AssSubtitleBuilder:
                     f"{self._number(base_x)},{self._number(target_y)},0,{scroll})}}"
                     f"{self._escape_text(line_text.replace(chr(10), ' '))}"
                 )
+                if is_second_voice:
+                    dialogue = self._with_second_voice_colour(dialogue, style)
+                dialogues.append(dialogue)
         return tuple(dialogues)
 
     def _kinetic_dialogues(self, start, end, text, style, width, height):
@@ -708,7 +738,9 @@ class AssSubtitleBuilder:
             word
             for word in timing.words
             if self._milliseconds_from_seconds(word.start) >= start
-            and self._milliseconds_from_seconds(word.end) <= end
+            # with_time_for_untimed_words gives a 0-s word 1 ms; a last
+            # word at the cue end can pass it by that millisecond.
+            and self._milliseconds_from_seconds(word.end) <= end + 1
             and word.end > word.start
         )
         rendered_words = text.replace("\n", " ").split()

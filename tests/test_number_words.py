@@ -72,6 +72,8 @@ CASES = [
     ("1 €", "un euro"),
     ("1.000.000 €", "un millón de euros"),
     ("$5 millones", "cinco millones de dólares"),
+    ("$5-10", "cinco a diez dólares"),
+    ("$1-2 millones", "un a dos millones de dólares"),
     # Negatives
     ("-3", "menos tres"),
     ("a -5 °C", "a menos cinco grados"),
@@ -148,6 +150,8 @@ def test_the_line_breaks_of_a_script_stay():
             ["entre", "dos mil veintisiete", "y", "dos mil treinta", "se"],
         ),
         ("El veinticinco por ciento de", 22, ["El", "veinticinco por ciento", "de"]),
+        ("uno coma cinco", 22, ["uno coma cinco"]),
+        ("uno coma cero cinco", 22, ["uno coma cero cinco"]),
         # Without room for «por ciento», only the number; without room, nothing.
         ("tres coma cinco por ciento", 20, ["tres coma cinco", "por", "ciento"]),
         ("dos mil veintisiete", 10, ["dos", "mil", "veintisiete"]),

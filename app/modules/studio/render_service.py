@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from pathlib import Path
+import subprocess
 import time
 
 
@@ -29,6 +30,10 @@ from app.shared.profile_identity import (
 )
 from app.shared.subtitle_profile_identity import ResolvedSubtitleProfile
 from app.managers.project_manager import ProjectManager
+from app.shared.operational_error import (
+    create_operational_error,
+    summarize_technical_text,
+)
 from app.shared.progress_logger import ProgressLogger
 
 
@@ -196,6 +201,7 @@ class StudioRenderService:
         music_path=None,
         intro_outro_selection=None,
         subtitle_timing=None,
+        original_subtitles=False,
     ):
         self._require_contract(
             video_path,
@@ -257,6 +263,7 @@ class StudioRenderService:
                 style_source=subtitle_profile.render_style,
                 timing=subtitle_timing,
                 cue_policy=subtitle_profile.cue_policy,
+                preserve_cues=original_subtitles,
             )
             subtitle_path = prepared_subtitle.path
             subtitle_style = prepared_subtitle.force_style
@@ -299,7 +306,27 @@ class StudioRenderService:
                     subtitle_backend=subtitle_backend,
                     music_path=music_path,
                 )
-            self.runner.run(command)
+            try:
+                self.runner.run(command)
+            except subprocess.CalledProcessError as error:
+                metadata = {
+                    "command": tuple(map(str, error.cmd or command)),
+                    "returncode": error.returncode,
+                    "phase": "studio_render",
+                }
+                stderr = summarize_technical_text(error.stderr)
+                if stderr:
+                    metadata["stderr_summary"] = stderr
+                raise create_operational_error(
+                    family="FFMPEG",
+                    user_message="FFmpeg no pudo renderizar el vídeo de STUDIO.",
+                    recommended_action=(
+                        "Revisa los archivos de entrada y el diagnóstico del proceso."
+                    ),
+                    operation="STUDIO/render",
+                    resource=str(output_path),
+                    technical_metadata=metadata,
+                ) from error
             generated_duration = self.output_validator.validate(
                 output_path=temporary_path,
                 expected_duration=expected_duration,
@@ -333,13 +360,33 @@ class StudioRenderService:
                 "COMPONIENDO INTRO / OUTRO"
             )
             intro_outro_start = time.perf_counter()
-            composition = self.intro_outro_composer.compose(
-                main_path=principal_path,
-                final_path=output_path,
-                selection=normalized_selection,
-                config=profile,
-                expected_main_duration=generated_duration,
-            )
+            try:
+                composition = self.intro_outro_composer.compose(
+                    main_path=principal_path,
+                    final_path=output_path,
+                    selection=normalized_selection,
+                    config=profile,
+                    expected_main_duration=generated_duration,
+                )
+            except subprocess.CalledProcessError as error:
+                metadata = {
+                    "command": tuple(map(str, error.cmd or ())),
+                    "returncode": error.returncode,
+                    "phase": "intro_outro",
+                }
+                stderr = summarize_technical_text(error.stderr)
+                if stderr:
+                    metadata["stderr_summary"] = stderr
+                raise create_operational_error(
+                    family="FFMPEG",
+                    user_message="FFmpeg no pudo componer INTRO / OUTRO.",
+                    recommended_action=(
+                        "Revisa los recursos de INTRO / OUTRO y el diagnóstico del proceso."
+                    ),
+                    operation="STUDIO/intro_outro",
+                    resource=str(output_path),
+                    technical_metadata=metadata,
+                ) from error
             try:
                 final_generated_duration = self.output_validator.validate(
                     output_path=composition.output_path,

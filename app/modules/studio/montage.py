@@ -592,7 +592,7 @@ class StudioMontageService:
         video_filters = (
             f"scale={profile.width}:{profile.height}:"
             "force_original_aspect_ratio=decrease,"
-            f"pad={profile.width}:{profile.height}:(ow-iw)/2:(oh-ih),"
+            f"pad={profile.width}:{profile.height}:(ow-iw)/2:(oh-ih)/2,"
             "setsar=1,"
             f"fps={profile.fps},"
             f"format={profile.pixel_format},"
@@ -1053,7 +1053,7 @@ class StudioMontageService:
             "[0:v:0]"
             f"scale={contract.width}:{contract.height}:"
             "force_original_aspect_ratio=decrease,"
-            f"pad={contract.width}:{contract.height}:(ow-iw)/2:(oh-ih),"
+            f"pad={contract.width}:{contract.height}:(ow-iw)/2:(oh-ih)/2,"
             f"setsar={contract.sample_aspect_ratio.replace(':', '/')},"
             f"fps={contract.fps:.6f},"
             f"format={contract.pixel_format},"

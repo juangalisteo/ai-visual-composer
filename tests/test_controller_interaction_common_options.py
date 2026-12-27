@@ -4,6 +4,7 @@ import pytest
 
 from app.controllers.interaction.common_options import CommonOptions
 from app.controllers.interaction.terminal import Terminal
+from app.shared.operational_error import OperationalError
 from tests.test_menu_helpers import MenuAnswers
 
 
@@ -83,6 +84,44 @@ def test_voice_config_keeps_its_existing_file_not_found_contract(tmp_path):
             lambda: pytest.fail("No debe cancelar"),
             tmp_path,
         ).select_voice_config()
+
+
+def test_malformed_voice_json_is_a_config_error_with_its_path(tmp_path):
+    folder = tmp_path / "voice_configs"
+    folder.mkdir()
+    (folder / "broken.json").write_text("{", encoding="utf-8")
+
+    with pytest.raises(OperationalError) as caught:
+        CommonOptions(
+            MenuAnswers(),
+            lambda: pytest.fail("No debe cancelar"),
+            folder,
+        ).select_voice_config()
+
+    context = caught.value.context
+    assert context.family == "CONFIG"
+    assert "«" in context.user_message and "no es un JSON válido" in context.user_message
+    assert "broken.json" in context.resource
+
+
+def test_invalid_voice_document_is_a_config_error_in_the_menu(tmp_path):
+    folder = tmp_path / "voice_configs"
+    folder.mkdir()
+    document = _voice_document("Voz rota", "fixture_voice")
+    document.pop("prosody")
+    (folder / "broken.json").write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(OperationalError) as caught:
+        CommonOptions(
+            MenuAnswers(),
+            lambda: pytest.fail("No debe cancelar"),
+            folder,
+        ).select_voice_config()
+
+    context = caught.value.context
+    assert context.family == "CONFIG"
+    assert "La configuración de la voz no es válida" in context.user_message
+    assert "broken.json" in context.user_message
 
 
 def test_common_music_and_overlays_keep_technical_values_and_texts():

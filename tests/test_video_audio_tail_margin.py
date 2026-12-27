@@ -17,6 +17,7 @@ from app.cli.studio_summary import _audio_tail_label
 from app.controllers.interaction.studio.video_audio_srt_selection import (
     StudioVideoAudioSrtSelection,
 )
+from app.modules.audio.music_selector import MusicSelector
 from app.modules.studio import (
     StudioProfileLoader,
     StudioVideoAudioSrtPlan,
@@ -131,6 +132,34 @@ def test_zero_margin_asks_for_any_difference():
 
     selector.assert_called_once()
     assert plan.audio_tail_mode == "music"
+
+
+def test_music_without_tracks_is_a_missing_asset_error(tmp_path):
+    probe = Mock()
+    probe.inspect.return_value = _info(10.0)
+    probe.get_duration.return_value = 9.0
+    selection = StudioVideoAudioSrtSelection(
+        Mock(),
+        Mock(),
+        probe,
+        MusicSelector(tmp_path / "missing_music"),
+        audio_tail_margin=Mock(return_value=0.1),
+    )
+
+    with pytest.raises(OperationalError) as caught:
+        selection.select_audio_tail(
+            StudioVideoAudioSrtPlan(Path("v.mp4"), Path("a.mp3")),
+            _TOLERANCE_PROFILE,
+            writer=lambda message: None,
+            selector=Mock(return_value="music"),
+        )
+
+    context = caught.value.context
+    assert context.family == "FILESYSTEM"
+    assert "No existe la carpeta de música" in context.user_message
+    assert context.recommended_action.endswith(
+        "elige no usarlos y vuelve a intentarlo."
+    )
 
 
 def test_the_default_margin_comes_from_config_studio(monkeypatch):

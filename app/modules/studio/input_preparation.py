@@ -205,7 +205,7 @@ class StudioInputPreparationService:
     @staticmethod
     def _validate_subtitle(subtitle_path):
         try:
-            content = subtitle_path.read_text(encoding="utf-8")
+            content = subtitle_path.read_text(encoding="utf-8-sig")
         except UnicodeDecodeError as error:
             raise ValueError(
                 "El archivo SRT de STUDIO debe estar codificado "

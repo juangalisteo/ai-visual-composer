@@ -466,6 +466,23 @@ class IntroOutroTest(unittest.TestCase):
         self.assertIn("force_original_aspect_ratio=decrease", filter_complex)
         self.assertIn("pad=1080:1920", filter_complex)
 
+    def test_normalization_uses_the_main_video_time_base(self):
+        composer = IntroOutroComposer()
+        command = composer.build_normalize_command(
+            source_path="source.mp4",
+            output_path="normalized.mp4",
+            source_info=self.make_info(duration=2.0, time_base="1/12800"),
+            target_info=self.make_info(duration=4.0, time_base="1/90000"),
+            config=self.make_config(),
+        )
+        filter_complex = command[command.index("-filter_complex") + 1]
+
+        self.assertIn("settb=1/90000", filter_complex)
+        self.assertEqual(
+            "90000",
+            command[command.index("-video_track_timescale") + 1],
+        )
+
     def test_probe_detects_mp4_without_audio(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             media_path = Path(temporary_directory) / "silent.mp4"

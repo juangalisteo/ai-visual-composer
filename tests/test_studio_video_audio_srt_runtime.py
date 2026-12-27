@@ -775,7 +775,9 @@ def test_render_hands_the_word_times_to_the_subtitle_preparation(
     subtitle_profile = _subtitle_profile("single_line")
     received = []
 
-    def prepare(self, subtitle_path, subtitle_profile, profile, subtitle_timing=None):
+    def prepare(
+        self, subtitle_path, subtitle_profile, profile, subtitle_timing=None
+    ):
         received.append(subtitle_timing)
         return None
 

@@ -161,6 +161,37 @@ Aquí se registran los cambios importantes de AI Visual Composer.
 
 ### Corregido
 
+- **TRADUCTOR no cuenta las abreviaturas como frases.** «Sr.», «Mr.» o «Dr.» ya
+  no hacen rechazar una traducción por «más frases que el original».
+- **Un número con coma va entero en una línea** al cortar subtítulos («uno coma
+  cinco»), y un símbolo compartido en un rango se dice una vez al final («cinco
+  a diez dólares», «un a dos millones de dólares»).
+- **Las voces clonadas aceptan `menu_label` como «{name}»**, sin rechazarlo por
+  mostrar un nombre vacío en la comprobación de la plantilla; al releer sin
+  `synthesize_many`, cada audio se lee antes de sintetizar el siguiente.
+- **INTRO / OUTRO normaliza al `time_base` del vídeo principal**, para que un
+  vídeo copiado sin recodificar y su recurso normalizado se puedan concatenar.
+- **Un fallo de FFmpeg en STUDIO da un error FFMPEG claro**, no un error interno.
+- **SRT + VIDEO y VIDEO + AUDIO | SRT no aplican `roll_up`** al SRT original:
+  cada cue se pinta tal cual. Un SRT UTF-8 con BOM se acepta, y el desplazamiento
+  `offset` solo cambia las líneas de tiempos, nunca el texto de los subtítulos.
+- **Los subtítulos miden la altura de línea como libass.** El recuadro de la
+  palabra activa y las líneas de `roll_up` usan el tamaño ASS de la fuente (con
+  su escala vertical), no la altura de las métricas de PIL.
+- **Los micro-cues fusionados duran al menos el mínimo visible**, y una palabra
+  de 0 s al final de una línea ya no devuelve la línea entera a tiempos
+  aproximados por letras.
+- **`render_style.offset` también desplaza los tiempos por palabra** de los
+  efectos, igual que el SRT; `second_voice` conserva color y oculta la marca
+  también con `roll_up`.
+- **La voz avisa de una configuración mal escrita en el menú VOZ.** Un JSON roto
+  o un documento de voz con una clave que falta o sobra da un error CONFIG en
+  español que nombra el archivo, en vez de un error interno. `ConfigManager`
+  también nombra el archivo al validar la voz elegida.
+- **VIDEO + AUDIO | SRT con «2. CON MÚSICA» sin pistas** da el error de recurso
+  que falta (con la acción de `assets/README.md`), no un error interno.
+- **MONTAJE VÍDEOS centra los clips** al normalizarlos y en las transiciones: el
+  relleno vertical usaba `(oh-ih)` en lugar de `(oh-ih)/2`.
 - **Cada palabra de los subtítulos sale cuando se dice.** Whisper ponía algunas
   palabras hasta 0,7 s tarde o con 0 s de duración, aunque hubiera voz. Ahora,
   tras Whisper, un modelo de voz en español (wav2vec2, Apache 2.0, fuera de Git:

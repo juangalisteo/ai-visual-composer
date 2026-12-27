@@ -19,6 +19,7 @@ from app.modules.studio.render_service import (
     StudioRenderService,
 )
 from app.shared.media_probe import MediaInfo
+from app.shared.operational_error import OperationalError
 from app.shared.profile_identity import OperationalProfileKey
 from app.shared.profile_resolver import ProfileResolver
 from app.shared.subtitle_profile_identity import (
@@ -107,6 +108,37 @@ def test_a_sar_not_declared_by_ffprobe_is_square(tmp_path):
     _, runner, _, _ = _render(tmp_path, _matching_info(profile, sample_aspect_ratio=None))
 
     assert "copy" in runner.commands[0]
+
+
+def test_ffmpeg_failure_is_an_operational_error(tmp_path):
+    profile = _profile()
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"source")
+    probe = Mock()
+    probe.inspect.return_value = _matching_info(profile)
+    runner = Mock()
+    runner.run.side_effect = subprocess.CalledProcessError(
+        1, ["ffmpeg"], stderr="boom"
+    )
+    service = StudioRenderService(
+        runner=runner,
+        probe=probe,
+        output_validator=Mock(),
+    )
+
+    with pytest.raises(OperationalError) as caught:
+        service.render(
+            video_path=source,
+            profile_key=KEY,
+            profile=profile,
+            output_path=tmp_path / "out" / "final.mp4",
+        )
+
+    context = caught.value.context
+    assert context.family == "FFMPEG"
+    assert "FFmpeg no pudo renderizar" in context.user_message
+    assert not (tmp_path / "out" / "final.mp4").exists()
+    assert not (tmp_path / "out" / "final.rendering.mp4").exists()
 
 
 @pytest.mark.parametrize(

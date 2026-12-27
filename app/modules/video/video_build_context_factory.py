@@ -125,7 +125,11 @@ class VideoBuildContextFactory:
         ProgressLogger.detail(f"Fotogramas por segundo: {video_config.fps}")
 
         subtitle_timing = (
-            self._subtitle_timing(subtitle_path=media.subtitle_path, project=project)
+            self._subtitle_timing(
+                subtitle_path=media.subtitle_path,
+                project=project,
+                offset=video_config.subtitle_offset,
+            )
             if render_subtitles
             else None
         )
@@ -139,12 +143,13 @@ class VideoBuildContextFactory:
         )
 
     @staticmethod
-    def _subtitle_timing(subtitle_path, project):
+    def _subtitle_timing(subtitle_path, project, offset=0.0):
         """Return the word times for the subtitles.
 
         When the project has a script, its words go on the Whisper times
         with the same alignment the SRT got (``reconcile_timing_text``), so
-        the word effects see the words of the SRT lines.
+        the word effects see the words of the SRT lines. ``offset`` is the
+        same shift the timeline gives the SRT (``render_style.offset``).
         """
         timing = SubtitleTimingResolver().resolve(subtitle_path=subtitle_path)
 
@@ -153,12 +158,12 @@ class VideoBuildContextFactory:
 
         script_path = Path(project.script_path())
 
-        if not script_path.is_file():
-            return timing
+        if script_path.is_file():
+            timing = reconcile_timing_text(
+                script_path.read_text(encoding="utf-8"), timing, authoritative=True
+            )
 
-        return reconcile_timing_text(
-            script_path.read_text(encoding="utf-8"), timing, authoritative=True
-        )
+        return _shift_timing(timing, offset)
 
     def _apply_overlay_mode(self, video_config):
         overlays_mode = (self._overlays_mode or "").strip().lower()
@@ -182,3 +187,37 @@ class VideoBuildContextFactory:
 
         # Any other value keeps the overlays of the profile.
         return video_config
+
+
+def _shift_timing(timing, offset):
+    """``timing`` moved by ``offset`` seconds, never before zero."""
+    if timing is None or not offset:
+        return timing
+
+    def shift(value):
+        return max(0.0, float(value) + float(offset))
+
+    segments = tuple(
+        replace(
+            segment,
+            start=shift(segment.start),
+            end=shift(segment.end),
+            words=tuple(
+                replace(
+                    word,
+                    start=shift(word.start),
+                    end=shift(word.end),
+                )
+                for word in segment.words
+            ),
+        )
+        for segment in timing.segments
+    )
+    return replace(
+        timing,
+        segments=segments,
+        duration=None if timing.duration is None else shift(timing.duration),
+        voice_pauses=tuple(
+            (shift(start), shift(end)) for start, end in timing.voice_pauses
+        ),
+    )

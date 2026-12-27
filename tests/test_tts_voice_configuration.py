@@ -133,6 +133,23 @@ def test_voice_identity_is_opaque_and_does_not_depend_on_document_filename():
     assert configuration.voice.backend_voice_id is None
 
 
+def test_config_manager_names_the_voice_file_on_validation_errors(
+    tmp_path, monkeypatch
+):
+    document = _document()
+    document.pop("prosody")
+    monkeypatch.chdir(tmp_path)
+    folder = tmp_path / "config" / "voice_configs"
+    folder.mkdir(parents=True)
+    (folder / "broken.json").write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(TtsVoiceConfigurationError) as error:
+        ConfigManager(voice_config_id="broken").get_tts_voice_configuration()
+
+    assert "config/voice_configs/broken.json" in str(error.value)
+    assert "prosody" in str(error.value)
+
+
 @pytest.mark.parametrize("backend_voice_id", ("absent", None))
 def test_backend_voice_id_is_optional_for_a_neutral_voice_document(backend_voice_id):
     document = _document()
