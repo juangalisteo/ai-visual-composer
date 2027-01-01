@@ -1,146 +1,153 @@
-<p align="center"><img src="docs/banner.es.svg" alt="AI Visual Composer · Del guion al vídeo, con inteligencia artificial" width="100%"></p>
+<p align="center"><img src="docs/banner.svg" alt="AI Visual Composer · From script to video, with artificial intelligence" width="100%"></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-3.1.0-2563EB?style=flat-square&labelColor=131C2E" alt="Versión 3.1.0">
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-2563EB?style=flat-square&labelColor=131C2E" alt="Windows 10 y 11">
+  <b>English</b> · <a href="README.es.md">Español</a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/version-3.1.0-2563EB?style=flat-square&labelColor=131C2E" alt="Version 3.1.0">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-2563EB?style=flat-square&labelColor=131C2E" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/Python-3.13-2563EB?style=flat-square&labelColor=131C2E" alt="Python 3.13">
-  <img src="https://img.shields.io/badge/licencia-GPL--3.0-2563EB?style=flat-square&labelColor=131C2E" alt="Licencia GPL-3.0">
-  <a href="https://github.com/juangalisteo/ai-visual-composer/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/juangalisteo/ai-visual-composer/tests.yml?branch=main&label=pruebas&style=flat-square&labelColor=131C2E" alt="Estado de las pruebas"></a>
+  <img src="https://img.shields.io/badge/license-GPL--3.0-2563EB?style=flat-square&labelColor=131C2E" alt="GPL-3.0 license">
+  <a href="https://github.com/juangalisteo/ai-visual-composer/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/juangalisteo/ai-visual-composer/tests.yml?branch=main&label=tests&style=flat-square&labelColor=131C2E" alt="Test status"></a>
 </p>
 
 <p align="center">
-  <b>Sistema de producción audiovisual asistido por inteligencia artificial, con arquitectura guiada por datos (código/configuración).</b>
+  <b>AI-assisted audiovisual production system with a data-driven architecture (code/configuration).</b>
 </p>
 
----
-
-## Índice
-
-- [Qué hace](#qué-hace)
-- [Formatos](#formatos)
-- [Requisitos e instalación](#requisitos-e-instalación)
-- [Uso](#uso)
-- [Más documentación](#más-documentación)
-- [Estructura del proyecto](#estructura-del-proyecto)
-- [Tecnologías](#tecnologías)
-- [Diseño](#diseño)
-- [Próximamente](#próximamente)
-- [Uso responsable](#uso-responsable)
-- [Autor](#autor)
-- [Licencia](#licencia)
+> [!NOTE]
+> The program, its menus and the guides in `docs/` are in Spanish.
 
 ---
 
-## Qué hace
+## Contents
 
-A partir de un guion y de tus fotos, AI Visual Composer genera la voz y los subtítulos y compone el vídeo final; también termina material propio ya grabado y dobla al español vídeos en inglés.
+- [What it does](#what-it-does)
+- [Formats](#formats)
+- [Requirements and installation](#requirements-and-installation)
+- [Use](#use)
+- [More documentation](#more-documentation)
+- [Project structure](#project-structure)
+- [Technologies](#technologies)
+- [Design](#design)
+- [Roadmap](#roadmap)
+- [Responsible use](#responsible-use)
+- [Author](#author)
+- [License](#license)
 
-| Componente | Qué hace |
+---
+
+## What it does
+
+From a script and your photos, AI Visual Composer generates the voice and the subtitles and composes the final video. It also finishes footage you have already recorded and dubs English videos into Spanish.
+
+| Component | What it does |
 |---|---|
-| **GUION** | Narra un texto escrito por ti y lo convierte en un vídeo con tus fotos, una por escena, con música, subtítulos, overlays e intro/outro. |
-| **STUDIO** | Termina material propio ya grabado (vídeo, audio o SRT): transcribe, pinta subtítulos, cambia el audio, añade intro/outro, monta varios vídeos o exporta un SRT. |
-| **TRADUCTOR** | Dobla al español un vídeo ajeno que habla en inglés: lo transcribe, traduce cada frase con IA en local y la lee con la voz elegida en su sitio, con subtítulos en español si los pides. Ver [START.md §8](docs/START.md#8-traductor). |
+| **GUION** (script) | Narrates a text you have written and turns it into a video with your photos, one per scene, with music, subtitles, overlays and intro/outro. |
+| **STUDIO** | Finishes your own recorded material (video, audio or SRT): transcribes, draws subtitles, changes the audio, adds intro/outro, joins several videos or exports an SRT. |
+| **TRADUCTOR** (translator) | Dubs someone else's English video into Spanish: transcribes it, translates each sentence with local AI and reads it with the chosen voice in its place, with Spanish subtitles if you ask for them. See [START.md §8](docs/START.md#8-traductor). |
 
-La versión completa, con las imágenes y los clips generados con IA, los personajes, el guion escrito a partir de un tema y las voces de Kokoro, está en la [Release v3.2.0](https://github.com/juangalisteo/ai-visual-composer/releases/tag/v3.2.0).
+The full version, with AI-generated images and clips, characters, scripts written from a topic and the Kokoro voices, is in [Release v3.2.0](https://github.com/juangalisteo/ai-visual-composer/releases/tag/v3.2.0).
 
-## Formatos
+## Formats
 
-Dos formatos de salida: **vertical 9:16** (Reels, TikTok, YouTube Shorts) y **horizontal 16:9** (YouTube). Detalle completo en [ARCHITECTURE.md §4](docs/ARCHITECTURE.md#4-formatos).
+Two output formats: **vertical 9:16** (Reels, TikTok, YouTube Shorts) and **horizontal 16:9** (YouTube). Full detail in [ARCHITECTURE.md §4](docs/ARCHITECTURE.md#4-formatos).
 
-En horizontal, los subtítulos llevan siempre el estilo por defecto del sistema, **AIVC | Modo Estándar**; en vertical se elige familia y estilo. Ver [SUBTITLES.md](docs/SUBTITLES.md).
+In horizontal, subtitles always use the system's default style, **AIVC | Modo Estándar**; in vertical you choose the family and the style. See [SUBTITLES.md](docs/SUBTITLES.md).
 
-## Requisitos e instalación
+## Requirements and installation
 
-Windows 10 u 11, Python 3.13 y FFmpeg; además, según la ruta que uses, Ollama, Piper (o Chatterbox, con su propio entorno) y Whisper en local. Guía completa, paso a paso: **[INSTALL.md](docs/INSTALL.md)**.
+Windows 10 or 11, Python 3.13 and FFmpeg; depending on what you use, also Ollama, Piper (or Chatterbox, with its own environment) and local Whisper. Full step-by-step guide: **[INSTALL.md](docs/INSTALL.md)**.
 
-## Uso
+## Use
 
-Con el entorno instalado, se arranca con:
+With the environment installed, start it with:
 
 ```bat
 python main.py
 ```
 
-Qué pregunta cada menú, qué archivo va en cada carpeta de `input/` y dónde sale el resultado: **[START.md](docs/START.md)**.
+What each menu asks, which file goes in each `input/` folder and where the result comes out: **[START.md](docs/START.md)**.
 
-## Más documentación
+## More documentation
 
-- **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** — cómo está construido por dentro.
-- **[SUBTITLES.md](docs/SUBTITLES.md)** — familias y perfiles de subtítulos.
-- **[VOICEOVER.md](docs/VOICEOVER.md)** — voces, ritmo y duración de la lectura.
-- **[ROADMAP.md](docs/ROADMAP.md)** — estado actual y próximas etapas.
+- **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** — how it is built inside.
+- **[SUBTITLES.md](docs/SUBTITLES.md)** — subtitle families and profiles.
+- **[VOICEOVER.md](docs/VOICEOVER.md)** — voices, pace and reading length.
+- **[ROADMAP.md](docs/ROADMAP.md)** — current status and next stages.
 
-## Estructura del proyecto
+## Project structure
 
 ```
 AI_VISUAL_COMPOSER
-├── app/              Código de la aplicación: menús, coordinadores, builders y servicios
-├── assets/           Fuentes Anton, Oswald, Poppins, Montserrat y Playfair; la música y los overlays los pone cada persona
-├── config/           Formatos, perfiles operacionales y de subtítulos, voces
-├── docs/             Toda la documentación del proyecto
-├── input/            Guion y material de STUDIO y del TRADUCTOR que aporta el usuario
-├── prompts/          Textos de los prompts de traducción
-├── tests/            Pruebas automáticas (pytest)
-├── tools/            Utilidades de desarrollo
-├── main.py           Punto de arranque del programa
-└── requirements.txt  Dependencias de Python
+├── app/              Application code: menus, coordinators, builders and services
+├── assets/           Anton, Oswald, Poppins, Montserrat and Playfair fonts; each person adds their own music and overlays
+├── config/           Formats, operational and subtitle profiles, voices
+├── docs/             All the project documentation
+├── input/            Script and material for STUDIO and TRADUCTOR provided by the user
+├── prompts/          Texts of the translation prompts
+├── tests/            Automatic tests (pytest)
+├── tools/            Development utilities
+├── main.py           Starting point of the program
+└── requirements.txt  Python dependencies
 ```
 
-Las reglas para los agentes de IA que colaboran en el desarrollo están en [AGENTS.md](AGENTS.md).
+The rules for the AI agents that help with development are in [AGENTS.md](AGENTS.md).
 
-## Tecnologías
+## Technologies
 
 | | |
 |---|---|
-| **Python** | Lenguaje de la aplicación |
-| **FFmpeg / FFprobe** | Procesado, inspección y composición final de audio y vídeo |
-| **Ollama** | Modelo de lenguaje local: la traducción del TRADUCTOR |
-| **Piper** | Síntesis de voz local |
-| **Chatterbox Multilingual** (Resemble AI) | Voz local más natural, en la GPU; también lee con una voz clonada de una grabación (`assets/voces_clonadas/`). Licencia MIT; proyecto retirado (sin mantenimiento desde agosto de 2026); cada audio lleva una marca de agua inaudible (Perth). Ver [VOICEOVER.md §8](docs/VOICEOVER.md#8-licencias-de-las-voces) |
-| **OpenAI Whisper** | Transcripción y ajuste temporal de subtítulos |
+| **Python** | Application language |
+| **FFmpeg / FFprobe** | Processing, inspection and final composition of audio and video |
+| **Ollama** | Local language model: the translation in TRADUCTOR |
+| **Piper** | Local speech synthesis |
+| **Chatterbox Multilingual** (Resemble AI) | A more natural local voice, on the GPU; it can also read with a voice cloned from a recording (`assets/voces_clonadas/`). MIT license; retired project (unmaintained since August 2026); every audio carries an inaudible watermark (Perth). See [VOICEOVER.md §8](docs/VOICEOVER.md#8-licencias-de-las-voces) |
+| **OpenAI Whisper** | Transcription and subtitle timing |
 
-## Diseño
+## Design
 
-Fondo azul noche y un solo color de acento, el azul.
+Night-blue background and a single accent colour, blue.
 
-| Color | Código | Uso |
+| Colour | Code | Use |
 |---|---|---|
-| ![#0B1220](https://img.shields.io/badge/%20-0B1220-0B1220?style=flat-square) Fondo | `#0B1220` | Fondo del banner y del logo |
-| ![#131C2E](https://img.shields.io/badge/%20-131C2E-131C2E?style=flat-square) Tarjetas | `#131C2E` | Recuadros e icono |
-| ![#E6EDF7](https://img.shields.io/badge/%20-E6EDF7-E6EDF7?style=flat-square) Texto | `#E6EDF7` | Letras «AI» y textos |
-| ![#94A3B8](https://img.shields.io/badge/%20-94A3B8-94A3B8?style=flat-square) Secundario | `#94A3B8` | Textos de apoyo |
-| ![#3B82F6](https://img.shields.io/badge/%20-3B82F6-3B82F6?style=flat-square) Acento | `#3B82F6` | Letras «VC» |
-| ![#2563EB](https://img.shields.io/badge/%20-2563EB-2563EB?style=flat-square) Insignias | `#2563EB` | Insignias y barra de subtítulo |
+| ![#0B1220](https://img.shields.io/badge/%20-0B1220-0B1220?style=flat-square) Background | `#0B1220` | Background of the banner and the logo |
+| ![#131C2E](https://img.shields.io/badge/%20-131C2E-131C2E?style=flat-square) Cards | `#131C2E` | Boxes and icon |
+| ![#E6EDF7](https://img.shields.io/badge/%20-E6EDF7-E6EDF7?style=flat-square) Text | `#E6EDF7` | "AI" letters and texts |
+| ![#94A3B8](https://img.shields.io/badge/%20-94A3B8-94A3B8?style=flat-square) Secondary | `#94A3B8` | Supporting text |
+| ![#3B82F6](https://img.shields.io/badge/%20-3B82F6-3B82F6?style=flat-square) Accent | `#3B82F6` | "VC" letters |
+| ![#2563EB](https://img.shields.io/badge/%20-2563EB-2563EB?style=flat-square) Badges | `#2563EB` | Badges and subtitle bar |
 
 <p align="center">
-  <img src="docs/aivc-logo.svg" alt="Logo AIVC" width="320">
+  <img src="docs/aivc-logo.svg" alt="AIVC logo" width="320">
   &nbsp;&nbsp;&nbsp;
-  <img src="docs/aivc-icon.svg" alt="Icono AIVC" width="96">
+  <img src="docs/aivc-icon.svg" alt="AIVC icon" width="96">
 </p>
 
-- **Logo** ([docs/aivc-logo.svg](docs/aivc-logo.svg)): las letras «AIVC» con el nombre «AI Visual Composer» debajo.
-- **Icono** ([docs/aivc-icon.svg](docs/aivc-icon.svg)): «AI» sobre «VC» en un recuadro, para tamaños pequeños.
+- **Logo** ([docs/aivc-logo.svg](docs/aivc-logo.svg)): the letters "AIVC" with the name "AI Visual Composer" below.
+- **Icon** ([docs/aivc-icon.svg](docs/aivc-icon.svg)): "AI" over "VC" in a box, for small sizes.
 
-Letras del logo: Inter (Rasmus Andersson), licencia SIL OFL.
+Logo lettering: Inter (Rasmus Andersson), SIL OFL license.
 
-## Próximamente
+## Roadmap
 
-Ajuste visual de los subtítulos. Detalle y orden completo en **[ROADMAP.md](docs/ROADMAP.md)**.
+Visual tuning of the subtitles. Full detail and order in **[ROADMAP.md](docs/ROADMAP.md)**.
 
-## Uso responsable
+## Responsible use
 
-La voz, los subtítulos y las traducciones de AI Visual Composer se hacen con inteligencia artificial: revisa el resultado antes de publicarlo. Clona solo tu propia voz o la de alguien que te haya dado su permiso (voces clonadas en `assets/voces_clonadas/`, ver [VOICEOVER.md §9](docs/VOICEOVER.md#9-voces-clonadas)).
+The voice, subtitles and translations in AI Visual Composer are made with artificial intelligence: check the result before publishing it. Clone only your own voice or that of someone who has given you permission (cloned voices in `assets/voces_clonadas/`, see [VOICEOVER.md §9](docs/VOICEOVER.md#9-voces-clonadas)).
 
-## Autor
+## Author
 
-**Juan Bautista Galisteo Marqués** — autor y responsable del proyecto ([@juangalisteo](https://github.com/juangalisteo)).
+**Juan Bautista Galisteo Marqués** — author and project lead ([@juangalisteo](https://github.com/juangalisteo)).
 
-## Licencia
+## License
 
-Distribuido bajo la **Licencia Pública General de GNU v3.0** (GPL-3.0 o posterior). Consulta el archivo [LICENSE](LICENSE).
+Released under the **GNU General Public License v3.0** (GPL-3.0-or-later). See the [LICENSE](LICENSE) file.
 
-Puedes usar, estudiar, compartir y modificar AI Visual Composer. Si repartes una versión modificada,
-también debe publicarse con licencia GPL y con su código fuente.
+You may use, study, share and modify AI Visual Composer. If you distribute a modified version,
+it must also be released under the GPL and with its source code.
 
 Copyright © 2026 Juan Bautista Galisteo Marqués.
-Las versiones v1.2 y v2.0.0 se publicaron con licencia MIT.
+Versions v1.2 and v2.0.0 were released under the MIT license.
